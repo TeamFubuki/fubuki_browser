@@ -1,0 +1,36 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+
+abstract class WebEngineAdapter {
+  Future<void> createTab(String tabId);
+  Future<void> closeTab(String tabId);
+  Future<void> loadUrl(String tabId, String url);
+  Future<void> goBack(String tabId);
+  Future<void> goForward(String tabId);
+  Future<void> reload(String tabId);
+  Future<void> stop(String tabId);
+  Future<void> openDevTools(String tabId);
+  Future<void> chooseDownloadPath(String tabId);
+  Widget buildView(String tabId);
+  Stream<WebEngineEvent> eventsFor(String tabId);
+  void dispose();
+}
+
+sealed class WebEngineEvent {
+  const WebEngineEvent();
+}
+
+class PageMetadataChangedEvent extends WebEngineEvent {
+  const PageMetadataChangedEvent({this.title, this.url});
+
+  final String? title;
+  final String? url;
+}
+
+class LoadStateChangedEvent extends WebEngineEvent {
+  const LoadStateChangedEvent({required this.isLoading, this.progress});
+
+  final bool isLoading;
+  final double? progress;
+}

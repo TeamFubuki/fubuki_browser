@@ -1,0 +1,126 @@
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Editor / IDE
+.idea/
+*.iml
+
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/tasks.json
+
+# Logs
+*.log
+debug.log
+chrome_debug.log
+
+# Dart / Flutter
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+build/
+coverage/
+
+# Flutter lockfile should be committed
+!pubspec.lock
+
+# Flutter generated desktop files
+windows/flutter/ephemeral/
+linux/flutter/ephemeral/
+macos/Flutter/ephemeral/
+
+# macOS / Xcode
+macos/Pods/
+macos/.symlinks/
+*.xcuserstate
+*.xcworkspace/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
+*.xcodeproj/xcuserdata/
+DerivedData/
+
+# Native / CMake / Ninja build output
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+compile_commands.json
+.ninja_deps
+.ninja_log
+*.ninja
+out/
+dist/
+bin/
+obj/
+
+# CEF downloaded SDK / runtime
+third_party/cef/
+third_party/cef_binary/
+third_party/cef_build/
+vendor/cef/
+vendor/cef_binary/
+deps/cef/
+deps/cef_binary/
+
+# CEF runtime cache
+cef_cache/
+cef_user_data/
+
+# CEF / Chromium large runtime files
+libcef.dll
+libcef.so
+Chromium Embedded Framework.framework/
+cef.pak
+cef_*.pak
+devtools_resources.pak
+icudtl.dat
+snapshot_blob.bin
+v8_context_snapshot.bin
+natives_blob.bin
+swiftshader/
+locales/
+
+# Native binaries / symbols
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.dll
+*.so
+*.dylib
+*.a
+*.o
+*.obj
+*.dSYM/
+
+# Desktop app packages / installers
+*.exe
+*.msi
+*.dmg
+*.pkg
+*.deb
+*.rpm
+*.AppImage
+*.zip
+*.tar.gz
+
+# Secrets / local env
+.env
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+*.crt
+*.p12
+
+# Temporary files
+tmp/
+temp/
+.cache/

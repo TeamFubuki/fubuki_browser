@@ -1,0 +1,245 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+
+import '../engine/web_engine_adapter.dart';
+import '../storage/bookmark_repository.dart';
+import '../storage/history_repository.dart';
+import '../storage/settings_repository.dart';
+import 'models/app_settings.dart';
+import 'models/bookmark.dart';
+import 'models/browser_tab.dart';
+import 'models/history_entry.dart';
+import 'services/search_query_resolver.dart';
+
+class BrowserController extends ChangeNotifier {
+  BrowserController({
+    required BookmarkRepository bookmarkRepository,
+    required HistoryRepository historyRepository,
+    required SettingsRepository settingsRepository,
+    required WebEngineAdapter engineAdapter,
+  })  : _bookmarkRepository = bookmarkRepository,
+        _historyRepository = historyRepository,
+        _settingsRepository = settingsRepository,
+        _engineAdapter = engineAdapter;
+
+  final BookmarkRepository _bookmarkRepository;
+  final HistoryRepository _historyRepository;
+  final SettingsRepository _settingsRepository;
+  final WebEngineAdapter _engineAdapter;
+
+  final List<BrowserTab> _tabs = <BrowserTab>[];
+  final List<Bookmark> _bookmarks = <Bookmark>[];
+  final List<HistoryEntry> _history = <HistoryEntry>[];
+  final Map<String, StreamSubscription<WebEngineEvent>> _subscriptions =
+      <String, StreamSubscription<WebEngineEvent>>{};
+
+  AppSettings? _settings;
+  String? _activeTabId;
+
+  List<BrowserTab> get tabs => List<BrowserTab>.unmodifiable(_tabs);
+  List<Bookmark> get bookmarks => List<Bookmark>.unmodifiable(_bookmarks);
+  List<HistoryEntry> get history => List<HistoryEntry>.unmodifiable(_history);
+  AppSettings? get settings => _settings;
+  String? get activeTabId => _activeTabId;
+
+  BrowserTab? get activeTab {
+    for (final tab in _tabs) {
+      if (tab.id == _activeTabId) {
+        return tab;
+      }
+    }
+    return null;
+  }
+
+  Future<void> initialize() async {
+    _settings = await _settingsRepository.load();
+    final effectiveSettings = _settings ?? AppSettings.defaults();
+    _bookmarks
+      ..clear()
+      ..addAll(await _bookmarkRepository.listAll());
+    _history
+      ..clear()
+      ..addAll(await _historyRepository.listRecent());
+
+    if (_tabs.isEmpty) {
+      await openNewTab(
+        makeActive: true,
+        initialUrl: effectiveSettings.homepage,
+      );
+    } else {
+      notifyListeners();
+    }
+  }
+
+  Future<void> openNewTab({bool makeActive = true, String? initialUrl}) async {
+    final tab = BrowserTab.create();
+    _tabs.add(tab);
+    await _engineAdapter.createTab(tab.id);
+    _subscriptions[tab.id] = _engineAdapter.eventsFor(tab.id).listen(
+          (event) => _handleEngineEvent(tab.id, event),
+        );
+    if (makeActive) {
+      _activeTabId = tab.id;
+    }
+    notifyListeners();
+    if (initialUrl != null && initialUrl.isNotEmpty) {
+      await loadInTab(tab.id, initialUrl);
+    }
+  }
+
+  Future<void> closeTab(String tabId) async {
+    if (_tabs.length == 1) {
+      return;
+    }
+    _tabs.removeWhere((tab) => tab.id == tabId);
+    await _subscriptions.remove(tabId)?.cancel();
+    await _engineAdapter.closeTab(tabId);
+    if (_activeTabId == tabId) {
+      _activeTabId = _tabs.isEmpty ? null : _tabs.last.id;
+    }
+    notifyListeners();
+  }
+
+  Future<void> setActiveTab(String tabId) async {
+    _activeTabId = tabId;
+    notifyListeners();
+  }
+
+  Future<void> submitAddress(String input) async {
+    final tab = activeTab;
+    if (tab == null) {
+      return;
+    }
+    final settings = _settings ?? AppSettings.defaults();
+    final targetUrl = SearchQueryResolver.resolve(input, settings.searchEngine);
+    if (targetUrl.isEmpty) {
+      return;
+    }
+    await loadInTab(tab.id, targetUrl);
+  }
+
+  Future<void> loadInTab(String tabId, String url) async {
+    _updateTab(
+      tabId,
+      (tab) => tab.copyWith(
+        url: url,
+        isLoading: true,
+        progress: 0,
+        showNewTabPage: false,
+      ),
+    );
+    await _engineAdapter.loadUrl(tabId, url);
+    notifyListeners();
+  }
+
+  Future<void> goBack() async {
+    final tab = activeTab;
+    if (tab == null) {
+      return;
+    }
+    await _engineAdapter.goBack(tab.id);
+  }
+
+  Future<void> goForward() async {
+    final tab = activeTab;
+    if (tab == null) {
+      return;
+    }
+    await _engineAdapter.goForward(tab.id);
+  }
+
+  Future<void> reload() async {
+    final tab = activeTab;
+    if (tab == null) {
+      return;
+    }
+    await _engineAdapter.reload(tab.id);
+  }
+
+  Future<void> stop() async {
+    final tab = activeTab;
+    if (tab == null) {
+      return;
+    }
+    await _engineAdapter.stop(tab.id);
+  }
+
+  Future<void> saveBookmark() async {
+    final tab = activeTab;
+    if (tab == null || tab.url.isEmpty) {
+      return;
+    }
+    final bookmark = Bookmark.create(url: tab.url, title: tab.title);
+    await _bookmarkRepository.upsert(bookmark);
+    _bookmarks
+      ..removeWhere((item) => item.url == bookmark.url)
+      ..insert(0, bookmark);
+    notifyListeners();
+  }
+
+  Future<void> updateSettings(AppSettings next) async {
+    _settings = next;
+    await _settingsRepository.save(next);
+    notifyListeners();
+  }
+
+  Widget buildEngineView(String tabId) {
+    return _engineAdapter.buildView(tabId);
+  }
+
+  Future<void> _recordHistory(String url, String title) async {
+    if (url.isEmpty) {
+      return;
+    }
+    final entry = HistoryEntry.create(url: url, title: title);
+    await _historyRepository.insert(entry);
+    _history
+      ..removeWhere((item) => item.url == entry.url)
+      ..insert(0, entry);
+    notifyListeners();
+  }
+
+  void _handleEngineEvent(String tabId, WebEngineEvent event) {
+    switch (event) {
+      case PageMetadataChangedEvent():
+        _updateTab(
+          tabId,
+          (tab) => tab.copyWith(
+            title: event.title ?? tab.title,
+            url: event.url ?? tab.url,
+          ),
+        );
+      case LoadStateChangedEvent():
+        _updateTab(
+          tabId,
+          (tab) => tab.copyWith(
+            isLoading: event.isLoading,
+            progress: event.progress ?? tab.progress,
+          ),
+        );
+        if (!event.isLoading) {
+          final current = _tabs.firstWhere((tab) => tab.id == tabId);
+          unawaited(_recordHistory(current.url, current.title));
+        }
+    }
+    notifyListeners();
+  }
+
+  void _updateTab(String tabId, BrowserTab Function(BrowserTab tab) transform) {
+    final index = _tabs.indexWhere((tab) => tab.id == tabId);
+    if (index == -1) {
+      return;
+    }
+    _tabs[index] = transform(_tabs[index]);
+  }
+
+  @override
+  void dispose() {
+    for (final subscription in _subscriptions.values) {
+      subscription.cancel();
+    }
+    _engineAdapter.dispose();
+    super.dispose();
+  }
+}
