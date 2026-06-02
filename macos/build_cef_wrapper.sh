@@ -8,14 +8,15 @@ OUTPUT_LIB="${BUILD_ROOT}/libcef_dll_wrapper.a"
 
 mkdir -p "${OBJ_ROOT}"
 
-SOURCES=$(find "${CEF_ROOT}/libcef_dll" -maxdepth 2 -name '*.cc' | sort)
+SOURCES=$(find "${CEF_ROOT}/libcef_dll" -maxdepth 2 \( -name '*.cc' -o -name '*.mm' \) | sort)
 
 rebuild=0
 if [ ! -f "${OUTPUT_LIB}" ]; then
   rebuild=1
 else
   for src in ${SOURCES}; do
-    if [ "${src}" -nt "${OUTPUT_LIB}" ]; then
+    obj="${OBJ_ROOT}/$(echo "${src}" | sed 's|/|_|g').o"
+    if [ ! -f "${obj}" ] || [ "${src}" -nt "${obj}" ] || [ "${src}" -nt "${OUTPUT_LIB}" ]; then
       rebuild=1
       break
     fi

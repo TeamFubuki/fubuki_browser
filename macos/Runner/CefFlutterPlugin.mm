@@ -9,11 +9,14 @@
 #include "include/base/cef_logging.h"
 #include "include/cef_app.h"
 #include "include/cef_browser.h"
+#include "include/cef_browser_process_handler.h"
 #include "include/cef_client.h"
 #include "include/cef_frame.h"
 #include "include/cef_load_handler.h"
+#include "include/wrapper/cef_library_loader.h"
 
 @class CefBrowserManager;
+class CefFlutterPluginImpl;
 
 namespace {
 
@@ -21,7 +24,7 @@ std::string ToStdString(NSString* value) {
   if (value == nil) {
     return std::string();
   }
-  const char* utf8 = value.fileSystemRepresentation;
+  const char* utf8 = value.UTF8String;
   return utf8 == nullptr ? std::string() : std::string(utf8);
 }
 
@@ -34,7 +37,28 @@ NSString* TabIdString(const std::string& value) {
 }
 
 void AssignPath(cef_string_t* target, NSString* value) {
-  CefString(target).FromString(ToStdString(value));
+  if (target == nullptr) {
+    return;
+  }
+
+  target->str = nullptr;
+  target->length = 0;
+  target->dtor = nullptr;
+
+  CefString path;
+  if (value != nil && value.length > 0) {
+    path.FromString(ToStdString(value));
+  }
+
+  if (auto* source = path.GetWritableStruct()) {
+    target->str = source->str;
+    target->length = source->length;
+    target->dtor = source->dtor;
+    source->str = nullptr;
+    source->length = 0;
+    source->dtor = nullptr;
+    path.Detach();
+  }
 }
 
 class TabClientHandler final : public CefClient,
@@ -71,6 +95,22 @@ class TabClientHandler final : public CefClient,
   const std::string tab_id_;
 
   IMPLEMENT_REFCOUNTING(TabClientHandler);
+};
+
+class FlutterCefApp final : public CefApp, public CefBrowserProcessHandler {
+ public:
+  explicit FlutterCefApp(CefFlutterPluginImpl* plugin) : plugin_(plugin) {}
+
+  CefRefPtr<CefBrowserProcessHandler> GetBrowserProcessHandler() override {
+    return this;
+  }
+
+  void OnScheduleMessagePumpWork(int64_t delay_ms) override;
+
+ private:
+  CefFlutterPluginImpl* plugin_;
+
+  IMPLEMENT_REFCOUNTING(FlutterCefApp);
 };
 
 struct TabEntry {
@@ -165,26 +205,28 @@ class CefFlutterPluginImpl {
       return false;
     }
 
+    library_loader_ = std::make_unique<CefScopedLibraryLoader>();
+    if (!library_loader_->LoadInMain()) {
+      library_loader_.reset();
+      if (error != nullptr) {
+        *error = [FlutterError errorWithCode:@"cef_load_library_failed"
+                                     message:@"Failed to load Chromium Embedded Framework in the main process."
+                                     details:nil];
+      }
+      return false;
+    }
+
     CefSettings settings;
     settings.no_sandbox = true;
+    settings.external_message_pump = true;
     settings.windowless_rendering_enabled = false;
     settings.log_severity = LOGSEVERITY_INFO;
 
-    AssignPath(&settings.browser_subprocess_path, helper_root);
-    AssignPath(&settings.framework_dir_path, framework_root);
-    AssignPath(&settings.resources_dir_path,
-               [framework_root stringByAppendingPathComponent:@"Resources"]);
-    AssignPath(&settings.locales_dir_path,
-               [[framework_root stringByAppendingPathComponent:@"Resources"]
-                   stringByAppendingPathComponent:@"locales"]);
-    AssignPath(&settings.cache_path,
-               [NSTemporaryDirectory() stringByAppendingPathComponent:@"fubuki_cef_cache"]);
-    AssignPath(&settings.root_cache_path,
-               [NSTemporaryDirectory() stringByAppendingPathComponent:@"fubuki_cef_root_cache"]);
-
     CefMainArgs main_args;
-    initialized_ = CefInitialize(main_args, settings, nullptr, nullptr);
+    application_ = new FlutterCefApp(this);
+    initialized_ = CefInitialize(main_args, settings, application_, nullptr);
     if (!initialized_) {
+      application_ = nullptr;
       if (error != nullptr) {
         *error = [FlutterError errorWithCode:@"cef_initialize_failed"
                                      message:@"CefInitialize returned false."
@@ -193,11 +235,7 @@ class CefFlutterPluginImpl {
       return false;
     }
 
-    timer_ = [NSTimer scheduledTimerWithTimeInterval:0.01
-                                              repeats:YES
-                                                block:^(__unused NSTimer* timer) {
-                                                  CefDoMessageLoopWork();
-                                                }];
+    ScheduleMessagePumpWork(0);
     return true;
   }
 
@@ -206,11 +244,31 @@ class CefFlutterPluginImpl {
       return;
     }
 
-    [timer_ invalidate];
-    timer_ = nil;
+    [message_pump_timer_ invalidate];
+    message_pump_timer_ = nil;
     tabs_.clear();
     CefShutdown();
+    application_ = nullptr;
+    library_loader_.reset();
     initialized_ = false;
+  }
+
+  void ScheduleMessagePumpWork(int64_t delay_ms) {
+    if (!initialized_) {
+      return;
+    }
+
+    NSTimeInterval interval = delay_ms <= 0 ? 0.0 : (NSTimeInterval)delay_ms / 1000.0;
+    [message_pump_timer_ invalidate];
+    message_pump_timer_ =
+        [NSTimer scheduledTimerWithTimeInterval:interval
+                                        repeats:NO
+                                          block:^(__unused NSTimer* timer) {
+                                            message_pump_timer_ = nil;
+                                            if (initialized_) {
+                                              CefDoMessageLoopWork();
+                                            }
+                                          }];
   }
 
   void CreateTab(NSString* tab_id) {
@@ -361,6 +419,7 @@ class CefFlutterPluginImpl {
       return;
     }
 
+    LOG(INFO) << "CreateBrowserIfPossible tab=" << entry.tab_id;
     CefWindowInfo window_info;
     NSRect bounds = entry.container_view.bounds;
     window_info.SetAsChild((CefWindowHandle)(__bridge void*)entry.container_view,
@@ -368,22 +427,28 @@ class CefFlutterPluginImpl {
     window_info.runtime_style = CEF_RUNTIME_STYLE_ALLOY;
 
     CefBrowserSettings browser_settings;
-    CefBrowserHost::CreateBrowser(window_info, entry.handler.get(),
-                                  entry.pending_url.empty() ? "about:blank"
-                                                            : entry.pending_url,
-                                  browser_settings, nullptr, nullptr);
+    const bool created = CefBrowserHost::CreateBrowser(
+        window_info, entry.handler.get(),
+        entry.pending_url.empty() ? "about:blank" : entry.pending_url,
+        browser_settings, nullptr, nullptr);
+    LOG(INFO) << "CreateBrowser returned=" << created << " tab=" << entry.tab_id;
   }
 
   void AttachExistingBrowserView(TabEntry& entry) {
     if (!entry.browser || entry.container_view == nil) {
+      LOG(INFO) << "AttachExistingBrowserView skipped tab=" << entry.tab_id
+                << " browser=" << static_cast<bool>(entry.browser)
+                << " container=" << (entry.container_view != nil);
       return;
     }
 
     NSView* browser_view = (__bridge NSView*)entry.browser->GetHost()->GetWindowHandle();
     if (browser_view == nil) {
+      LOG(INFO) << "AttachExistingBrowserView missing window handle tab=" << entry.tab_id;
       return;
     }
 
+    LOG(INFO) << "AttachExistingBrowserView attaching tab=" << entry.tab_id;
     [browser_view removeFromSuperview];
     browser_view.frame = entry.container_view.bounds;
     [browser_view setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
@@ -392,10 +457,22 @@ class CefFlutterPluginImpl {
   }
 
   CefBrowserManager* manager_;
+  CefRefPtr<FlutterCefApp> application_;
+  std::unique_ptr<CefScopedLibraryLoader> library_loader_;
   std::map<std::string, std::unique_ptr<TabEntry>> tabs_;
-  NSTimer* timer_ = nil;
+  NSTimer* message_pump_timer_ = nil;
   bool initialized_ = false;
 };
+
+void FlutterCefApp::OnScheduleMessagePumpWork(int64_t delay_ms) {
+  if (plugin_ == nullptr) {
+    return;
+  }
+
+  dispatch_async(dispatch_get_main_queue(), ^{
+    plugin_->ScheduleMessagePumpWork(delay_ms);
+  });
+}
 
 void TabClientHandler::OnAddressChange(CefRefPtr<CefBrowser> browser,
                                        CefRefPtr<CefFrame> frame,
@@ -426,6 +503,9 @@ void TabClientHandler::OnLoadError(CefRefPtr<CefBrowser> browser,
   if (!frame->IsMain() || error_code == ERR_ABORTED) {
     return;
   }
+  LOG(ERROR) << "Load error tab=" << tab_id_ << " code=" << error_code
+             << " url=" << failed_url.ToString()
+             << " message=" << error_text.ToString();
   [plugin_ emitLoadErrorForTab:tab_id_
                           code:error_code
                      errorText:ToNSString(error_text)
@@ -433,6 +513,7 @@ void TabClientHandler::OnLoadError(CefRefPtr<CefBrowser> browser,
 }
 
 void TabClientHandler::OnAfterCreated(CefRefPtr<CefBrowser> browser) {
+  LOG(INFO) << "OnAfterCreated tab=" << tab_id_;
   [plugin_ browserCreated:browser forTab:tab_id_];
 }
 
