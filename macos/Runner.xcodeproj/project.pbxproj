@@ -21,6 +21,7 @@
 /* End PBXAggregateTarget section */
 
 /* Begin PBXBuildFile section */
+		A10000012000000000000001 /* CefFlutterPlugin.mm in Sources */ = {isa = PBXBuildFile; fileRef = A10000022000000000000002 /* CefFlutterPlugin.mm */; };
 		331C80D8294CF71000263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C80D7294CF71000263BE5 /* RunnerTests.swift */; };
 		335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */ = {isa = PBXBuildFile; fileRef = 335BBD1A22A9A15E00E9071D /* GeneratedPluginRegistrant.swift */; };
 		33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33CC10F02044A3C60003C045 /* AppDelegate.swift */; };
@@ -61,6 +62,11 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		A10000022000000000000002 /* CefFlutterPlugin.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = CefFlutterPlugin.mm; sourceTree = "<group>"; };
+		A10000032000000000000003 /* CefFlutterPlugin.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CefFlutterPlugin.h; sourceTree = "<group>"; };
+		A10000042000000000000004 /* Runner-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Runner-Bridging-Header.h"; sourceTree = "<group>"; };
+		A10000052000000000000005 /* CefProcessHelperMain.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = CefProcessHelperMain.mm; sourceTree = "<group>"; };
+		A10000062000000000000006 /* CefProcessHelper-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "CefProcessHelper-Info.plist"; sourceTree = "<group>"; };
 		331C80D5294CF71000263BE5 /* RunnerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RunnerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		331C80D7294CF71000263BE5 /* RunnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunnerTests.swift; sourceTree = "<group>"; };
 		333000ED22D3DE5D00554162 /* Warnings.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Warnings.xcconfig; sourceTree = "<group>"; };
@@ -167,7 +173,12 @@
 			isa = PBXGroup;
 			children = (
 				33CC10F02044A3C60003C045 /* AppDelegate.swift */,
+				A10000032000000000000003 /* CefFlutterPlugin.h */,
+				A10000022000000000000002 /* CefFlutterPlugin.mm */,
+				A10000052000000000000005 /* CefProcessHelperMain.mm */,
+				A10000062000000000000006 /* CefProcessHelper-Info.plist */,
 				33CC11122044BFA00003C045 /* MainFlutterWindow.swift */,
+				A10000042000000000000004 /* Runner-Bridging-Header.h */,
 				33E51913231747F40026EE4D /* DebugProfile.entitlements */,
 				33E51914231749380026EE4D /* Release.entitlements */,
 				33CC11242044D66E0003C045 /* Resources */,
@@ -208,11 +219,13 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 33CC10FB2044A3C60003C045 /* Build configuration list for PBXNativeTarget "Runner" */;
 			buildPhases = (
+				A10000082000000000000008 /* Build CEF Wrapper */,
 				33CC10E92044A3C60003C045 /* Sources */,
 				33CC10EA2044A3C60003C045 /* Frameworks */,
 				33CC10EB2044A3C60003C045 /* Resources */,
 				33CC110E2044A8840003C045 /* Bundle Framework */,
 				3399D490228B24CF009A79C7 /* ShellScript */,
+				A10000072000000000000007 /* Bundle CEF */,
 			);
 			buildRules = (
 			);
@@ -319,6 +332,40 @@
 			shellPath = /bin/sh;
 			shellScript = "echo \"$PRODUCT_NAME.app\" > \"$PROJECT_DIR\"/Flutter/ephemeral/.app_filename && \"$FLUTTER_ROOT\"/packages/flutter_tools/bin/macos_assemble.sh embed\n";
 		};
+		A10000082000000000000008 /* Build CEF Wrapper */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"$PROJECT_DIR\"/build_cef_wrapper.sh\n";
+		};
+		A10000072000000000000007 /* Bundle CEF */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -euo pipefail\nCEF_CONFIG_DIR=\"$PROJECT_DIR/../third_party/cef/macos_arm64/$CONFIGURATION\"\nCEF_FRAMEWORK_NAME=\"Chromium Embedded Framework.framework\"\nCEF_SOURCE_FRAMEWORK=\"$CEF_CONFIG_DIR/$CEF_FRAMEWORK_NAME\"\nCEF_WRAPPER_LIB=\"$PROJECT_DIR/../.cef_build/$CONFIGURATION/libcef_dll_wrapper.a\"\nAPP_FRAMEWORKS_DIR=\"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Frameworks\"\nAPP_FRAMEWORK_DIR=\"$APP_FRAMEWORKS_DIR/$CEF_FRAMEWORK_NAME\"\nAPP_FRAMEWORK_VERSION_DIR=\"$APP_FRAMEWORK_DIR/Versions/A\"\nHELPER_APP_DIR=\"$APP_FRAMEWORKS_DIR/$PRODUCT_NAME Helper.app\"\nHELPER_EXECUTABLE=\"$HELPER_APP_DIR/Contents/MacOS/$PRODUCT_NAME Helper\"\nHELPER_PLIST=\"$HELPER_APP_DIR/Contents/Info.plist\"\nif [ ! -d \"$CEF_SOURCE_FRAMEWORK\" ]; then\n  echo \"Missing CEF framework at $CEF_SOURCE_FRAMEWORK\" >&2\n  exit 1\nfi\nif [ ! -f \"$CEF_WRAPPER_LIB\" ]; then\n  echo \"Missing CEF wrapper library at $CEF_WRAPPER_LIB\" >&2\n  exit 1\nfi\nmkdir -p \"$APP_FRAMEWORKS_DIR\"\nrm -rf \"$APP_FRAMEWORK_DIR\" \"$HELPER_APP_DIR\"\nmkdir -p \"$APP_FRAMEWORK_VERSION_DIR\"\ncp -R \"$CEF_SOURCE_FRAMEWORK/Chromium Embedded Framework\" \"$APP_FRAMEWORK_VERSION_DIR/\"\ncp -R \"$CEF_SOURCE_FRAMEWORK/Libraries\" \"$APP_FRAMEWORK_VERSION_DIR/\"\ncp -R \"$CEF_SOURCE_FRAMEWORK/Resources\" \"$APP_FRAMEWORK_VERSION_DIR/\"\nln -sfn A \"$APP_FRAMEWORK_DIR/Versions/Current\"\nln -sfn Versions/Current/Chromium\\ Embedded\\ Framework \"$APP_FRAMEWORK_DIR/Chromium Embedded Framework\"\nln -sfn Versions/Current/Libraries \"$APP_FRAMEWORK_DIR/Libraries\"\nln -sfn Versions/Current/Resources \"$APP_FRAMEWORK_DIR/Resources\"\nmkdir -p \"$HELPER_APP_DIR/Contents/MacOS\"\ncat > \"$HELPER_PLIST\" <<EOF\n<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n  <key>CFBundleDevelopmentRegion</key>\n  <string>en</string>\n  <key>CFBundleExecutable</key>\n  <string>$PRODUCT_NAME Helper</string>\n  <key>CFBundleIdentifier</key>\n  <string>$PRODUCT_BUNDLE_IDENTIFIER.helper</string>\n  <key>CFBundleInfoDictionaryVersion</key>\n  <string>6.0</string>\n  <key>CFBundleName</key>\n  <string>$PRODUCT_NAME Helper</string>\n  <key>CFBundlePackageType</key>\n  <string>APPL</string>\n  <key>CFBundleShortVersionString</key>\n  <string>${FLUTTER_BUILD_NAME:-1.0}</string>\n  <key>CFBundleVersion</key>\n  <string>${FLUTTER_BUILD_NUMBER:-1}</string>\n  <key>LSBackgroundOnly</key>\n  <true/>\n</dict>\n</plist>\nEOF\nxcrun clang++ -std=c++20 -mmacosx-version-min=12.0 -fobjc-arc -I\"$PROJECT_DIR/../third_party/cef/macos_arm64\" -I\"$PROJECT_DIR/../third_party/cef/macos_arm64/libcef_dll\" -F\"$CEF_CONFIG_DIR\" \"$CEF_WRAPPER_LIB\" -framework Cocoa -framework Foundation -framework \"Chromium Embedded Framework\" -Wl,-rpath,@executable_path/../../../ \"$PROJECT_DIR/Runner/CefProcessHelperMain.mm\" -o \"$HELPER_EXECUTABLE\"\nchmod +x \"$HELPER_EXECUTABLE\"\n";
+		};
 		33CC111E2044C6BF0003C045 /* ShellScript */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
@@ -354,6 +401,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A10000012000000000000001 /* CefFlutterPlugin.mm in Sources */,
 				33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */,
 				33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */,
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,
@@ -484,16 +532,32 @@
 			baseConfigurationReference = 33E5194F232828860026EE4D /* AppInfo.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_ENTITLEMENTS = Runner/DebugProfile.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(PROJECT_DIR)/../third_party/cef/macos_arm64/$(CONFIGURATION)",
+				);
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(PROJECT_DIR)/../third_party/cef/macos_arm64",
+				);
 				INFOPLIST_FILE = Runner/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
+				MACOSX_DEPLOYMENT_TARGET = 12.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"$(PROJECT_DIR)/../.cef_build/$(CONFIGURATION)/libcef_dll_wrapper.a",
+					"$(PROJECT_DIR)/../third_party/cef/macos_arm64/$(CONFIGURATION)/Chromium\\ Embedded\\ Framework.framework/Chromium\\ Embedded\\ Framework",
+				);
 				PROVISIONING_PROFILE_SPECIFIER = "";
+				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
 			};
 			name = Profile;
@@ -616,16 +680,32 @@
 			baseConfigurationReference = 33E5194F232828860026EE4D /* AppInfo.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_ENTITLEMENTS = Runner/DebugProfile.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(PROJECT_DIR)/../third_party/cef/macos_arm64/$(CONFIGURATION)",
+				);
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(PROJECT_DIR)/../third_party/cef/macos_arm64",
+				);
 				INFOPLIST_FILE = Runner/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
+				MACOSX_DEPLOYMENT_TARGET = 12.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"$(PROJECT_DIR)/../.cef_build/$(CONFIGURATION)/libcef_dll_wrapper.a",
+					"$(PROJECT_DIR)/../third_party/cef/macos_arm64/$(CONFIGURATION)/Chromium\\ Embedded\\ Framework.framework/Chromium\\ Embedded\\ Framework",
+				);
 				PROVISIONING_PROFILE_SPECIFIER = "";
+				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
 			};
@@ -636,16 +716,32 @@
 			baseConfigurationReference = 33E5194F232828860026EE4D /* AppInfo.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_ENTITLEMENTS = Runner/Release.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(PROJECT_DIR)/../third_party/cef/macos_arm64/$(CONFIGURATION)",
+				);
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(PROJECT_DIR)/../third_party/cef/macos_arm64",
+				);
 				INFOPLIST_FILE = Runner/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
+				MACOSX_DEPLOYMENT_TARGET = 12.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"$(PROJECT_DIR)/../.cef_build/$(CONFIGURATION)/libcef_dll_wrapper.a",
+					"$(PROJECT_DIR)/../third_party/cef/macos_arm64/$(CONFIGURATION)/Chromium\\ Embedded\\ Framework.framework/Chromium\\ Embedded\\ Framework",
+				);
 				PROVISIONING_PROFILE_SPECIFIER = "";
+				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
 			};
 			name = Release;

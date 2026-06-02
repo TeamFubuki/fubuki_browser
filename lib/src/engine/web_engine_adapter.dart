@@ -34,3 +34,15 @@ class LoadStateChangedEvent extends WebEngineEvent {
   final bool isLoading;
   final double? progress;
 }
+
+class LoadErrorEvent extends WebEngineEvent {
+  const LoadErrorEvent({
+    required this.code,
+    required this.errorText,
+    this.failedUrl,
+  });
+
+  final int code;
+  final String errorText;
+  final String? failedUrl;
+}

@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 
 import 'src/app.dart';
 import 'src/core/browser_controller.dart';
-import 'src/engine/desktop/desktop_webview_window_adapter.dart';
+import 'src/engine/cef/cef_web_engine_adapter.dart';
 import 'src/storage/app_database.dart';
 import 'src/storage/bookmark_repository.dart';
 import 'src/storage/history_repository.dart';
@@ -16,7 +16,7 @@ Future<void> main(List<String> args) async {
   final bookmarks = BookmarkRepository(database);
   final history = HistoryRepository(database);
   final settings = SettingsRepository(database);
-  final engine = DesktopWebviewWindowAdapter();
+  final engine = CefWebEngineAdapter();
 
   final controller = BrowserController(
     bookmarkRepository: bookmarks,

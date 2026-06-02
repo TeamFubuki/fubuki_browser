@@ -9,6 +9,7 @@ class MainFlutterWindow: NSWindow {
     self.setFrame(windowFrame, display: true)
 
     RegisterGeneratedPlugins(registry: flutterViewController)
+    CefFlutterPlugin.register(with: flutterViewController.registrar(forPlugin: "CefFlutterPlugin"))
 
     super.awakeFromNib()
   }

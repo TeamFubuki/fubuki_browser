@@ -222,6 +222,8 @@ class BrowserController extends ChangeNotifier {
           final current = _tabs.firstWhere((tab) => tab.id == tabId);
           unawaited(_recordHistory(current.url, current.title));
         }
+      case LoadErrorEvent():
+        return;
     }
     notifyListeners();
   }
