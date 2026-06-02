@@ -1,11 +1,14 @@
 #import "CefFlutterPlugin.h"
 
 #import <Cocoa/Cocoa.h>
+#import <objc/runtime.h>
 
+#include <climits>
 #include <map>
 #include <memory>
 #include <string>
 
+#include "include/cef_application_mac.h"
 #include "include/base/cef_logging.h"
 #include "include/cef_app.h"
 #include "include/cef_browser.h"
@@ -19,6 +22,11 @@
 class CefFlutterPluginImpl;
 
 namespace {
+
+const int64_t kMaxMessagePumpDelayMs = 1000 / 30;
+const int64_t kMessagePumpDelayPlaceholder = INT_MAX;
+
+BOOL g_is_handling_send_event = NO;
 
 std::string ToStdString(NSString* value) {
   if (value == nil) {
@@ -119,9 +127,37 @@ struct TabEntry {
   CefRefPtr<CefBrowser> browser;
   CefRefPtr<TabClientHandler> handler;
   std::string pending_url = "about:blank";
+  bool closing = false;
 };
 
 }  // namespace
+
+@interface NSApplication (FubukiCefApplication) <CefAppProtocol>
+- (void)fubuki_cefSendEvent:(NSEvent*)event;
+@end
+
+@implementation NSApplication (FubukiCefApplication)
+
++ (void)load {
+  Method original = class_getInstanceMethod(self, @selector(sendEvent:));
+  Method replacement = class_getInstanceMethod(self, @selector(fubuki_cefSendEvent:));
+  method_exchangeImplementations(original, replacement);
+}
+
+- (BOOL)isHandlingSendEvent {
+  return g_is_handling_send_event;
+}
+
+- (void)setHandlingSendEvent:(BOOL)handlingSendEvent {
+  g_is_handling_send_event = handlingSendEvent;
+}
+
+- (void)fubuki_cefSendEvent:(NSEvent*)event {
+  CefScopedSendingEvent sending_event;
+  [self fubuki_cefSendEvent:event];
+}
+
+@end
 
 @interface CefBrowserManager : NSObject
 @property(nonatomic, copy) FlutterEventSink eventSink;
@@ -222,6 +258,20 @@ class CefFlutterPluginImpl {
     settings.windowless_rendering_enabled = false;
     settings.log_severity = LOGSEVERITY_INFO;
 
+    NSArray<NSURL*>* support_urls =
+        [NSFileManager.defaultManager URLsForDirectory:NSApplicationSupportDirectory
+                                             inDomains:NSUserDomainMask];
+    NSURL* support_url = support_urls.firstObject;
+    NSString* cache_root = [[support_url path] stringByAppendingPathComponent:@"FubukiBrowser/CEF"];
+    NSString* cache_path = [cache_root stringByAppendingPathComponent:@"Default"];
+    [NSFileManager.defaultManager createDirectoryAtPath:cache_path
+                            withIntermediateDirectories:YES
+                                             attributes:nil
+                                                  error:nil];
+    AssignPath(&settings.browser_subprocess_path, helper_root);
+    AssignPath(&settings.root_cache_path, cache_root);
+    AssignPath(&settings.cache_path, cache_path);
+
     CefMainArgs main_args;
     application_ = new FlutterCefApp(this);
     initialized_ = CefInitialize(main_args, settings, application_, nullptr);
@@ -235,7 +285,7 @@ class CefFlutterPluginImpl {
       return false;
     }
 
-    ScheduleMessagePumpWork(0);
+    StartMessagePump();
     return true;
   }
 
@@ -253,22 +303,65 @@ class CefFlutterPluginImpl {
     initialized_ = false;
   }
 
+  void StartMessagePump() {
+    if (!initialized_) {
+      return;
+    }
+
+    ScheduleMessagePumpWork(0);
+  }
+
   void ScheduleMessagePumpWork(int64_t delay_ms) {
     if (!initialized_) {
       return;
     }
 
-    NSTimeInterval interval = delay_ms <= 0 ? 0.0 : (NSTimeInterval)delay_ms / 1000.0;
+    if (delay_ms <= 0) {
+      DoMessagePumpWork();
+      return;
+    }
+
+    if (delay_ms == kMessagePumpDelayPlaceholder && message_pump_timer_ != nil) {
+      return;
+    }
+
     [message_pump_timer_ invalidate];
+    if (delay_ms > kMaxMessagePumpDelayMs) {
+      delay_ms = kMaxMessagePumpDelayMs;
+    }
+
+    const NSTimeInterval delay = static_cast<NSTimeInterval>(delay_ms) / 1000.0;
     message_pump_timer_ =
-        [NSTimer scheduledTimerWithTimeInterval:interval
-                                        repeats:NO
-                                          block:^(__unused NSTimer* timer) {
-                                            message_pump_timer_ = nil;
-                                            if (initialized_) {
-                                              CefDoMessageLoopWork();
-                                            }
-                                          }];
+        [NSTimer timerWithTimeInterval:delay
+                               repeats:NO
+                                 block:^(__unused NSTimer* timer) {
+                                   message_pump_timer_ = nil;
+                                   if (initialized_) {
+                                     DoMessagePumpWork();
+                                   }
+                                 }];
+    [NSRunLoop.currentRunLoop addTimer:message_pump_timer_
+                               forMode:NSRunLoopCommonModes];
+    [NSRunLoop.currentRunLoop addTimer:message_pump_timer_
+                               forMode:NSEventTrackingRunLoopMode];
+  }
+
+  void DoMessagePumpWork() {
+    if (message_pump_active_) {
+      message_pump_reentrancy_detected_ = true;
+      return;
+    }
+
+    message_pump_reentrancy_detected_ = false;
+    message_pump_active_ = true;
+    CefDoMessageLoopWork();
+    message_pump_active_ = false;
+
+    if (message_pump_reentrancy_detected_) {
+      ScheduleMessagePumpWork(0);
+    } else if (message_pump_timer_ == nil) {
+      ScheduleMessagePumpWork(kMessagePumpDelayPlaceholder);
+    }
   }
 
   void CreateTab(NSString* tab_id) {
@@ -291,7 +384,10 @@ class CefFlutterPluginImpl {
     }
 
     if (it->second->browser) {
+      it->second->closing = true;
+      it->second->container_view = nil;
       it->second->browser->GetHost()->CloseBrowser(true);
+      return;
     }
     tabs_.erase(it);
   }
@@ -299,6 +395,9 @@ class CefFlutterPluginImpl {
   void AttachTab(NSString* tab_id, NSView* container_view) {
     const std::string key = ToStdString(tab_id);
     auto* entry = GetOrCreateEntry(key);
+    if (entry->closing) {
+      return;
+    }
     entry->container_view = container_view;
     if (entry->browser) {
       AttachExistingBrowserView(*entry);
@@ -336,6 +435,9 @@ class CefFlutterPluginImpl {
 
   void LoadUrl(NSString* tab_id, NSString* url) {
     auto* entry = GetOrCreateEntry(ToStdString(tab_id));
+    if (entry->closing) {
+      return;
+    }
     entry->pending_url = ToStdString(url);
     if (entry->browser) {
       entry->browser->GetMainFrame()->LoadURL(entry->pending_url);
@@ -389,6 +491,9 @@ class CefFlutterPluginImpl {
       return;
     }
     it->second->browser = nullptr;
+    if (it->second->closing) {
+      tabs_.erase(it);
+    }
   }
 
  private:
@@ -462,6 +567,8 @@ class CefFlutterPluginImpl {
   std::map<std::string, std::unique_ptr<TabEntry>> tabs_;
   NSTimer* message_pump_timer_ = nil;
   bool initialized_ = false;
+  bool message_pump_active_ = false;
+  bool message_pump_reentrancy_detected_ = false;
 };
 
 void FlutterCefApp::OnScheduleMessagePumpWork(int64_t delay_ms) {

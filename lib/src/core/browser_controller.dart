@@ -201,6 +201,10 @@ class BrowserController extends ChangeNotifier {
   }
 
   void _handleEngineEvent(String tabId, WebEngineEvent event) {
+    if (!_tabs.any((tab) => tab.id == tabId)) {
+      return;
+    }
+
     switch (event) {
       case PageMetadataChangedEvent():
         _updateTab(
@@ -219,8 +223,11 @@ class BrowserController extends ChangeNotifier {
           ),
         );
         if (!event.isLoading) {
-          final current = _tabs.firstWhere((tab) => tab.id == tabId);
-          unawaited(_recordHistory(current.url, current.title));
+          final index = _tabs.indexWhere((tab) => tab.id == tabId);
+          if (index != -1) {
+            final current = _tabs[index];
+            unawaited(_recordHistory(current.url, current.title));
+          }
         }
       case LoadErrorEvent():
         return;

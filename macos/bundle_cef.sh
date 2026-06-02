@@ -1,7 +1,8 @@
 #!/bin/sh
 set -euo pipefail
 
-CEF_CONFIG_DIR="${PROJECT_DIR}/../third_party/cef/macos_arm64/${CONFIGURATION}"
+CEF_FRAMEWORK_CONFIGURATION="${CEF_FRAMEWORK_CONFIGURATION:-Release}"
+CEF_CONFIG_DIR="${PROJECT_DIR}/../third_party/cef/macos_arm64/${CEF_FRAMEWORK_CONFIGURATION}"
 CEF_FRAMEWORK_NAME="Chromium Embedded Framework.framework"
 CEF_SOURCE_FRAMEWORK="${CEF_CONFIG_DIR}/${CEF_FRAMEWORK_NAME}"
 CEF_WRAPPER_LIB="${PROJECT_DIR}/../.cef_build/${CONFIGURATION}/libcef_dll_wrapper.a"
