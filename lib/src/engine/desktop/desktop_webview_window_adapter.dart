@@ -1,11 +1,9 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:desktop_webview_window/desktop_webview_window.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
 
 import '../web_engine_adapter.dart';
 
@@ -22,18 +20,10 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
       tabId,
       () => StreamController<WebEngineEvent>.broadcast(),
     );
-    _tabStates[tabId] = const _DesktopTabState(
-      headline: 'Native webview window is ready.',
-      detail: 'Open a URL to launch the tab in a platform webview window.',
-    );
+    _tabStates[tabId] = const _DesktopTabState();
 
     try {
       _sessions[tabId] = await _createSession(tabId);
-      _updateState(
-        tabId,
-        headline: 'Native webview window is ready.',
-        detail: 'This tab will open in a separate platform webview window.',
-      );
     } catch (error) {
       _updateState(
         tabId,
@@ -72,7 +62,7 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
 
     _updateState(
       tabId,
-      headline: 'Loading in a native webview window.',
+      headline: 'Loading page.',
       detail: url,
       currentUrl: url,
     );
@@ -147,6 +137,11 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
 
   @override
   Widget buildView(String tabId) {
+    final session = _sessions[tabId];
+    if (session != null) {
+      return session.buildView();
+    }
+
     final state = _tabStates[tabId] ?? const _DesktopTabState();
     final borderColor =
         state.isError ? const Color(0xFFB91C1C) : const Color(0xFFCBD5E1);
@@ -182,7 +177,7 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
-                        state.isError ? 'Runtime check' : 'Desktop webview',
+                        state.isError ? 'Runtime check' : 'WebView unavailable',
                         style: const TextStyle(
                           color: Color(0xFF0F172A),
                           fontWeight: FontWeight.w700,
@@ -251,28 +246,23 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
   }
 
   Future<_DesktopWebviewSession> _createSession(String tabId) async {
-    if (Platform.isWindows) {
-      final isAvailable = await WebviewWindow.isWebviewAvailable();
-      if (!isAvailable) {
-        throw StateError('WebView2 runtime is not installed.');
-      }
+    if (!Platform.isMacOS) {
+      throw StateError('Inline webview is currently enabled for macOS only.');
     }
 
-    final supportDirectory = await getApplicationSupportDirectory();
-    final windowDataDirectory = p.join(
-      supportDirectory.path,
-      'native_webview',
-      'windows_data',
-    );
+    late final PlatformWebViewControllerCreationParams params;
+    if (WebViewPlatform.instance is WebKitWebViewPlatform) {
+      params = WebKitWebViewControllerCreationParams(
+        allowsInlineMediaPlayback: true,
+        mediaTypesRequiringUserAction: const <PlaybackMediaTypes>{},
+      );
+    } else {
+      params = const PlatformWebViewControllerCreationParams();
+    }
 
-    final dynamic webview = await WebviewWindow.create(
-      configuration: CreateConfiguration(
-        title: 'Fubuki Browser',
-        userDataFolderWindows: windowDataDirectory,
-        windowWidth: 1280,
-        windowHeight: 860,
-      ),
-    );
+    final webview = WebViewController.fromPlatformCreationParams(params)
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setBackgroundColor(Colors.white);
 
     return _DesktopWebviewSession(
       tabId: tabId,
@@ -280,11 +270,14 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
       onUrlChanged: (url) {
         _updateState(
           tabId,
-          headline: 'Opened in a native webview window.',
-          detail: 'Navigation is handled by the platform webview window.',
+          headline: 'Page loaded.',
+          detail: url,
           currentUrl: url,
         );
         _emit(tabId, PageMetadataChangedEvent(title: url, url: url));
+      },
+      onTitleChanged: (title) {
+        _emit(tabId, PageMetadataChangedEvent(title: title));
       },
       onLoadStateChanged: (isLoading) {
         _emit(
@@ -295,11 +288,12 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
           ),
         );
       },
-      onClosed: () {
+      onError: (message) {
         _updateState(
           tabId,
-          headline: 'Native webview window was closed.',
-          detail: 'Load a URL again to reopen the tab window.',
+          headline: 'Failed to load the page.',
+          detail: message,
+          isError: true,
         );
       },
     )..initialize();
@@ -325,13 +319,10 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
   }
 
   String _runtimeHelpMessage() {
-    if (Platform.isWindows) {
-      return 'Windows requires Microsoft WebView2 Runtime.';
+    if (Platform.isMacOS) {
+      return 'macOS uses WKWebView and should work inside the main app window.';
     }
-    if (Platform.isLinux) {
-      return 'Linux requires WebKitGTK 4.1 (or 4.0) and libsoup 3 runtime packages.';
-    }
-    return 'macOS uses WKWebView and should work without extra browser runtimes.';
+    return 'This build currently enables the inline webview implementation on macOS only.';
   }
 }
 
@@ -340,120 +331,101 @@ class _DesktopWebviewSession {
     required this.tabId,
     required this.webview,
     required this.onUrlChanged,
+    required this.onTitleChanged,
     required this.onLoadStateChanged,
-    required this.onClosed,
+    required this.onError,
   });
 
   final String tabId;
-  final dynamic webview;
+  final WebViewController webview;
   final ValueChanged<String> onUrlChanged;
+  final ValueChanged<String> onTitleChanged;
   final ValueChanged<bool> onLoadStateChanged;
-  final VoidCallback onClosed;
-
-  ValueListenable<bool>? _isNavigatingListenable;
-  VoidCallback? _isNavigatingListener;
+  final ValueChanged<String> onError;
 
   void initialize() {
-    _attachUrlCallback();
-    _attachLoadStateListener();
-    _attachCloseHandler();
+    webview.setNavigationDelegate(
+      NavigationDelegate(
+        onProgress: (progress) {
+          onLoadStateChanged(progress < 100);
+        },
+        onPageStarted: (url) {
+          onUrlChanged(url);
+          onLoadStateChanged(true);
+        },
+        onPageFinished: (url) async {
+          onUrlChanged(url);
+          onLoadStateChanged(false);
+          final title = await webview.getTitle();
+          if (title != null && title.trim().isNotEmpty) {
+            onTitleChanged(title.trim());
+          }
+        },
+        onUrlChange: (change) {
+          final url = change.url;
+          if (url != null && url.isNotEmpty) {
+            onUrlChanged(url);
+          }
+        },
+        onWebResourceError: (error) {
+          if (error.isForMainFrame ?? true) {
+            onError(error.description);
+            onLoadStateChanged(false);
+          }
+        },
+      ),
+    );
+
+    final platformController = webview.platform;
+    if (platformController is WebKitWebViewController) {
+      platformController.setAllowsBackForwardNavigationGestures(true);
+    }
   }
 
   Future<void> load(String url) async {
-    await Future<void>.sync(() {
-      webview.launch(url);
-    });
+    await webview.loadRequest(Uri.parse(url));
   }
 
   Future<void> goBack() async {
-    await _invokeVoid('back');
+    if (await webview.canGoBack()) {
+      await webview.goBack();
+    }
   }
 
   Future<void> goForward() async {
-    await _invokeVoid('forward');
+    if (await webview.canGoForward()) {
+      await webview.goForward();
+    }
   }
 
   Future<void> reload() async {
-    await _invokeVoid('reload');
+    await webview.reload();
   }
 
   Future<void> stop() async {
-    try {
-      await _invokeVoid('stop');
-    } catch (_) {}
+    await webview.runJavaScript('window.stop();');
   }
 
   Future<void> openDevTools() async {
-    try {
-      await _invokeVoid('openDevToolsWindow');
-    } catch (_) {}
+    return;
   }
 
   Future<void> dispose() async {
-    if (_isNavigatingListenable != null && _isNavigatingListener != null) {
-      _isNavigatingListenable!.removeListener(_isNavigatingListener!);
-    }
-    try {
-      webview.close();
-    } catch (_) {}
+    return;
   }
 
-  void _attachUrlCallback() {
-    try {
-      webview.addOnUrlRequestCallback((String url) {
-        onUrlChanged(url);
-      });
-    } catch (_) {}
-  }
-
-  void _attachLoadStateListener() {
-    try {
-      final value = webview.isNavigating;
-      if (value is ValueListenable<bool>) {
-        _isNavigatingListenable = value;
-        _isNavigatingListener = () {
-          onLoadStateChanged(value.value);
-        };
-        value.addListener(_isNavigatingListener!);
-      }
-    } catch (_) {}
-  }
-
-  void _attachCloseHandler() {
-    try {
-      final closeFuture = webview.onClose;
-      if (closeFuture is Future) {
-        closeFuture.then((_) => onClosed());
-      }
-    } catch (_) {}
-  }
-
-  Future<void> _invokeVoid(String method) async {
-    final dynamic target = webview;
-    switch (method) {
-      case 'back':
-        await target.back();
-        return;
-      case 'forward':
-        await target.forward();
-        return;
-      case 'reload':
-        await target.reload();
-        return;
-      case 'stop':
-        await target.stop();
-        return;
-      case 'openDevToolsWindow':
-        await target.openDevToolsWindow();
-        return;
-    }
+  Widget buildView() {
+    return ColoredBox(
+      color: Colors.white,
+      child: WebViewWidget(controller: webview),
+    );
   }
 }
 
 class _DesktopTabState {
   const _DesktopTabState({
-    this.headline = 'Desktop webview is idle.',
-    this.detail = 'Load a URL to open a native browser window for this tab.',
+    this.headline = 'WebView is idle.',
+    this.detail = 'Open a URL to load a page in this tab.',
     this.currentUrl = '',
     this.isError = false,
   });

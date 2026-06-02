@@ -8,7 +8,6 @@ environment:
   flutter: '>=3.22.0'
 
 dependencies:
-  desktop_webview_window: ^0.3.0
   flutter:
     sdk: flutter
   cupertino_icons: ^1.0.8
@@ -19,6 +18,8 @@ dependencies:
   sqflite_common_ffi: ^2.3.3
   sqlite3_flutter_libs: ^0.6.0+eol
   uuid: ^4.4.2
+  webview_flutter: ^4.9.0
+  webview_flutter_wkwebview: ^3.25.1
 
 dev_dependencies:
   flutter_test:

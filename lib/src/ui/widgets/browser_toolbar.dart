@@ -8,7 +8,6 @@ class BrowserToolbar extends StatelessWidget {
     required this.onBack,
     required this.onForward,
     required this.onReload,
-    required this.onOpenMenu,
   });
 
   final TextEditingController addressController;
@@ -16,17 +15,16 @@ class BrowserToolbar extends StatelessWidget {
   final VoidCallback onBack;
   final VoidCallback onForward;
   final VoidCallback onReload;
-  final VoidCallback onOpenMenu;
 
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: const Color(0xFF111827), width: 1.2),
+        color: const Color(0xFFF1F3F4),
+        borderRadius: BorderRadius.circular(18),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         child: Row(
           children: [
             _ToolbarButton(icon: Icons.arrow_back_rounded, onPressed: onBack),
@@ -37,50 +35,63 @@ class BrowserToolbar extends StatelessWidget {
             _ToolbarButton(icon: Icons.refresh_rounded, onPressed: onReload),
             const SizedBox(width: 10),
             Expanded(
-              child: TextField(
-                controller: addressController,
-                onSubmitted: onSubmit,
-                decoration: InputDecoration(
-                  hintText: '検索またはURLを入力',
-                  isDense: true,
-                  filled: true,
-                  fillColor: const Color(0xFFF9FAFB),
-                  hintStyle: const TextStyle(
-                    color: Color(0xFF4B5563),
-                    fontWeight: FontWeight.w600,
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide.none,
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(
-                      color: Color(0xFF111827),
-                      width: 1.2,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(999),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x11000000),
+                      blurRadius: 2,
+                      offset: Offset(0, 1),
                     ),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(
-                      color: Color(0xFF111827),
-                      width: 1.4,
-                    ),
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 14,
-                  ),
+                  ],
                 ),
-                style: const TextStyle(
-                  color: Color(0xFF0F172A),
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
+                child: TextField(
+                  controller: addressController,
+                  onSubmitted: onSubmit,
+                  decoration: InputDecoration(
+                    hintText: 'Search or enter address',
+                    isDense: true,
+                    prefixIcon: const Icon(
+                      Icons.search_rounded,
+                      size: 18,
+                      color: Color(0xFF5F6368),
+                    ),
+                    filled: true,
+                    fillColor: Colors.transparent,
+                    hintStyle: const TextStyle(
+                      color: Color(0xFF5F6368),
+                      fontWeight: FontWeight.w400,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(999),
+                      borderSide: BorderSide.none,
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(999),
+                      borderSide: BorderSide.none,
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(999),
+                      borderSide: const BorderSide(
+                        color: Color(0xFF8AB4F8),
+                        width: 1.4,
+                      ),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                  ),
+                  style: const TextStyle(
+                    color: Color(0xFF202124),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w400,
+                  ),
                 ),
               ),
             ),
-            const SizedBox(width: 10),
-            _ToolbarButton(icon: Icons.menu_rounded, onPressed: onOpenMenu),
           ],
         ),
       ),
@@ -103,11 +114,11 @@ class _ToolbarButton extends StatelessWidget {
       onPressed: onPressed,
       icon: Icon(icon),
       color:
-          onPressed == null ? const Color(0xFF9CA3AF) : const Color(0xFF111827),
+          onPressed == null ? const Color(0xFFBDC1C6) : const Color(0xFF5F6368),
       style: IconButton.styleFrom(
-        minimumSize: const Size(40, 40),
+        minimumSize: const Size(36, 36),
         backgroundColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       ),
     );
   }

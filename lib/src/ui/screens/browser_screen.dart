@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -19,6 +21,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
   final TextEditingController _addressController = TextEditingController();
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
+  static const double _macOsTitleBarTopInset = 28;
+  static const double _macOsTrafficLightsInset = 88;
+
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<BrowserController>();
@@ -30,24 +35,33 @@ class _BrowserScreenState extends State<BrowserScreen> {
       );
     }
 
+    final topInset = Platform.isMacOS ? _macOsTitleBarTopInset : 0.0;
+    final leadingInset = Platform.isMacOS ? _macOsTrafficLightsInset : 0.0;
+
     return Scaffold(
       key: _scaffoldKey,
-      backgroundColor: Colors.white,
+      backgroundColor: const Color(0xFFF7F8FA),
       endDrawer: const HistoryBookmarkDrawer(),
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
           child: Column(
             children: [
+              SizedBox(height: topInset),
               TabStrip(
                 tabs: controller.tabs,
                 activeTabId: controller.activeTabId,
+                leadingInset: leadingInset,
                 onAddTab: () {
                   controller.openNewTab(makeActive: true);
+                },
+                onCloseTab: (tabId) {
+                  controller.closeTab(tabId);
                 },
                 onSelectTab: (tabId) {
                   controller.setActiveTab(tabId);
                 },
+                onOpenMenu: () => _scaffoldKey.currentState?.openEndDrawer(),
               ),
               const SizedBox(height: 8),
               BrowserToolbar(
@@ -64,7 +78,6 @@ class _BrowserScreenState extends State<BrowserScreen> {
                 onReload: () {
                   controller.reload();
                 },
-                onOpenMenu: () => _scaffoldKey.currentState?.openEndDrawer(),
               ),
               Expanded(
                 child: _BrowserSurface(activeTab: activeTab),
@@ -97,31 +110,41 @@ class _BrowserSurface extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: Colors.white,
-        border: Border.all(color: const Color(0xFF111827), width: 1.2),
-      ),
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: activeTab!.showNewTabPage
-                ? NewTabPage(
-                    onSearch: (value) {
-                      context.read<BrowserController>().submitAddress(value);
-                    },
-                  )
-                : controller.buildEngineView(activeTab!.id),
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x12000000),
+            blurRadius: 10,
+            offset: Offset(0, 2),
           ),
-          if (activeTab!.isLoading)
-            const Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: LinearProgressIndicator(
-                minHeight: 3,
-                backgroundColor: Color(0xFFE5E7EB),
-                color: Color(0xFF111827),
-              ),
-            ),
         ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: activeTab!.showNewTabPage
+                  ? NewTabPage(
+                      onSearch: (value) {
+                        context.read<BrowserController>().submitAddress(value);
+                      },
+                    )
+                  : controller.buildEngineView(activeTab!.id),
+            ),
+            if (activeTab!.isLoading)
+              const Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: LinearProgressIndicator(
+                  minHeight: 3,
+                  backgroundColor: Color(0xFFE8EAED),
+                  color: Color(0xFF1A73E8),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
