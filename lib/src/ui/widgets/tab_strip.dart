@@ -285,7 +285,12 @@ class _TabFavicon extends StatelessWidget {
         selected ? const Color(0xFF2563EB) : const Color(0xFF526071);
     final normalizedUrl = faviconUrl.trim();
 
-    if (normalizedUrl.isEmpty) {
+    final parsed = Uri.tryParse(normalizedUrl);
+    final isValidHttpUrl = parsed != null &&
+        (parsed.scheme == 'http' || parsed.scheme == 'https') &&
+        parsed.host.isNotEmpty;
+
+    if (!isValidHttpUrl) {
       return Icon(Icons.public, size: 16, color: fallbackColor);
     }
 
