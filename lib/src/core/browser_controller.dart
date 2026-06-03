@@ -208,15 +208,17 @@ class BrowserController extends ChangeNotifier {
 
     switch (event) {
       case PageMetadataChangedEvent():
-        final tab = _tabs.firstWhere((tab) => tab.id == tabId);
-        final urlChanged = event.url != null && event.url != tab.url;
         _updateTab(
           tabId,
-          (tab) => tab.copyWith(
-            title: event.title ?? tab.title,
-            url: event.url ?? tab.url,
-            faviconUrl: urlChanged ? '' : event.faviconUrl ?? tab.faviconUrl,
-          ),
+          (tab) {
+            final urlChanged = event.url != null && event.url != tab.url;
+
+            return tab.copyWith(
+              title: event.title ?? tab.title,
+              url: event.url ?? tab.url,
+              faviconUrl: event.faviconUrl ?? (urlChanged ? '' : tab.faviconUrl),
+            );
+          },
         );
       case LoadStateChangedEvent():
         _updateTab(
