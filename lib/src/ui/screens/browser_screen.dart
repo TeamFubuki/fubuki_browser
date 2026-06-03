@@ -21,8 +21,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
   final TextEditingController _addressController = TextEditingController();
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
-  static const double _macOsTitleBarTopInset = 10;
-  static const double _macOsTrafficLightsInset = 84;
+  static const double _macOsTitleBarTopInset = 28;
+  static const double _macOsTrafficLightsInset = 88;
 
   @override
   Widget build(BuildContext context) {
@@ -38,73 +38,53 @@ class _BrowserScreenState extends State<BrowserScreen> {
     final topInset = Platform.isMacOS ? _macOsTitleBarTopInset : 0.0;
     final leadingInset = Platform.isMacOS ? _macOsTrafficLightsInset : 0.0;
 
-    final isMacOS = Platform.isMacOS;
-
     return Scaffold(
       key: _scaffoldKey,
-      backgroundColor: const Color(0xFFEFF2F6),
+      backgroundColor: const Color(0xFFF7F8FA),
       endDrawer: const HistoryBookmarkDrawer(),
-      body: Column(
-        children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color:
-                  isMacOS ? const Color(0xFFDCE3EC) : const Color(0xFFF8FAFC),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x120F172A),
-                  blurRadius: 18,
-                  offset: Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(12, topInset + 4, 12, 8),
-              child: Column(
-                children: [
-                  TabStrip(
-                    tabs: controller.tabs,
-                    activeTabId: controller.activeTabId,
-                    leadingInset: leadingInset,
-                    onAddTab: () {
-                      controller.openNewTab(makeActive: true);
-                    },
-                    onCloseTab: (tabId) {
-                      controller.closeTab(tabId);
-                    },
-                    onSelectTab: (tabId) {
-                      controller.setActiveTab(tabId);
-                    },
-                    onOpenMenu: () =>
-                        _scaffoldKey.currentState?.openEndDrawer(),
-                  ),
-                  SizedBox(height: isMacOS ? 6 : 10),
-                  BrowserToolbar(
-                    addressController: _addressController,
-                    onSubmit: (value) {
-                      controller.submitAddress(value);
-                    },
-                    onBack: () {
-                      controller.goBack();
-                    },
-                    onForward: () {
-                      controller.goForward();
-                    },
-                    onReload: () {
-                      controller.reload();
-                    },
-                  ),
-                ],
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+          child: Column(
+            children: [
+              SizedBox(height: topInset),
+              TabStrip(
+                tabs: controller.tabs,
+                activeTabId: controller.activeTabId,
+                leadingInset: leadingInset,
+                onAddTab: () {
+                  controller.openNewTab(makeActive: true);
+                },
+                onCloseTab: (tabId) {
+                  controller.closeTab(tabId);
+                },
+                onSelectTab: (tabId) {
+                  controller.setActiveTab(tabId);
+                },
+                onOpenMenu: () => _scaffoldKey.currentState?.openEndDrawer(),
               ),
-            ),
+              const SizedBox(height: 8),
+              BrowserToolbar(
+                addressController: _addressController,
+                onSubmit: (value) {
+                  controller.submitAddress(value);
+                },
+                onBack: () {
+                  controller.goBack();
+                },
+                onForward: () {
+                  controller.goForward();
+                },
+                onReload: () {
+                  controller.reload();
+                },
+              ),
+              Expanded(
+                child: _BrowserSurface(activeTab: activeTab),
+              ),
+            ],
           ),
-          Expanded(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(12, isMacOS ? 6 : 10, 12, 12),
-              child: _BrowserSurface(activeTab: activeTab),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -131,12 +111,11 @@ class _BrowserSurface extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFD5DBE5)),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x160F172A),
-            blurRadius: 18,
-            offset: Offset(0, 6),
+            color: Color(0x12000000),
+            blurRadius: 10,
+            offset: Offset(0, 2),
           ),
         ],
       ),
