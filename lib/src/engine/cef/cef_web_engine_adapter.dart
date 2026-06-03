@@ -25,7 +25,8 @@ class CefWebEngineAdapter implements WebEngineAdapter {
 
   final Map<String, StreamController<WebEngineEvent>> _controllers =
       <String, StreamController<WebEngineEvent>>{};
-  final Map<String, _EngineViewState> _viewStates = <String, _EngineViewState>{};
+  final Map<String, _EngineViewState> _viewStates =
+      <String, _EngineViewState>{};
 
   StreamSubscription<dynamic>? _eventSubscription;
 
@@ -179,6 +180,7 @@ class CefWebEngineAdapter implements WebEngineAdapter {
           PageMetadataChangedEvent(
             title: event['title'] as String?,
             url: event['url'] as String?,
+            faviconUrl: event['faviconUrl'] as String?,
           ),
         );
       case 'loadStateChanged':

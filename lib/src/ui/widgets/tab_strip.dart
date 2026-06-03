@@ -162,6 +162,7 @@ class _TabItemState extends State<_TabItem> {
         duration: const Duration(milliseconds: 160),
         curve: Curves.easeOut,
         width: 236,
+        height: double.infinity,
         margin: const EdgeInsets.symmetric(vertical: 2),
         decoration: BoxDecoration(
           color: backgroundColor,
@@ -178,6 +179,7 @@ class _TabItemState extends State<_TabItem> {
               : null,
         ),
         child: Stack(
+          fit: StackFit.expand,
           children: [
             Material(
               color: Colors.transparent,
@@ -185,55 +187,65 @@ class _TabItemState extends State<_TabItem> {
                 borderRadius: BorderRadius.circular(14),
                 onTap: widget.onTap,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      if (widget.tab.isLoading)
-                        const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Color(0xFF526071),
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 3),
+                  child: Align(
+                    alignment: Alignment.center,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        if (widget.tab.isLoading)
+                          const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Color(0xFF526071),
+                            ),
+                          )
+                        else
+                          _TabFavicon(
+                            faviconUrl: widget.tab.faviconUrl,
+                            selected: selected,
                           ),
-                        )
-                      else
-                        _TabFavicon(
-                          faviconUrl: widget.tab.faviconUrl,
-                          selected: selected,
-                        ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          widget.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontWeight:
-                                selected ? FontWeight.w600 : FontWeight.w500,
-                            color: const Color(0xFF172033),
-                            fontSize: 13,
-                            height: 1.1,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      InkWell(
-                        borderRadius: BorderRadius.circular(999),
-                        onTap: widget.onClose,
-                        child: Padding(
-                          padding: const EdgeInsets.all(4),
-                          child: Icon(
-                            Icons.close_rounded,
-                            size: 16,
-                            color: _hovered || selected
-                                ? const Color(0xFF3B4758)
-                                : const Color(0xFF6B7280),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            widget.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.left,
+                            strutStyle: const StrutStyle(
+                              fontSize: 13,
+                              height: 1.1,
+                              leading: 0,
+                              forceStrutHeight: true,
+                            ),
+                            style: TextStyle(
+                              fontWeight:
+                                  selected ? FontWeight.w600 : FontWeight.w500,
+                              color: const Color(0xFF172033),
+                              fontSize: 13,
+                              height: 1.1,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 6),
+                        InkWell(
+                          borderRadius: BorderRadius.circular(999),
+                          onTap: widget.onClose,
+                          child: Padding(
+                            padding: const EdgeInsets.all(4),
+                            child: Icon(
+                              Icons.close_rounded,
+                              size: 16,
+                              color: _hovered || selected
+                                  ? const Color(0xFF3B4758)
+                                  : const Color(0xFF6B7280),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

@@ -7,6 +7,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "include/cef_application_mac.h"
 #include "include/base/cef_logging.h"
@@ -86,6 +87,8 @@ class TabClientHandler final : public CefClient,
                        const CefString& url) override;
   void OnTitleChange(CefRefPtr<CefBrowser> browser,
                      const CefString& title) override;
+  void OnFaviconURLChange(CefRefPtr<CefBrowser> browser,
+                          const std::vector<CefString>& icon_urls) override;
   void OnLoadingStateChange(CefRefPtr<CefBrowser> browser,
                             bool is_loading,
                             bool can_go_back,
@@ -176,7 +179,8 @@ struct TabEntry {
 - (void)openDevTools:(NSString*)tabId;
 - (void)emitPageMetadataForTab:(const std::string&)tabId
                          title:(NSString*)title
-                           url:(NSString*)url;
+                           url:(NSString*)url
+                    faviconUrl:(NSString*)faviconUrl;
 - (void)emitLoadStateForTab:(const std::string&)tabId isLoading:(BOOL)isLoading;
 - (void)emitLoadErrorForTab:(const std::string&)tabId
                        code:(int)code
@@ -587,12 +591,30 @@ void TabClientHandler::OnAddressChange(CefRefPtr<CefBrowser> browser,
   if (!frame->IsMain()) {
     return;
   }
-  [plugin_ emitPageMetadataForTab:tab_id_ title:nil url:ToNSString(url)];
+  [plugin_ emitPageMetadataForTab:tab_id_
+                            title:nil
+                              url:ToNSString(url)
+                       faviconUrl:nil];
 }
 
 void TabClientHandler::OnTitleChange(CefRefPtr<CefBrowser> browser,
                                      const CefString& title) {
-  [plugin_ emitPageMetadataForTab:tab_id_ title:ToNSString(title) url:nil];
+  [plugin_ emitPageMetadataForTab:tab_id_
+                            title:ToNSString(title)
+                              url:nil
+                       faviconUrl:nil];
+}
+
+void TabClientHandler::OnFaviconURLChange(
+    CefRefPtr<CefBrowser> browser,
+    const std::vector<CefString>& icon_urls) {
+  if (icon_urls.empty()) {
+    return;
+  }
+  [plugin_ emitPageMetadataForTab:tab_id_
+                            title:nil
+                              url:nil
+                       faviconUrl:ToNSString(icon_urls.front())];
 }
 
 void TabClientHandler::OnLoadingStateChange(CefRefPtr<CefBrowser> browser,
@@ -699,7 +721,8 @@ void TabClientHandler::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
 
 - (void)emitPageMetadataForTab:(const std::string&)tabId
                          title:(NSString*)title
-                           url:(NSString*)url {
+                           url:(NSString*)url
+                    faviconUrl:(NSString*)faviconUrl {
   if (self.eventSink == nil) {
     return;
   }
@@ -712,6 +735,9 @@ void TabClientHandler::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
   }
   if (url != nil) {
     event[@"url"] = url;
+  }
+  if (faviconUrl != nil) {
+    event[@"faviconUrl"] = faviconUrl;
   }
   self.eventSink(event);
 }
