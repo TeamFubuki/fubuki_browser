@@ -212,6 +212,7 @@ class BrowserController extends ChangeNotifier {
           (tab) => tab.copyWith(
             title: event.title ?? tab.title,
             url: event.url ?? tab.url,
+            faviconUrl: event.faviconUrl ?? tab.faviconUrl,
           ),
         );
       case LoadStateChangedEvent():

@@ -31,14 +31,15 @@ class TabStrip extends StatelessWidget {
         border: Border.all(color: const Color(0xFFD6DDE7)),
       ),
       child: SizedBox(
-        height: 50,
+        height: 58,
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             SizedBox(width: leadingInset),
             Expanded(
               child: ListView.separated(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 scrollDirection: Axis.horizontal,
                 itemCount: tabs.length,
                 separatorBuilder: (_, __) => const SizedBox(width: 6),
@@ -161,7 +162,7 @@ class _TabItemState extends State<_TabItem> {
         duration: const Duration(milliseconds: 160),
         curve: Curves.easeOut,
         width: 236,
-        margin: const EdgeInsets.symmetric(vertical: 1),
+        margin: const EdgeInsets.symmetric(vertical: 2),
         decoration: BoxDecoration(
           color: backgroundColor,
           borderRadius: BorderRadius.circular(14),
@@ -184,9 +185,9 @@ class _TabItemState extends State<_TabItem> {
                 borderRadius: BorderRadius.circular(14),
                 onTap: widget.onTap,
                 child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 1),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       if (widget.tab.isLoading)
                         const SizedBox(
@@ -198,12 +199,9 @@ class _TabItemState extends State<_TabItem> {
                           ),
                         )
                       else
-                        Icon(
-                          Icons.public,
-                          size: 16,
-                          color: selected
-                              ? const Color(0xFF2563EB)
-                              : const Color(0xFF526071),
+                        _TabFavicon(
+                          faviconUrl: widget.tab.faviconUrl,
+                          selected: selected,
                         ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -216,6 +214,7 @@ class _TabItemState extends State<_TabItem> {
                                 selected ? FontWeight.w600 : FontWeight.w500,
                             color: const Color(0xFF172033),
                             fontSize: 13,
+                            height: 1.1,
                           ),
                         ),
                       ),
@@ -254,6 +253,40 @@ class _TabItemState extends State<_TabItem> {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _TabFavicon extends StatelessWidget {
+  const _TabFavicon({
+    required this.faviconUrl,
+    required this.selected,
+  });
+
+  final String faviconUrl;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final fallbackColor =
+        selected ? const Color(0xFF2563EB) : const Color(0xFF526071);
+    final normalizedUrl = faviconUrl.trim();
+
+    if (normalizedUrl.isEmpty) {
+      return Icon(Icons.public, size: 16, color: fallbackColor);
+    }
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(4),
+      child: Image.network(
+        normalizedUrl,
+        width: 16,
+        height: 16,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) {
+          return Icon(Icons.public, size: 16, color: fallbackColor);
+        },
       ),
     );
   }

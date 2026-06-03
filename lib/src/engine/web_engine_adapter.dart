@@ -22,10 +22,11 @@ sealed class WebEngineEvent {
 }
 
 class PageMetadataChangedEvent extends WebEngineEvent {
-  const PageMetadataChangedEvent({this.title, this.url});
+  const PageMetadataChangedEvent({this.title, this.url, this.faviconUrl});
 
   final String? title;
   final String? url;
+  final String? faviconUrl;
 }
 
 class LoadStateChangedEvent extends WebEngineEvent {

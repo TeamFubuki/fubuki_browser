@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -279,6 +280,9 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
       onTitleChanged: (title) {
         _emit(tabId, PageMetadataChangedEvent(title: title));
       },
+      onFaviconChanged: (faviconUrl) {
+        _emit(tabId, PageMetadataChangedEvent(faviconUrl: faviconUrl));
+      },
       onLoadStateChanged: (isLoading) {
         _emit(
           tabId,
@@ -332,6 +336,7 @@ class _DesktopWebviewSession {
     required this.webview,
     required this.onUrlChanged,
     required this.onTitleChanged,
+    required this.onFaviconChanged,
     required this.onLoadStateChanged,
     required this.onError,
   });
@@ -340,6 +345,7 @@ class _DesktopWebviewSession {
   final WebViewController webview;
   final ValueChanged<String> onUrlChanged;
   final ValueChanged<String> onTitleChanged;
+  final ValueChanged<String> onFaviconChanged;
   final ValueChanged<bool> onLoadStateChanged;
   final ValueChanged<String> onError;
 
@@ -360,6 +366,8 @@ class _DesktopWebviewSession {
           if (title != null && title.trim().isNotEmpty) {
             onTitleChanged(title.trim());
           }
+          final faviconUrl = await _resolveFaviconUrl(url);
+          onFaviconChanged(faviconUrl);
         },
         onUrlChange: (change) {
           final url = change.url;
@@ -412,6 +420,55 @@ class _DesktopWebviewSession {
 
   Future<void> dispose() async {
     return;
+  }
+
+  Future<String> _resolveFaviconUrl(String pageUrl) async {
+    try {
+      final result = await webview.runJavaScriptReturningResult(r'''
+(() => {
+  const links = Array.from(document.querySelectorAll('link[rel]'));
+  const icon = links.find((link) => {
+    const rel = (link.rel || '').toLowerCase();
+    return rel.includes('icon');
+  });
+  if (icon && icon.href) {
+    return icon.href;
+  }
+  return new URL('/favicon.ico', window.location.href).href;
+})()
+''');
+      final normalized = _normalizeJavaScriptStringResult(result);
+      if (normalized.isNotEmpty) {
+        return normalized;
+      }
+    } catch (_) {
+      // Fall through to the URL-based fallback below.
+    }
+
+    try {
+      return Uri.parse(pageUrl).resolve('/favicon.ico').toString();
+    } catch (_) {
+      return '';
+    }
+  }
+
+  String _normalizeJavaScriptStringResult(Object result) {
+    if (result is String) {
+      if (result == 'null' || result == 'undefined') {
+        return '';
+      }
+      if (result.length >= 2 &&
+          result.startsWith('"') &&
+          result.endsWith('"')) {
+        try {
+          return jsonDecode(result) as String;
+        } catch (_) {
+          return result.substring(1, result.length - 1);
+        }
+      }
+      return result;
+    }
+    return result.toString();
   }
 
   Widget buildView() {
