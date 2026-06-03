@@ -10,6 +10,28 @@ import '../widgets/history_bookmark_drawer.dart';
 import '../widgets/new_tab_page.dart';
 import '../widgets/tab_strip.dart';
 
+class BrowserChromeMetrics {
+  const BrowserChromeMetrics._();
+
+  static const double macOsTitleBarTopInset = 10;
+  static const double macOsTrafficLightsInset = 84;
+  static const double macOsSurfaceTopInset = 6;
+  static const double defaultHeaderTopInset = 4;
+  static const double defaultSurfaceTopInset = 10;
+
+  static double headerTopInset({required bool isMacOS}) {
+    return isMacOS ? macOsTitleBarTopInset : defaultHeaderTopInset;
+  }
+
+  static double leadingInset({required bool isMacOS}) {
+    return isMacOS ? macOsTrafficLightsInset : 0.0;
+  }
+
+  static double surfaceTopInset({required bool isMacOS}) {
+    return isMacOS ? macOsSurfaceTopInset : defaultSurfaceTopInset;
+  }
+}
+
 class BrowserScreen extends StatefulWidget {
   const BrowserScreen({super.key});
 
@@ -21,9 +43,6 @@ class _BrowserScreenState extends State<BrowserScreen> {
   final TextEditingController _addressController = TextEditingController();
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
-  static const double _macOsTitleBarTopInset = 10;
-  static const double _macOsTrafficLightsInset = 84;
-
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<BrowserController>();
@@ -34,9 +53,6 @@ class _BrowserScreenState extends State<BrowserScreen> {
         offset: _addressController.text.length,
       );
     }
-
-    final topInset = Platform.isMacOS ? _macOsTitleBarTopInset : 0.0;
-    final leadingInset = Platform.isMacOS ? _macOsTrafficLightsInset : 0.0;
 
     final isMacOS = Platform.isMacOS;
 
@@ -59,13 +75,19 @@ class _BrowserScreenState extends State<BrowserScreen> {
               ],
             ),
             child: Padding(
-              padding: EdgeInsets.fromLTRB(12, topInset + 4, 12, 8),
+              padding: EdgeInsets.fromLTRB(
+                12,
+                BrowserChromeMetrics.headerTopInset(isMacOS: isMacOS),
+                12,
+                8,
+              ),
               child: Column(
                 children: [
                   TabStrip(
                     tabs: controller.tabs,
                     activeTabId: controller.activeTabId,
-                    leadingInset: leadingInset,
+                    leadingInset:
+                        BrowserChromeMetrics.leadingInset(isMacOS: isMacOS),
                     onAddTab: () {
                       controller.openNewTab(makeActive: true);
                     },
@@ -100,7 +122,12 @@ class _BrowserScreenState extends State<BrowserScreen> {
           ),
           Expanded(
             child: Padding(
-              padding: EdgeInsets.fromLTRB(12, isMacOS ? 6 : 10, 12, 12),
+              padding: EdgeInsets.fromLTRB(
+                12,
+                BrowserChromeMetrics.surfaceTopInset(isMacOS: isMacOS),
+                12,
+                12,
+              ),
               child: _BrowserSurface(activeTab: activeTab),
             ),
           ),
