@@ -33,7 +33,6 @@ jobs:
 
       - name: Test
         run: flutter test
-<<<<<<< HEAD
 
   build:
     name: Build ${{ matrix.target }} on ${{ matrix.os }}
@@ -80,5 +79,3 @@ jobs:
 
       - name: Build
         run: ${{ matrix.build_command }}
-=======
->>>>>>> bb2df3d (Add Flutter CI checks)
