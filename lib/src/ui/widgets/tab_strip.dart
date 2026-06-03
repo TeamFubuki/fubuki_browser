@@ -26,87 +26,31 @@ class TabStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: const Color(0xFFECEFF3),
-        borderRadius: BorderRadius.circular(16),
+        color: const Color(0xFFDCE4EE),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFD6DDE7)),
       ),
       child: SizedBox(
-        height: 48,
+        height: 50,
         child: Row(
           children: [
             SizedBox(width: leadingInset),
             Expanded(
               child: ListView.separated(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 scrollDirection: Axis.horizontal,
                 itemCount: tabs.length,
                 separatorBuilder: (_, __) => const SizedBox(width: 6),
                 itemBuilder: (context, index) {
                   final tab = tabs[index];
-                  final selected = tab.id == activeTabId;
-                  return InkWell(
-                    borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(12),
-                    ),
+                  return _TabItem(
+                    tab: tab,
+                    index: index,
+                    selected: tab.id == activeTabId,
                     onTap: () => onSelectTab(tab.id),
-                    child: Ink(
-                      width: 220,
-                      decoration: BoxDecoration(
-                        color:
-                            selected ? Colors.white : const Color(0xFFD9DEE7),
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(12),
-                        ),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Row(
-                          children: [
-                            if (tab.isLoading)
-                              const SizedBox(
-                                width: 14,
-                                height: 14,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Color(0xFF5F6368),
-                                ),
-                              )
-                            else
-                              const Icon(
-                                Icons.public,
-                                size: 16,
-                                color: Color(0xFF5F6368),
-                              ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                _tabLabel(tab, index),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w500,
-                                  color: const Color(0xFF202124),
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            InkWell(
-                              borderRadius: BorderRadius.circular(999),
-                              onTap: () => onCloseTab(tab.id),
-                              child: const Padding(
-                                padding: EdgeInsets.all(4),
-                                child: Icon(
-                                  Icons.close_rounded,
-                                  size: 16,
-                                  color: Color(0xFF5F6368),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                    onClose: () => onCloseTab(tab.id),
+                    label: _tabLabel(tab, index),
                   );
                 },
               ),
@@ -149,11 +93,167 @@ class _ChromeTopButton extends StatelessWidget {
     return IconButton(
       onPressed: onPressed,
       icon: Icon(icon, size: 20),
-      color: const Color(0xFF5F6368),
-      style: IconButton.styleFrom(
-        minimumSize: const Size(36, 36),
-        backgroundColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      style: ButtonStyle(
+        minimumSize: WidgetStateProperty.all(const Size(38, 38)),
+        shape: WidgetStateProperty.all(
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(19)),
+        ),
+        foregroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.pressed)) {
+            return const Color(0xFF0F172A);
+          }
+          return const Color(0xFF526071);
+        }),
+        backgroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.pressed)) {
+            return const Color(0xFFD5DDE8);
+          }
+          if (states.contains(WidgetState.hovered) ||
+              states.contains(WidgetState.focused)) {
+            return const Color(0xFFF8FAFC);
+          }
+          return Colors.transparent;
+        }),
+        overlayColor: WidgetStateProperty.all(const Color(0x140F172A)),
+      ),
+    );
+  }
+}
+
+class _TabItem extends StatefulWidget {
+  const _TabItem({
+    required this.tab,
+    required this.index,
+    required this.selected,
+    required this.onTap,
+    required this.onClose,
+    required this.label,
+  });
+
+  final BrowserTab tab;
+  final int index;
+  final bool selected;
+  final VoidCallback onTap;
+  final VoidCallback onClose;
+  final String label;
+
+  @override
+  State<_TabItem> createState() => _TabItemState();
+}
+
+class _TabItemState extends State<_TabItem> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = widget.selected;
+    final backgroundColor = selected
+        ? const Color(0xFFFFFFFF)
+        : (_hovered ? const Color(0xFFE9EEF5) : const Color(0xD7D6DDE7));
+    final borderColor = selected
+        ? const Color(0xFFC8D4E5)
+        : (_hovered ? const Color(0xFFD3DCE8) : Colors.transparent);
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        curve: Curves.easeOut,
+        width: 236,
+        margin: const EdgeInsets.symmetric(vertical: 1),
+        decoration: BoxDecoration(
+          color: backgroundColor,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: borderColor),
+          boxShadow: selected
+              ? const [
+                  BoxShadow(
+                    color: Color(0x160F172A),
+                    blurRadius: 10,
+                    offset: Offset(0, 3),
+                  ),
+                ]
+              : null,
+        ),
+        child: Stack(
+          children: [
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: widget.onTap,
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 1),
+                  child: Row(
+                    children: [
+                      if (widget.tab.isLoading)
+                        const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Color(0xFF526071),
+                          ),
+                        )
+                      else
+                        Icon(
+                          Icons.public,
+                          size: 16,
+                          color: selected
+                              ? const Color(0xFF2563EB)
+                              : const Color(0xFF526071),
+                        ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          widget.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontWeight:
+                                selected ? FontWeight.w600 : FontWeight.w500,
+                            color: const Color(0xFF172033),
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      InkWell(
+                        borderRadius: BorderRadius.circular(999),
+                        onTap: widget.onClose,
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: Icon(
+                            Icons.close_rounded,
+                            size: 16,
+                            color: _hovered || selected
+                                ? const Color(0xFF3B4758)
+                                : const Color(0xFF6B7280),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (selected)
+              Positioned(
+                left: 12,
+                right: 12,
+                bottom: 0,
+                child: Container(
+                  height: 3,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF2563EB),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
