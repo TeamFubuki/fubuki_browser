@@ -230,7 +230,7 @@ class BrowserController extends ChangeNotifier {
           }
         }
       case LoadErrorEvent():
-        return;
+        break;
     }
     notifyListeners();
   }

@@ -133,7 +133,11 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
   }
 
   @override
-  Future<void> chooseDownloadPath(String tabId) async {}
+  Future<void> chooseDownloadPath(String tabId) {
+    throw UnimplementedError(
+      'Desktop webview download path selection is not implemented yet.',
+    );
+  }
 
   @override
   Widget buildView(String tabId) {
