@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-class BrowserToolbar extends StatelessWidget {
+class BrowserToolbar extends StatefulWidget {
   const BrowserToolbar({
     super.key,
     required this.addressController,
@@ -17,39 +17,80 @@ class BrowserToolbar extends StatelessWidget {
   final VoidCallback onReload;
 
   @override
+  State<BrowserToolbar> createState() => _BrowserToolbarState();
+}
+
+class _BrowserToolbarState extends State<BrowserToolbar> {
+  late final FocusNode _addressFocusNode;
+
+  @override
+  void initState() {
+    super.initState();
+    _addressFocusNode = FocusNode()
+      ..addListener(() {
+        setState(() {});
+      });
+  }
+
+  @override
+  void dispose() {
+    _addressFocusNode.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final addressFocused = _addressFocusNode.hasFocus;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: const Color(0xFFF1F3F4),
+        color: const Color(0xFFEAF0F6),
         borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFD6DDE7)),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         child: Row(
           children: [
-            _ToolbarButton(icon: Icons.arrow_back_rounded, onPressed: onBack),
+            _ToolbarButton(
+              icon: Icons.arrow_back_rounded,
+              onPressed: widget.onBack,
+            ),
             _ToolbarButton(
               icon: Icons.arrow_forward_rounded,
-              onPressed: onForward,
+              onPressed: widget.onForward,
             ),
-            _ToolbarButton(icon: Icons.refresh_rounded, onPressed: onReload),
+            _ToolbarButton(
+              icon: Icons.refresh_rounded,
+              onPressed: widget.onReload,
+            ),
             const SizedBox(width: 10),
             Expanded(
-              child: DecoratedBox(
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 140),
+                curve: Curves.easeOut,
                 decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(999),
+                  color: addressFocused
+                      ? const Color(0xFFFFFFFF)
+                      : const Color(0xFFFDFEFF),
+                  borderRadius: BorderRadius.circular(9999),
+                  border: Border.all(
+                    color: addressFocused
+                        ? const Color(0xFF93C5FD)
+                        : const Color(0xFFD9E1EC),
+                    width: addressFocused ? 1.6 : 1,
+                  ),
                   boxShadow: const [
                     BoxShadow(
-                      color: Color(0x11000000),
-                      blurRadius: 2,
-                      offset: Offset(0, 1),
+                      color: Color(0x120F172A),
+                      blurRadius: 8,
+                      offset: Offset(0, 2),
                     ),
                   ],
                 ),
                 child: TextField(
-                  controller: addressController,
-                  onSubmitted: onSubmit,
+                  controller: widget.addressController,
+                  focusNode: _addressFocusNode,
+                  onSubmitted: widget.onSubmit,
                   decoration: InputDecoration(
                     hintText: 'Search or enter address',
                     isDense: true,
@@ -61,23 +102,20 @@ class BrowserToolbar extends StatelessWidget {
                     filled: true,
                     fillColor: Colors.transparent,
                     hintStyle: const TextStyle(
-                      color: Color(0xFF5F6368),
+                      color: Color(0xFF64748B),
                       fontWeight: FontWeight.w400,
                     ),
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(999),
+                      borderRadius: BorderRadius.circular(9999),
                       borderSide: BorderSide.none,
                     ),
                     enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(999),
+                      borderRadius: BorderRadius.circular(9999),
                       borderSide: BorderSide.none,
                     ),
                     focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(999),
-                      borderSide: const BorderSide(
-                        color: Color(0xFF8AB4F8),
-                        width: 1.4,
-                      ),
+                      borderRadius: BorderRadius.circular(9999),
+                      borderSide: BorderSide.none,
                     ),
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: 14,
@@ -112,13 +150,39 @@ class _ToolbarButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return IconButton(
       onPressed: onPressed,
-      icon: Icon(icon),
-      color:
-          onPressed == null ? const Color(0xFFBDC1C6) : const Color(0xFF5F6368),
-      style: IconButton.styleFrom(
-        minimumSize: const Size(36, 36),
-        backgroundColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      icon: Icon(icon, size: 21),
+      style: ButtonStyle(
+        minimumSize: WidgetStateProperty.all(const Size(38, 38)),
+        shape: WidgetStateProperty.all(
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(19)),
+        ),
+        foregroundColor: WidgetStateProperty.resolveWith((states) {
+          if (onPressed == null) {
+            return const Color(0xFFB6C0CC);
+          }
+          if (states.contains(WidgetState.pressed)) {
+            return const Color(0xFF0F172A);
+          }
+          if (states.contains(WidgetState.hovered) ||
+              states.contains(WidgetState.focused)) {
+            return const Color(0xFF334155);
+          }
+          return const Color(0xFF526071);
+        }),
+        backgroundColor: WidgetStateProperty.resolveWith((states) {
+          if (onPressed == null) {
+            return Colors.transparent;
+          }
+          if (states.contains(WidgetState.pressed)) {
+            return const Color(0xFFD8E0EB);
+          }
+          if (states.contains(WidgetState.hovered) ||
+              states.contains(WidgetState.focused)) {
+            return const Color(0xFFF8FAFC);
+          }
+          return Colors.transparent;
+        }),
+        overlayColor: WidgetStateProperty.all(const Color(0x120F172A)),
       ),
     );
   }
