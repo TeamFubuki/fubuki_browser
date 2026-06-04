@@ -28,12 +28,9 @@ chrome_debug.log
 build/
 coverage/
 
-# Flutter lockfile should be committed
-!pubspec.lock
-
 # Flutter generated desktop files
 windows/flutter/ephemeral/
-linux/flutter/ephemeral/
+linux/flutter/ephemeral/g
 macos/Flutter/ephemeral/
 
 # macOS / Xcode
