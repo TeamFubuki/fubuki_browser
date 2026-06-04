@@ -8,6 +8,10 @@ class BrowserToolbar extends StatefulWidget {
     required this.onBack,
     required this.onForward,
     required this.onReload,
+    required this.onStop,
+    required this.isLoading,
+    required this.isBookmarked,
+    required this.onToggleBookmark,
   });
 
   final TextEditingController addressController;
@@ -15,6 +19,10 @@ class BrowserToolbar extends StatefulWidget {
   final VoidCallback onBack;
   final VoidCallback onForward;
   final VoidCallback onReload;
+  final VoidCallback onStop;
+  final bool isLoading;
+  final bool isBookmarked;
+  final VoidCallback? onToggleBookmark;
 
   @override
   State<BrowserToolbar> createState() => _BrowserToolbarState();
@@ -60,8 +68,9 @@ class _BrowserToolbarState extends State<BrowserToolbar> {
               onPressed: widget.onForward,
             ),
             _ToolbarButton(
-              icon: Icons.refresh_rounded,
-              onPressed: widget.onReload,
+              icon:
+                  widget.isLoading ? Icons.close_rounded : Icons.refresh_rounded,
+              onPressed: widget.isLoading ? widget.onStop : widget.onReload,
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -129,6 +138,13 @@ class _BrowserToolbarState extends State<BrowserToolbar> {
                   ),
                 ),
               ),
+            ),
+            const SizedBox(width: 10),
+            _ToolbarButton(
+              icon: widget.isBookmarked
+                  ? Icons.star_rounded
+                  : Icons.star_border_rounded,
+              onPressed: widget.onToggleBookmark,
             ),
           ],
         ),

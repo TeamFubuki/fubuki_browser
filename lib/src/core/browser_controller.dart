@@ -43,6 +43,13 @@ class BrowserController extends ChangeNotifier {
   AppSettings? get settings => _settings;
   String? get activeTabId => _activeTabId;
 
+  bool isBookmarked(String url) {
+    if (url.isEmpty) {
+      return false;
+    }
+    return _bookmarks.any((item) => item.url == url);
+  }
+
   BrowserTab? get activeTab {
     for (final tab in _tabs) {
       if (tab.id == _activeTabId) {
@@ -178,10 +185,39 @@ class BrowserController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> removeBookmark(String url) async {
+    if (url.isEmpty) {
+      return;
+    }
+    await _bookmarkRepository.deleteByUrl(url);
+    _bookmarks.removeWhere((item) => item.url == url);
+    notifyListeners();
+  }
+
+  Future<void> toggleBookmarkForActiveTab() async {
+    final tab = activeTab;
+    if (tab == null || tab.url.isEmpty) {
+      return;
+    }
+    if (isBookmarked(tab.url)) {
+      await removeBookmark(tab.url);
+    } else {
+      await saveBookmark();
+    }
+  }
+
   Future<void> updateSettings(AppSettings next) async {
     _settings = next;
     await _settingsRepository.save(next);
     notifyListeners();
+  }
+
+  Future<void> openDevTools() async {
+    final tab = activeTab;
+    if (tab == null) {
+      return;
+    }
+    await _engineAdapter.openDevTools(tab.id);
   }
 
   Widget buildEngineView(String tabId) {

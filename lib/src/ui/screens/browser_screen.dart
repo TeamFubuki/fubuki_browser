@@ -39,6 +39,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
     final leadingInset = Platform.isMacOS ? _macOsTrafficLightsInset : 0.0;
 
     final isMacOS = Platform.isMacOS;
+    final canBookmark = activeTab?.url.isNotEmpty ?? false;
+    final isBookmarked = canBookmark
+        ? controller.isBookmarked(activeTab!.url)
+        : false;
 
     return Scaffold(
       key: _scaffoldKey,
@@ -93,6 +97,16 @@ class _BrowserScreenState extends State<BrowserScreen> {
                     onReload: () {
                       controller.reload();
                     },
+                    onStop: () {
+                      controller.stop();
+                    },
+                    isLoading: activeTab?.isLoading ?? false,
+                    isBookmarked: isBookmarked,
+                    onToggleBookmark: canBookmark
+                        ? () {
+                            controller.toggleBookmarkForActiveTab();
+                          }
+                        : null,
                   ),
                 ],
               ),

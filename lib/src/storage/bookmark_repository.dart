@@ -23,4 +23,12 @@ class BookmarkRepository {
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
   }
+
+  Future<void> deleteByUrl(String url) async {
+    await _database.database.delete(
+      'bookmarks',
+      where: 'url = ?',
+      whereArgs: [url],
+    );
+  }
 }
