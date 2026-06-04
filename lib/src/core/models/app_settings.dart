@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 enum SearchEngine {
   google('Google', 'https://www.google.com/search?q=%s'),
-  duckDuckGo('DuckDuckGo', 'https://duckduckgo.com/?q=%s');
+  duckDuckGo('DuckDuckGo', 'https://duckduckgo.com/?q=%s'),
+  bing('Bing', 'https://www.bing.com/search?q=%s'),
+  brave('Brave Search', 'https://search.brave.com/search?q=%s');
 
   const SearchEngine(this.label, this.template);
 

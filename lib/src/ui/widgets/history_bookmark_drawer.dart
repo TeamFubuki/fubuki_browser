@@ -5,24 +5,35 @@ import 'package:provider/provider.dart';
 import '../../core/browser_controller.dart';
 
 class HistoryBookmarkDrawer extends StatelessWidget {
-  const HistoryBookmarkDrawer({super.key});
+  const HistoryBookmarkDrawer({
+    super.key,
+    required this.onOpenSettings,
+    required this.onOpenVersion,
+  });
+
+  final Future<void> Function() onOpenSettings;
+  final Future<void> Function() onOpenVersion;
 
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<BrowserController>();
     final format = DateFormat('yyyy-MM-dd HH:mm');
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
 
     return Drawer(
       child: DefaultTabController(
         length: 2,
         child: Column(
           children: [
-            const DrawerHeader(
+            DrawerHeader(
               child: Align(
                 alignment: Alignment.bottomLeft,
                 child: Text(
                   'Library',
-                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
             ),
@@ -69,6 +80,23 @@ class HistoryBookmarkDrawer extends StatelessWidget {
                   ),
                 ],
               ),
+            ),
+            const Divider(height: 1),
+            ListTile(
+              leading: const Icon(Icons.settings_outlined),
+              title: const Text('Settings'),
+              onTap: onOpenSettings,
+            ),
+            ListTile(
+              leading: const Icon(Icons.info_outline_rounded),
+              title: const Text('Version'),
+              subtitle: Text(
+                'Current build and runtime details',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+              onTap: onOpenVersion,
             ),
           ],
         ),

@@ -41,11 +41,12 @@ class _BrowserToolbarState extends State<BrowserToolbar> {
   @override
   Widget build(BuildContext context) {
     final addressFocused = _addressFocusNode.hasFocus;
+    final colorScheme = Theme.of(context).colorScheme;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: const Color(0xFFEAF0F6),
+        color: colorScheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFD6DDE7)),
+        border: Border.all(color: colorScheme.outlineVariant),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -70,18 +71,18 @@ class _BrowserToolbarState extends State<BrowserToolbar> {
                 curve: Curves.easeOut,
                 decoration: BoxDecoration(
                   color: addressFocused
-                      ? const Color(0xFFFFFFFF)
-                      : const Color(0xFFFDFEFF),
+                      ? colorScheme.surface
+                      : colorScheme.surfaceContainerLowest,
                   borderRadius: BorderRadius.circular(9999),
                   border: Border.all(
                     color: addressFocused
-                        ? const Color(0xFF93C5FD)
-                        : const Color(0xFFD9E1EC),
+                        ? colorScheme.primary
+                        : colorScheme.outlineVariant,
                     width: addressFocused ? 1.6 : 1,
                   ),
-                  boxShadow: const [
+                  boxShadow: [
                     BoxShadow(
-                      color: Color(0x120F172A),
+                      color: colorScheme.shadow.withValues(alpha: 0.08),
                       blurRadius: 8,
                       offset: Offset(0, 2),
                     ),
@@ -97,12 +98,11 @@ class _BrowserToolbarState extends State<BrowserToolbar> {
                     prefixIcon: const Icon(
                       Icons.search_rounded,
                       size: 18,
-                      color: Color(0xFF5F6368),
                     ),
                     filled: true,
                     fillColor: Colors.transparent,
-                    hintStyle: const TextStyle(
-                      color: Color(0xFF64748B),
+                    hintStyle: TextStyle(
+                      color: colorScheme.onSurfaceVariant,
                       fontWeight: FontWeight.w400,
                     ),
                     border: OutlineInputBorder(
@@ -122,8 +122,8 @@ class _BrowserToolbarState extends State<BrowserToolbar> {
                       vertical: 12,
                     ),
                   ),
-                  style: const TextStyle(
-                    color: Color(0xFF202124),
+                  style: TextStyle(
+                    color: colorScheme.onSurface,
                     fontSize: 14,
                     fontWeight: FontWeight.w400,
                   ),
@@ -148,6 +148,7 @@ class _ToolbarButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return IconButton(
       onPressed: onPressed,
       icon: Icon(icon, size: 21),
@@ -158,31 +159,32 @@ class _ToolbarButton extends StatelessWidget {
         ),
         foregroundColor: WidgetStateProperty.resolveWith((states) {
           if (onPressed == null) {
-            return const Color(0xFFB6C0CC);
+            return colorScheme.outline;
           }
           if (states.contains(WidgetState.pressed)) {
-            return const Color(0xFF0F172A);
+            return colorScheme.onSurface;
           }
           if (states.contains(WidgetState.hovered) ||
               states.contains(WidgetState.focused)) {
-            return const Color(0xFF334155);
+            return colorScheme.onSurfaceVariant;
           }
-          return const Color(0xFF526071);
+          return colorScheme.onSurfaceVariant;
         }),
         backgroundColor: WidgetStateProperty.resolveWith((states) {
           if (onPressed == null) {
             return Colors.transparent;
           }
           if (states.contains(WidgetState.pressed)) {
-            return const Color(0xFFD8E0EB);
+            return colorScheme.surfaceContainerHighest;
           }
           if (states.contains(WidgetState.hovered) ||
               states.contains(WidgetState.focused)) {
-            return const Color(0xFFF8FAFC);
+            return colorScheme.surface;
           }
           return Colors.transparent;
         }),
-        overlayColor: WidgetStateProperty.all(const Color(0x120F172A)),
+        overlayColor:
+            WidgetStateProperty.all(colorScheme.shadow.withValues(alpha: 0.08)),
       ),
     );
   }

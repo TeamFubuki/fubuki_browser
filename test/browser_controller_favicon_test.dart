@@ -16,7 +16,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('BrowserController favicon handling', () {
-    test('clears favicon when loading a new URL and when URL changes', () async {
+    test('clears favicon when loading a new URL and when URL changes',
+        () async {
       final previousPathProvider = PathProviderPlatform.instance;
       final tempDir = await Directory.systemTemp.createTemp(
         'fubuki_browser_test_',
@@ -84,7 +85,8 @@ void main() {
       );
       await Future<void>.delayed(Duration.zero);
 
-      expect(controller.activeTab!.faviconUrl, 'https://two.example/favicon.ico');
+      expect(
+          controller.activeTab!.faviconUrl, 'https://two.example/favicon.ico');
 
       engine.emit(
         tabId,
@@ -122,7 +124,8 @@ class _FakePathProviderPlatform extends PathProviderPlatform {
   Future<List<String>?> getExternalCachePaths() async => null;
 
   @override
-  Future<List<String>?> getExternalStoragePaths({StorageDirectory? type}) async =>
+  Future<List<String>?> getExternalStoragePaths(
+          {StorageDirectory? type}) async =>
       null;
 
   @override
@@ -164,10 +167,12 @@ class _FakeWebEngineAdapter implements WebEngineAdapter {
 
   @override
   Stream<WebEngineEvent> eventsFor(String tabId) {
-    return _controllers.putIfAbsent(
-      tabId,
-      () => StreamController<WebEngineEvent>.broadcast(),
-    ).stream;
+    return _controllers
+        .putIfAbsent(
+          tabId,
+          () => StreamController<WebEngineEvent>.broadcast(),
+        )
+        .stream;
   }
 
   @override

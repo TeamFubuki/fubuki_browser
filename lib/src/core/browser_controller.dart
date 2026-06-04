@@ -185,6 +185,12 @@ class BrowserController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> clearHistory() async {
+    await _historyRepository.clear();
+    _history.clear();
+    notifyListeners();
+  }
+
   Widget buildEngineView(String tabId) {
     return _engineAdapter.buildView(tabId);
   }
@@ -216,7 +222,8 @@ class BrowserController extends ChangeNotifier {
             return tab.copyWith(
               title: event.title ?? tab.title,
               url: event.url ?? tab.url,
-              faviconUrl: event.faviconUrl ?? (urlChanged ? '' : tab.faviconUrl),
+              faviconUrl:
+                  event.faviconUrl ?? (urlChanged ? '' : tab.faviconUrl),
             );
           },
         );

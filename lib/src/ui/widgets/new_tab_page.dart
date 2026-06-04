@@ -14,10 +14,15 @@ class _NewTabPageState extends State<NewTabPage> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFFF9FCFF), Color(0xFFEAF4FF)],
+          colors: [
+            colorScheme.surface,
+            colorScheme.surfaceContainerLow,
+          ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -32,11 +37,11 @@ class _NewTabPageState extends State<NewTabPage> {
                 width: 96,
                 height: 96,
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: colorScheme.surface,
                   borderRadius: BorderRadius.circular(28),
-                  boxShadow: const [
+                  boxShadow: [
                     BoxShadow(
-                      color: Color(0x120F172A),
+                      color: colorScheme.shadow.withValues(alpha: 0.08),
                       blurRadius: 24,
                       offset: Offset(0, 12),
                     ),
@@ -48,17 +53,14 @@ class _NewTabPageState extends State<NewTabPage> {
                   style: TextStyle(
                     fontSize: 40,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF74AEEA),
                   ),
                 ),
               ),
               const SizedBox(height: 24),
-              const Text(
+              Text(
                 'Fubuki Browser',
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF1E293B),
+                style: theme.textTheme.headlineMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
                 ),
               ),
               const SizedBox(height: 12),
@@ -68,7 +70,7 @@ class _NewTabPageState extends State<NewTabPage> {
                 decoration: InputDecoration(
                   hintText: 'Search the web',
                   filled: true,
-                  fillColor: Colors.white,
+                  fillColor: colorScheme.surface,
                   prefixIcon: const Icon(Icons.search_rounded),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(22),

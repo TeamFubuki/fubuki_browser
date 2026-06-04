@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 
 import '../../core/browser_controller.dart';
 import '../../core/models/browser_tab.dart';
+import 'settings_screen.dart';
+import 'version_screen.dart';
 import '../widgets/browser_toolbar.dart';
 import '../widgets/history_bookmark_drawer.dart';
 import '../widgets/new_tab_page.dart';
@@ -43,9 +45,24 @@ class _BrowserScreenState extends State<BrowserScreen> {
   final TextEditingController _addressController = TextEditingController();
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
+  Future<void> _openSettings() async {
+    _scaffoldKey.currentState?.closeEndDrawer();
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+    );
+  }
+
+  Future<void> _openVersion() async {
+    _scaffoldKey.currentState?.closeEndDrawer();
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const VersionScreen()),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<BrowserController>();
+    final colorScheme = Theme.of(context).colorScheme;
     final activeTab = controller.activeTab;
     if (activeTab != null && _addressController.text != activeTab.url) {
       _addressController.text = activeTab.url;
@@ -58,17 +75,21 @@ class _BrowserScreenState extends State<BrowserScreen> {
 
     return Scaffold(
       key: _scaffoldKey,
-      backgroundColor: const Color(0xFFEFF2F6),
-      endDrawer: const HistoryBookmarkDrawer(),
+      backgroundColor: colorScheme.surfaceContainerLowest,
+      endDrawer: HistoryBookmarkDrawer(
+        onOpenSettings: _openSettings,
+        onOpenVersion: _openVersion,
+      ),
       body: Column(
         children: [
           DecoratedBox(
             decoration: BoxDecoration(
-              color:
-                  isMacOS ? const Color(0xFFDCE3EC) : const Color(0xFFF8FAFC),
-              boxShadow: const [
+              color: isMacOS
+                  ? colorScheme.surfaceContainerHigh
+                  : colorScheme.surface,
+              boxShadow: [
                 BoxShadow(
-                  color: Color(0x120F172A),
+                  color: colorScheme.shadow.withValues(alpha: 0.08),
                   blurRadius: 18,
                   offset: Offset(0, 4),
                 ),
@@ -154,14 +175,15 @@ class _BrowserSurface extends StatelessWidget {
       return const SizedBox.shrink();
     }
     final controller = context.read<BrowserController>();
+    final colorScheme = Theme.of(context).colorScheme;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: colorScheme.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFD5DBE5)),
-        boxShadow: const [
+        border: Border.all(color: colorScheme.outlineVariant),
+        boxShadow: [
           BoxShadow(
-            color: Color(0x160F172A),
+            color: colorScheme.shadow.withValues(alpha: 0.1),
             blurRadius: 18,
             offset: Offset(0, 6),
           ),
@@ -187,8 +209,7 @@ class _BrowserSurface extends StatelessWidget {
                 right: 0,
                 child: LinearProgressIndicator(
                   minHeight: 3,
-                  backgroundColor: Color(0xFFE8EAED),
-                  color: Color(0xFF1A73E8),
+                  backgroundColor: Colors.transparent,
                 ),
               ),
           ],

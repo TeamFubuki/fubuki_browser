@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/browser_controller.dart';
 import '../../core/models/app_settings.dart';
+import 'version_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -41,11 +42,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF2F7FB),
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
         title: const Text('Settings'),
       ),
       body: SafeArea(
@@ -142,6 +139,74 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     },
                   ),
                 ),
+                const SizedBox(height: 18),
+                _SettingsCard(
+                  title: 'Data',
+                  description:
+                      'Reset local browsing records without affecting saved bookmarks.',
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: FilledButton.tonalIcon(
+                      onPressed: () async {
+                        final shouldDelete = await showDialog<bool>(
+                          context: context,
+                          builder: (context) => AlertDialog(
+                            title: const Text('Clear history?'),
+                            content: const Text(
+                              'This removes all stored browsing history from the app.',
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () {
+                                  Navigator.of(context).pop(false);
+                                },
+                                child: const Text('Cancel'),
+                              ),
+                              FilledButton(
+                                onPressed: () {
+                                  Navigator.of(context).pop(true);
+                                },
+                                child: const Text('Clear'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (shouldDelete != true || !context.mounted) {
+                          return;
+                        }
+                        final messenger = ScaffoldMessenger.of(context);
+                        await controller.clearHistory();
+                        messenger.showSnackBar(
+                          const SnackBar(
+                            content: Text('Browsing history cleared.'),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.delete_sweep_rounded),
+                      label: const Text('Clear history'),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                _SettingsCard(
+                  title: 'Version',
+                  description:
+                      'Check the current app version, runtime details, and active configuration.',
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: FilledButton.icon(
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const VersionScreen(),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.info_outline_rounded),
+                      label: const Text('Open version screen'),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -151,21 +216,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   InputDecoration _fieldDecoration(String label) {
+    final colorScheme = Theme.of(context).colorScheme;
     return InputDecoration(
       labelText: label,
       filled: true,
-      fillColor: const Color(0xFFF8FBFE),
+      fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.38),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(18),
         borderSide: BorderSide.none,
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(18),
-        borderSide: const BorderSide(color: Color(0xFFD8E4EF)),
+        borderSide: BorderSide(color: colorScheme.outlineVariant),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(18),
-        borderSide: const BorderSide(color: Color(0xFF4C86C3), width: 1.4),
+        borderSide: BorderSide(color: colorScheme.primary, width: 1.4),
       ),
     );
   }
@@ -176,41 +242,46 @@ class _SettingsHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(28),
-        gradient: const LinearGradient(
-          colors: [Color(0xFF0F2740), Color(0xFF33597E), Color(0xFF82B7E2)],
+        gradient: LinearGradient(
+          colors: [
+            colorScheme.primaryContainer,
+            colorScheme.primary,
+            colorScheme.tertiaryContainer,
+          ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        boxShadow: const [
+        boxShadow: [
           BoxShadow(
-            color: Color(0x260F2740),
+            color: colorScheme.shadow.withValues(alpha: 0.16),
             blurRadius: 28,
             offset: Offset(0, 16),
           ),
         ],
       ),
-      child: const Padding(
-        padding: EdgeInsets.all(24),
+      child: Padding(
+        padding: const EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               'Browser preferences',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 28,
-                fontWeight: FontWeight.w700,
+              style: theme.textTheme.headlineMedium?.copyWith(
+                color: colorScheme.onPrimaryContainer,
+                fontWeight: FontWeight.w800,
               ),
             ),
-            SizedBox(height: 10),
+            const SizedBox(height: 10),
             Text(
               'Core behavior lives here so the browsing surface stays focused.',
-              style: TextStyle(
-                color: Color(0xFFD7E8F8),
-                fontSize: 15,
+              style: theme.textTheme.bodyLarge?.copyWith(
+                color: colorScheme.onPrimaryContainer.withValues(alpha: 0.82),
                 height: 1.5,
               ),
             ),
@@ -234,14 +305,17 @@ class _SettingsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: colorScheme.surface,
         borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: const Color(0xFFD9E5F0)),
-        boxShadow: const [
+        border: Border.all(color: colorScheme.outlineVariant),
+        boxShadow: [
           BoxShadow(
-            color: Color(0x120A1A2B),
+            color: colorScheme.shadow.withValues(alpha: 0.08),
             blurRadius: 20,
             offset: Offset(0, 12),
           ),
@@ -254,17 +328,15 @@ class _SettingsCard extends StatelessWidget {
           children: [
             Text(
               title,
-              style: const TextStyle(
-                fontSize: 18,
+              style: theme.textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.w700,
-                color: Color(0xFF17324A),
               ),
             ),
             const SizedBox(height: 6),
             Text(
               description,
-              style: const TextStyle(
-                color: Color(0xFF5E7487),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
                 height: 1.45,
               ),
             ),

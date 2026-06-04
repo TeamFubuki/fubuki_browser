@@ -24,11 +24,12 @@ class TabStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: const Color(0xFFDCE4EE),
+        color: colorScheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFD6DDE7)),
+        border: Border.all(color: colorScheme.outlineVariant),
       ),
       child: SizedBox(
         height: 58,
@@ -91,6 +92,7 @@ class _ChromeTopButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return IconButton(
       onPressed: onPressed,
       icon: Icon(icon, size: 20),
@@ -101,21 +103,22 @@ class _ChromeTopButton extends StatelessWidget {
         ),
         foregroundColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.pressed)) {
-            return const Color(0xFF0F172A);
+            return colorScheme.onSurface;
           }
-          return const Color(0xFF526071);
+          return colorScheme.onSurfaceVariant;
         }),
         backgroundColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.pressed)) {
-            return const Color(0xFFD5DDE8);
+            return colorScheme.surfaceContainerHighest;
           }
           if (states.contains(WidgetState.hovered) ||
               states.contains(WidgetState.focused)) {
-            return const Color(0xFFF8FAFC);
+            return colorScheme.surface;
           }
           return Colors.transparent;
         }),
-        overlayColor: WidgetStateProperty.all(const Color(0x140F172A)),
+        overlayColor:
+            WidgetStateProperty.all(colorScheme.shadow.withValues(alpha: 0.08)),
       ),
     );
   }
@@ -147,13 +150,16 @@ class _TabItemState extends State<_TabItem> {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     final selected = widget.selected;
     final backgroundColor = selected
-        ? const Color(0xFFFFFFFF)
-        : (_hovered ? const Color(0xFFE9EEF5) : const Color(0xD7D6DDE7));
+        ? colorScheme.surface
+        : (_hovered
+            ? colorScheme.surfaceContainerHighest
+            : colorScheme.surfaceContainerHigh.withValues(alpha: 0.82));
     final borderColor = selected
-        ? const Color(0xFFC8D4E5)
-        : (_hovered ? const Color(0xFFD3DCE8) : Colors.transparent);
+        ? colorScheme.outlineVariant
+        : (_hovered ? colorScheme.outlineVariant : Colors.transparent);
 
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
@@ -169,9 +175,9 @@ class _TabItemState extends State<_TabItem> {
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: borderColor),
           boxShadow: selected
-              ? const [
+              ? [
                   BoxShadow(
-                    color: Color(0x160F172A),
+                    color: colorScheme.shadow.withValues(alpha: 0.1),
                     blurRadius: 10,
                     offset: Offset(0, 3),
                   ),
@@ -223,7 +229,7 @@ class _TabItemState extends State<_TabItem> {
                             style: TextStyle(
                               fontWeight:
                                   selected ? FontWeight.w600 : FontWeight.w500,
-                              color: const Color(0xFF172033),
+                              color: colorScheme.onSurface,
                               fontSize: 13,
                               height: 1.1,
                             ),
@@ -239,8 +245,8 @@ class _TabItemState extends State<_TabItem> {
                               Icons.close_rounded,
                               size: 16,
                               color: _hovered || selected
-                                  ? const Color(0xFF3B4758)
-                                  : const Color(0xFF6B7280),
+                                  ? colorScheme.onSurface
+                                  : colorScheme.onSurfaceVariant,
                             ),
                           ),
                         ),
@@ -258,7 +264,7 @@ class _TabItemState extends State<_TabItem> {
                 child: Container(
                   height: 3,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF2563EB),
+                    color: colorScheme.primary,
                     borderRadius: BorderRadius.circular(999),
                   ),
                 ),
@@ -281,8 +287,9 @@ class _TabFavicon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     final fallbackColor =
-        selected ? const Color(0xFF2563EB) : const Color(0xFF526071);
+        selected ? colorScheme.primary : colorScheme.onSurfaceVariant;
     final normalizedUrl = faviconUrl.trim();
 
     final parsed = Uri.tryParse(normalizedUrl);

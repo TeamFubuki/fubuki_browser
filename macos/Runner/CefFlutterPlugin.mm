@@ -3,6 +3,8 @@
 #import <Cocoa/Cocoa.h>
 #import <objc/runtime.h>
 
+#include <algorithm>
+#include <cctype>
 #include <climits>
 #include <map>
 #include <memory>
@@ -17,6 +19,7 @@
 #include "include/cef_client.h"
 #include "include/cef_frame.h"
 #include "include/cef_load_handler.h"
+#include "include/cef_request_handler.h"
 #include "include/wrapper/cef_library_loader.h"
 
 @class CefBrowserManager;
@@ -43,6 +46,36 @@ NSString* ToNSString(const CefString& value) {
 
 NSString* TabIdString(const std::string& value) {
   return [NSString stringWithUTF8String:value.c_str()] ?: @"";
+}
+
+std::string Lowercase(std::string value) {
+  std::transform(value.begin(), value.end(), value.begin(), [](unsigned char character) {
+    return static_cast<char>(std::tolower(character));
+  });
+  return value;
+}
+
+bool LooksLikeBlockedExtensionUrl(const std::string& raw_url) {
+  const std::string url = Lowercase(raw_url);
+  const bool is_crx = url.size() >= 4 && url.compare(url.size() - 4, 4, ".crx") == 0;
+  return url.rfind("chrome-extension://", 0) == 0 ||
+         url.rfind("chrome://extensions", 0) == 0 ||
+         url.find("chrome.google.com/webstore") != std::string::npos ||
+         url.find("chromewebstore.google.com") != std::string::npos ||
+         is_crx;
+}
+
+std::string BlockedExtensionPageUrl() {
+  return "data:text/html,"
+         "<html><body style='margin:0;font-family:-apple-system,BlinkMacSystemFont,sans-serif;"
+         "background:#0f172a;color:#e2e8f0;display:flex;align-items:center;justify-content:center;'>"
+         "<div style='max-width:560px;padding:32px;text-align:left;'>"
+         "<div style='display:inline-block;padding:6px 12px;border-radius:999px;background:#1e293b;"
+         "color:#93c5fd;font-weight:700;font-size:12px;'>SECURITY POLICY</div>"
+         "<h1 style='font-size:28px;line-height:1.2;margin:16px 0 12px;'>Chrome extensions are disabled</h1>"
+         "<p style='font-size:15px;line-height:1.6;color:#cbd5e1;'>"
+         "This desktop build blocks Chrome Web Store, chrome-extension URLs, and CRX installs."
+         "</p></div></body></html>";
 }
 
 void AssignPath(cef_string_t* target, NSString* value) {
@@ -73,7 +106,8 @@ void AssignPath(cef_string_t* target, NSString* value) {
 class TabClientHandler final : public CefClient,
                                public CefDisplayHandler,
                                public CefLifeSpanHandler,
-                               public CefLoadHandler {
+                               public CefLoadHandler,
+                               public CefRequestHandler {
  public:
   TabClientHandler(CefBrowserManager* plugin, std::string tab_id)
       : plugin_(plugin), tab_id_(std::move(tab_id)) {}
@@ -81,6 +115,7 @@ class TabClientHandler final : public CefClient,
   CefRefPtr<CefDisplayHandler> GetDisplayHandler() override { return this; }
   CefRefPtr<CefLifeSpanHandler> GetLifeSpanHandler() override { return this; }
   CefRefPtr<CefLoadHandler> GetLoadHandler() override { return this; }
+  CefRefPtr<CefRequestHandler> GetRequestHandler() override { return this; }
 
   void OnAddressChange(CefRefPtr<CefBrowser> browser,
                        CefRefPtr<CefFrame> frame,
@@ -98,6 +133,11 @@ class TabClientHandler final : public CefClient,
                    ErrorCode error_code,
                    const CefString& error_text,
                    const CefString& failed_url) override;
+  bool OnBeforeBrowse(CefRefPtr<CefBrowser> browser,
+                      CefRefPtr<CefFrame> frame,
+                      CefRefPtr<CefRequest> request,
+                      bool user_gesture,
+                      bool is_redirect) override;
   void OnAfterCreated(CefRefPtr<CefBrowser> browser) override;
   void OnBeforeClose(CefRefPtr<CefBrowser> browser) override;
 
@@ -442,7 +482,9 @@ class CefFlutterPluginImpl {
     if (entry->closing) {
       return;
     }
-    entry->pending_url = ToStdString(url);
+    entry->pending_url = LooksLikeBlockedExtensionUrl(ToStdString(url))
+                             ? BlockedExtensionPageUrl()
+                             : ToStdString(url);
     if (entry->browser) {
       entry->browser->GetMainFrame()->LoadURL(entry->pending_url);
     }
@@ -639,6 +681,22 @@ void TabClientHandler::OnLoadError(CefRefPtr<CefBrowser> browser,
                           code:error_code
                      errorText:ToNSString(error_text)
                      failedUrl:ToNSString(failed_url)];
+}
+
+bool TabClientHandler::OnBeforeBrowse(CefRefPtr<CefBrowser> browser,
+                                      CefRefPtr<CefFrame> frame,
+                                      CefRefPtr<CefRequest> request,
+                                      bool user_gesture,
+                                      bool is_redirect) {
+  const std::string target_url = request ? request->GetURL().ToString() : std::string();
+  if (!LooksLikeBlockedExtensionUrl(target_url)) {
+    return false;
+  }
+
+  if (frame && frame->IsMain()) {
+    frame->LoadURL(BlockedExtensionPageUrl());
+  }
+  return true;
 }
 
 void TabClientHandler::OnAfterCreated(CefRefPtr<CefBrowser> browser) {
