@@ -100,11 +100,11 @@ Successful startup for the current scaffold means:
 
 ## Key Files
 
-- [docs/mvp-spec.md](/Users/yuki319jp/develop/fubuki_browser/docs/mvp-spec.md)
-- [docs/architecture.md](/Users/yuki319jp/develop/fubuki_browser/docs/architecture.md)
-- [lib/main.dart](/Users/yuki319jp/develop/fubuki_browser/lib/main.dart)
-- [lib/src/core/browser_controller.dart](/Users/yuki319jp/develop/fubuki_browser/lib/src/core/browser_controller.dart)
-- [lib/src/engine/web_engine_adapter.dart](/Users/yuki319jp/develop/fubuki_browser/lib/src/engine/web_engine_adapter.dart)
+- [docs/mvp-spec.md](/docs/mvp-spec.md)
+- [docs/architecture.md](/docs/architecture.md)
+- [lib/main.dart](/lib/main.dart)
+- [lib/src/core/browser_controller.dart](/lib/src/core/browser_controller.dart)
+- [lib/src/engine/web_engine_adapter.dart](/lib/src/engine/web_engine_adapter.dart)
 
 ## OSS Notes
 
