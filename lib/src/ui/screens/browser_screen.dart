@@ -1,6 +1,7 @@
 import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/browser_controller.dart';
@@ -46,8 +47,13 @@ class BrowserScreen extends StatefulWidget {
 class _BrowserScreenState extends State<BrowserScreen> {
   final TextEditingController _addressController = TextEditingController();
   final FocusNode _addressFocusNode = FocusNode();
-  final FocusNode _shortcutFocusNode = FocusNode();
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_handleKeyEvent);
+  }
 
   Future<void> _openSettings() async {
     _scaffoldKey.currentState?.closeEndDrawer();
@@ -71,6 +77,74 @@ class _BrowserScreenState extends State<BrowserScreen> {
     );
   }
 
+  bool _handleKeyEvent(KeyEvent event) {
+    if (!mounted) {
+      return false;
+    }
+
+    final controller = context.read<BrowserController>();
+    final settings = controller.settings ?? AppSettings.defaults();
+    final isMacOS = Platform.isMacOS;
+
+    for (final action in BrowserShortcutAction.values) {
+      final binding = settings.bindingFor(action);
+      if (!binding.matchesKeyEvent(event, isMacOS: isMacOS)) {
+        continue;
+      }
+      if (_shouldIgnoreShortcut(action, binding)) {
+        return false;
+      }
+      _runShortcutAction(action, controller);
+      return true;
+    }
+
+    return false;
+  }
+
+  bool _shouldIgnoreShortcut(
+    BrowserShortcutAction action,
+    ShortcutBinding binding,
+  ) {
+    if (action == BrowserShortcutAction.focusAddressBar &&
+        binding.id == 'slash' &&
+        _addressFocusNode.hasFocus) {
+      return true;
+    }
+    return false;
+  }
+
+  void _runShortcutAction(
+    BrowserShortcutAction action,
+    BrowserController controller,
+  ) {
+    switch (action) {
+      case BrowserShortcutAction.newTab:
+        controller.openNewTab(makeActive: true);
+        return;
+      case BrowserShortcutAction.closeTab:
+        final activeId = controller.activeTabId;
+        if (activeId != null) {
+          controller.closeTab(activeId);
+        }
+        return;
+      case BrowserShortcutAction.focusAddressBar:
+        _focusAddressBar();
+        return;
+      case BrowserShortcutAction.reloadPage:
+        controller.reload();
+        return;
+      case BrowserShortcutAction.nextTab:
+        controller.activateAdjacentTab(forward: true);
+        return;
+      case BrowserShortcutAction.previousTab:
+        controller.activateAdjacentTab(forward: false);
+        return;
+      case BrowserShortcutAction.openSettings:
+        _openSettings();
+        return;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<BrowserController>();
@@ -86,81 +160,27 @@ class _BrowserScreenState extends State<BrowserScreen> {
 
     final isMacOS = Platform.isMacOS;
 
-    return Focus(
-      autofocus: true,
-      focusNode: _shortcutFocusNode,
-      child: CallbackShortcuts(
-        bindings: _shortcutBindings(
-          controller: controller,
-          settings: settings,
-          isMacOS: isMacOS,
-        ),
-        child: Scaffold(
-          key: _scaffoldKey,
-          backgroundColor: colorScheme.surfaceContainerLowest,
-          endDrawer: HistoryBookmarkDrawer(
-            onOpenSettings: _openSettings,
-            onOpenVersion: _openVersion,
-          ),
-          body: settings.useVerticalTabs
-              ? _buildVerticalLayout(
-                  context,
-                  controller: controller,
-                  activeTab: activeTab,
-                  isMacOS: isMacOS,
-                )
-              : _buildHorizontalLayout(
-                  context,
-                  controller: controller,
-                  activeTab: activeTab,
-                  isMacOS: isMacOS,
-                ),
-        ),
+    return Scaffold(
+      key: _scaffoldKey,
+      backgroundColor: colorScheme.surfaceContainerLowest,
+      endDrawer: HistoryBookmarkDrawer(
+        onOpenSettings: _openSettings,
+        onOpenVersion: _openVersion,
       ),
+      body: settings.useVerticalTabs
+          ? _buildVerticalLayout(
+              context,
+              controller: controller,
+              activeTab: activeTab,
+              isMacOS: isMacOS,
+            )
+          : _buildHorizontalLayout(
+              context,
+              controller: controller,
+              activeTab: activeTab,
+              isMacOS: isMacOS,
+            ),
     );
-  }
-
-  Map<ShortcutActivator, VoidCallback> _shortcutBindings({
-    required BrowserController controller,
-    required AppSettings settings,
-    required bool isMacOS,
-  }) {
-    return {
-      settings
-          .bindingFor(BrowserShortcutAction.newTab)
-          .activator(isMacOS: isMacOS): () {
-        controller.openNewTab(makeActive: true);
-      },
-      settings
-          .bindingFor(BrowserShortcutAction.closeTab)
-          .activator(isMacOS: isMacOS): () {
-        final activeId = controller.activeTabId;
-        if (activeId != null) {
-          controller.closeTab(activeId);
-        }
-      },
-      settings
-          .bindingFor(BrowserShortcutAction.focusAddressBar)
-          .activator(isMacOS: isMacOS): _focusAddressBar,
-      settings
-          .bindingFor(BrowserShortcutAction.reloadPage)
-          .activator(isMacOS: isMacOS): () {
-        controller.reload();
-      },
-      settings
-          .bindingFor(BrowserShortcutAction.nextTab)
-          .activator(isMacOS: isMacOS): () {
-        controller.activateAdjacentTab(forward: true);
-      },
-      settings
-          .bindingFor(BrowserShortcutAction.previousTab)
-          .activator(isMacOS: isMacOS): () {
-        controller.activateAdjacentTab(forward: false);
-      },
-      settings
-          .bindingFor(BrowserShortcutAction.openSettings)
-          .activator(isMacOS: isMacOS): _openSettings,
-    };
   }
 
   Widget _buildHorizontalLayout(
@@ -330,9 +350,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
     _addressController.dispose();
     _addressFocusNode.dispose();
-    _shortcutFocusNode.dispose();
     super.dispose();
   }
 }

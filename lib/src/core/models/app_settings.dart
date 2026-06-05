@@ -77,6 +77,25 @@ class ShortcutBinding {
     return parts.join('+');
   }
 
+  bool matchesKeyEvent(KeyEvent event, {required bool isMacOS}) {
+    if (event is! KeyDownEvent) {
+      return false;
+    }
+
+    final pressedKey = event.logicalKey;
+    if (pressedKey != key) {
+      return false;
+    }
+
+    final keyboard = HardwareKeyboard.instance;
+    final commandOrControlPressed =
+        isMacOS ? keyboard.isMetaPressed : keyboard.isControlPressed;
+
+    return commandOrControlPressed == useCommandOrControl &&
+        keyboard.isShiftPressed == shift &&
+        keyboard.isAltPressed == alt;
+  }
+
   String get _keyLabel {
     if (key == LogicalKeyboardKey.tab) {
       return 'Tab';

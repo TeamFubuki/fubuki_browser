@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/models/app_settings.dart';
+import '../../core/services/adblock_filter_service.dart';
 import '../web_engine_adapter.dart';
 
 class CefWebEngineAdapter implements WebEngineAdapter {
@@ -106,7 +107,21 @@ class CefWebEngineAdapter implements WebEngineAdapter {
   Future<void> chooseDownloadPath(String tabId) async {}
 
   @override
-  void updateSettings(AppSettings settings) {}
+  void updateSettings(AppSettings settings) {
+    if (!Platform.isMacOS) {
+      return;
+    }
+
+    unawaited(
+      _invoke(
+        'updateSettings',
+        <String, Object?>{
+          'adblockEnabled': settings.adblockEnabled,
+          'adblockFilters': AdblockFilterService.defaultFilters,
+        },
+      ),
+    );
+  }
 
   @override
   Widget buildView(String tabId) {
