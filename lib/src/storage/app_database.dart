@@ -16,7 +16,7 @@ class AppDatabase {
     final db = await databaseFactory.openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 2,
+        version: 3,
         onCreate: (db, version) async {
           await db.execute('''
             CREATE TABLE bookmarks (
@@ -39,6 +39,8 @@ class AppDatabase {
               id INTEGER PRIMARY KEY CHECK (id = 1),
               search_engine TEXT NOT NULL,
               homepage TEXT NOT NULL,
+              new_tab_content_mode TEXT NOT NULL DEFAULT 'fubukiStart',
+              homepage_preset TEXT NOT NULL DEFAULT 'selectedSearchEngine',
               theme_mode TEXT NOT NULL,
               theme_style TEXT NOT NULL DEFAULT 'system',
               locale_code TEXT NOT NULL DEFAULT 'system',
@@ -68,6 +70,14 @@ class AppDatabase {
             );
             await db.execute(
               "ALTER TABLE settings ADD COLUMN shortcut_bindings TEXT NOT NULL DEFAULT '{}'",
+            );
+          }
+          if (oldVersion < 3) {
+            await db.execute(
+              "ALTER TABLE settings ADD COLUMN new_tab_content_mode TEXT NOT NULL DEFAULT 'fubukiStart'",
+            );
+            await db.execute(
+              "ALTER TABLE settings ADD COLUMN homepage_preset TEXT NOT NULL DEFAULT 'selectedSearchEngine'",
             );
           }
         },

@@ -171,11 +171,13 @@ class _BrowserScreenState extends State<BrowserScreen> {
           ? _buildVerticalLayout(
               context,
               controller: controller,
+              settings: settings,
               isMacOS: isMacOS,
             )
           : _buildHorizontalLayout(
               context,
               controller: controller,
+              settings: settings,
               isMacOS: isMacOS,
             ),
     );
@@ -184,6 +186,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
   Widget _buildHorizontalLayout(
     BuildContext context, {
     required BrowserController controller,
+    required AppSettings settings,
     required bool isMacOS,
   }) {
     final l10n = AppLocalizations.of(context);
@@ -264,6 +267,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
             child: _BrowserSurface(
               tabs: controller.tabs,
               activeTabId: controller.activeTabId,
+              settings: settings,
             ),
           ),
         ),
@@ -274,6 +278,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
   Widget _buildVerticalLayout(
     BuildContext context, {
     required BrowserController controller,
+    required AppSettings settings,
     required bool isMacOS,
   }) {
     final l10n = AppLocalizations.of(context);
@@ -340,6 +345,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
                         child: _BrowserSurface(
                           tabs: controller.tabs,
                           activeTabId: controller.activeTabId,
+                          settings: settings,
                         ),
                       ),
                     ),
@@ -366,10 +372,12 @@ class _BrowserSurface extends StatelessWidget {
   const _BrowserSurface({
     required this.tabs,
     required this.activeTabId,
+    required this.settings,
   });
 
   final List<BrowserTab> tabs;
   final String? activeTabId;
+  final AppSettings settings;
 
   @override
   Widget build(BuildContext context) {
@@ -406,6 +414,7 @@ class _BrowserSurface extends StatelessWidget {
                     tab.showNewTabPage
                         ? NewTabPage(
                             key: ValueKey<String>('new-tab-${tab.id}'),
+                            settings: settings,
                             onSearch: (value) {
                               context.read<BrowserController>().submitAddress(
                                     value,

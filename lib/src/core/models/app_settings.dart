@@ -6,15 +6,50 @@ import 'package:flutter/services.dart';
 import '../../ui/localization/app_localizations.dart';
 
 enum SearchEngine {
-  google('Google', 'https://www.google.com/search?q=%s'),
-  duckDuckGo('DuckDuckGo', 'https://duckduckgo.com/?q=%s'),
-  bing('Bing', 'https://www.bing.com/search?q=%s'),
-  brave('Brave Search', 'https://search.brave.com/search?q=%s');
+  google(
+      'Google', 'https://www.google.com/search?q=%s', 'https://www.google.com'),
+  duckDuckGo(
+      'DuckDuckGo', 'https://duckduckgo.com/?q=%s', 'https://duckduckgo.com'),
+  bing('Bing', 'https://www.bing.com/search?q=%s', 'https://www.bing.com'),
+  brave(
+    'Brave Search',
+    'https://search.brave.com/search?q=%s',
+    'https://search.brave.com',
+  );
 
-  const SearchEngine(this.label, this.template);
+  const SearchEngine(this.label, this.template, this.homeUrl);
 
   final String label;
   final String template;
+  final String homeUrl;
+}
+
+enum NewTabContentMode {
+  fubukiStart,
+  webPage;
+}
+
+enum HomepagePreset {
+  selectedSearchEngine,
+  google,
+  duckDuckGo,
+  bing,
+  brave,
+  custom;
+
+  String resolveUrl({
+    required SearchEngine searchEngine,
+    required String customUrl,
+  }) {
+    return switch (this) {
+      HomepagePreset.selectedSearchEngine => searchEngine.homeUrl,
+      HomepagePreset.google => SearchEngine.google.homeUrl,
+      HomepagePreset.duckDuckGo => SearchEngine.duckDuckGo.homeUrl,
+      HomepagePreset.bing => SearchEngine.bing.homeUrl,
+      HomepagePreset.brave => SearchEngine.brave.homeUrl,
+      HomepagePreset.custom => customUrl.trim(),
+    };
+  }
 }
 
 enum AppThemeStyle {
@@ -82,8 +117,7 @@ class ShortcutBinding {
       return false;
     }
 
-    final pressedKey = event.logicalKey;
-    if (pressedKey != key) {
+    if (event.logicalKey != key) {
       return false;
     }
 
@@ -263,6 +297,8 @@ class AppSettings {
   const AppSettings({
     required this.searchEngine,
     required this.homepage,
+    required this.newTabContentMode,
+    required this.homepagePreset,
     required this.themeStyle,
     required this.localeMode,
     required this.uiFontFamily,
@@ -273,6 +309,8 @@ class AppSettings {
 
   final SearchEngine searchEngine;
   final String homepage;
+  final NewTabContentMode newTabContentMode;
+  final HomepagePreset homepagePreset;
   final AppThemeStyle themeStyle;
   final AppLocaleMode localeMode;
   final UiFontFamily uiFontFamily;
@@ -284,6 +322,8 @@ class AppSettings {
     return AppSettings(
       searchEngine: SearchEngine.duckDuckGo,
       homepage: 'https://duckduckgo.com',
+      newTabContentMode: NewTabContentMode.fubukiStart,
+      homepagePreset: HomepagePreset.selectedSearchEngine,
       themeStyle: AppThemeStyle.system,
       localeMode: AppLocaleMode.system,
       uiFontFamily: UiFontFamily.system,
@@ -296,6 +336,8 @@ class AppSettings {
   AppSettings copyWith({
     SearchEngine? searchEngine,
     String? homepage,
+    NewTabContentMode? newTabContentMode,
+    HomepagePreset? homepagePreset,
     AppThemeStyle? themeStyle,
     AppLocaleMode? localeMode,
     UiFontFamily? uiFontFamily,
@@ -306,6 +348,8 @@ class AppSettings {
     return AppSettings(
       searchEngine: searchEngine ?? this.searchEngine,
       homepage: homepage ?? this.homepage,
+      newTabContentMode: newTabContentMode ?? this.newTabContentMode,
+      homepagePreset: homepagePreset ?? this.homepagePreset,
       themeStyle: themeStyle ?? this.themeStyle,
       localeMode: localeMode ?? this.localeMode,
       uiFontFamily: uiFontFamily ?? this.uiFontFamily,
@@ -320,6 +364,14 @@ class AppSettings {
     return ShortcutCatalog.resolve(action, shortcutBindings[action]);
   }
 
+  bool get usesFubukiStart =>
+      newTabContentMode == NewTabContentMode.fubukiStart;
+
+  String get resolvedHomepageUrl => homepagePreset.resolveUrl(
+        searchEngine: searchEngine,
+        customUrl: homepage,
+      );
+
   ThemeMode get legacyThemeMode => switch (themeStyle) {
         AppThemeStyle.dark => ThemeMode.dark,
         _ => ThemeMode.light,
@@ -329,6 +381,8 @@ class AppSettings {
     return {
       'search_engine': searchEngine.name,
       'homepage': homepage,
+      'new_tab_content_mode': newTabContentMode.name,
+      'homepage_preset': homepagePreset.name,
       'theme_mode': legacyThemeMode.name,
       'theme_style': themeStyle.name,
       'locale_code': localeMode.name,
@@ -350,12 +404,22 @@ class AppSettings {
       map['shortcut_bindings'] as String?,
     );
 
+    final searchEngine = SearchEngine.values.firstWhere(
+      (item) => item.name == map['search_engine'],
+      orElse: () => defaults.searchEngine,
+    );
+
     return AppSettings(
-      searchEngine: SearchEngine.values.firstWhere(
-        (item) => item.name == map['search_engine'],
-        orElse: () => defaults.searchEngine,
-      ),
+      searchEngine: searchEngine,
       homepage: map['homepage'] as String? ?? defaults.homepage,
+      newTabContentMode: NewTabContentMode.values.firstWhere(
+        (item) => item.name == map['new_tab_content_mode'],
+        orElse: () => defaults.newTabContentMode,
+      ),
+      homepagePreset: HomepagePreset.values.firstWhere(
+        (item) => item.name == map['homepage_preset'],
+        orElse: () => defaults.homepagePreset,
+      ),
       themeStyle: AppThemeStyle.values.firstWhere(
         (item) => item.name == map['theme_style'],
         orElse: () {

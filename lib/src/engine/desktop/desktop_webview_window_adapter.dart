@@ -1,10 +1,11 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
+import 'package:desktop_webview_window/desktop_webview_window.dart';
 import 'package:flutter/material.dart';
-import 'package:webview_flutter/webview_flutter.dart';
-import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
+import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import '../../core/models/app_settings.dart';
 import '../web_engine_adapter.dart';
@@ -12,10 +13,12 @@ import '../web_engine_adapter.dart';
 class DesktopWebviewWindowAdapter implements WebEngineAdapter {
   final Map<String, StreamController<WebEngineEvent>> _controllers =
       <String, StreamController<WebEngineEvent>>{};
-  final Map<String, _DesktopWebviewSession> _sessions =
-      <String, _DesktopWebviewSession>{};
-  final Map<String, _DesktopTabState> _tabStates = <String, _DesktopTabState>{};
-  AppSettings _settings = AppSettings.defaults();
+  final Map<String, Webview> _sessions = <String, Webview>{};
+  final Map<String, _WindowTabState> _tabStates = <String, _WindowTabState>{};
+  final Map<String, VoidCallback> _navigationListeners =
+      <String, VoidCallback>{};
+
+  String? _windowsUserDataFolder;
 
   @override
   Future<void> createTab(String tabId) async {
@@ -23,75 +26,59 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
       tabId,
       () => StreamController<WebEngineEvent>.broadcast(),
     );
-    _tabStates[tabId] = const _DesktopTabState();
+    _tabStates[tabId] = const _WindowTabState();
 
-    try {
-      _sessions[tabId] = await _createSession(tabId);
-    } catch (error) {
-      _updateState(
-        tabId,
-        headline: 'Webview runtime is unavailable.',
-        detail: '$error\n\n${_runtimeHelpMessage()}',
-        isError: true,
-      );
-    }
+    await _checkRuntimeAvailability(tabId);
   }
 
   @override
   Future<void> closeTab(String tabId) async {
+    _navigationListeners.remove(tabId)?.call();
     final session = _sessions.remove(tabId);
-    if (session != null) {
-      await session.dispose();
-    }
+    session?.close();
     _tabStates.remove(tabId);
     final controller = _controllers.remove(tabId);
-    if (controller != null) {
-      await controller.close();
-    }
+    await controller?.close();
   }
 
   @override
   Future<void> loadUrl(String tabId, String url) async {
-    final session = _sessions[tabId];
+    final session = await _ensureSession(tabId);
     if (session == null) {
-      _updateState(
-        tabId,
-        headline: 'Webview window is not available.',
-        detail: _runtimeHelpMessage(),
-        isError: true,
-      );
       return;
     }
 
     _updateState(
       tabId,
-      headline: 'Loading page.',
+      headline: 'Launching webview window.',
       detail: url,
       currentUrl: url,
+      isLoading: true,
+      isError: false,
     );
-    _emit(
-      tabId,
-      PageMetadataChangedEvent(title: url, url: url),
-    );
-    _emit(
-      tabId,
-      const LoadStateChangedEvent(isLoading: true, progress: 0),
-    );
+    _emit(tabId, PageMetadataChangedEvent(title: url, url: url));
+    _emit(tabId, const LoadStateChangedEvent(isLoading: true, progress: 0));
 
     try {
-      await session.load(url);
-    } catch (error) {
+      session.launch(url);
+      unawaited(session.bringToForeground());
+    } on PlatformException catch (error) {
       _updateState(
         tabId,
-        headline: 'Failed to load the page.',
-        detail: '$error',
+        headline: 'Failed to launch webview window.',
+        detail: error.message ?? error.code,
         currentUrl: url,
         isError: true,
       );
       _emit(
         tabId,
-        const LoadStateChangedEvent(isLoading: false, progress: 1),
+        LoadErrorEvent(
+          code: -1,
+          errorText: error.message ?? error.code,
+          failedUrl: url,
+        ),
       );
+      _emit(tabId, const LoadStateChangedEvent(isLoading: false, progress: 1));
     }
   }
 
@@ -99,7 +86,7 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
   Future<void> goBack(String tabId) async {
     final session = _sessions[tabId];
     if (session != null) {
-      await session.goBack();
+      await session.back();
     }
   }
 
@@ -107,7 +94,7 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
   Future<void> goForward(String tabId) async {
     final session = _sessions[tabId];
     if (session != null) {
-      await session.goForward();
+      await session.forward();
     }
   }
 
@@ -131,7 +118,7 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
   Future<void> openDevTools(String tabId) async {
     final session = _sessions[tabId];
     if (session != null) {
-      await session.openDevTools();
+      await session.openDevToolsWindow();
     }
   }
 
@@ -139,21 +126,12 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
   Future<void> chooseDownloadPath(String tabId) async {}
 
   @override
-  void updateSettings(AppSettings settings) {
-    _settings = settings;
-    for (final session in _sessions.values) {
-      session.updateSettings(settings);
-    }
-  }
+  void updateSettings(AppSettings settings) {}
 
   @override
   Widget buildView(String tabId) {
+    final state = _tabStates[tabId] ?? const _WindowTabState();
     final session = _sessions[tabId];
-    if (session != null) {
-      return session.buildView();
-    }
-
-    final state = _tabStates[tabId] ?? const _DesktopTabState();
     final borderColor =
         state.isError ? const Color(0xFFB91C1C) : const Color(0xFFCBD5E1);
     final accentColor =
@@ -188,7 +166,7 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
-                        state.isError ? 'Runtime check' : 'WebView unavailable',
+                        state.isError ? 'Runtime check' : 'WebView window',
                         style: const TextStyle(
                           color: Color(0xFF0F172A),
                           fontWeight: FontWeight.w700,
@@ -223,6 +201,15 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
                         ),
                       ),
                     ],
+                    if (!state.isError && session != null) ...[
+                      const SizedBox(height: 20),
+                      TextButton(
+                        onPressed: () {
+                          unawaited(session.bringToForeground());
+                        },
+                        child: const Text('Bring webview window to front'),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -245,73 +232,191 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
 
   @override
   void dispose() {
+    for (final listener in _navigationListeners.values) {
+      listener();
+    }
     for (final session in _sessions.values) {
-      unawaited(session.dispose());
+      session.close();
     }
     for (final controller in _controllers.values) {
-      controller.close();
+      unawaited(controller.close());
     }
+    _navigationListeners.clear();
     _sessions.clear();
     _controllers.clear();
     _tabStates.clear();
   }
 
-  Future<_DesktopWebviewSession> _createSession(String tabId) async {
-    if (!Platform.isMacOS) {
-      throw StateError('Inline webview is currently enabled for macOS only.');
+  Future<Webview?> _ensureSession(String tabId) async {
+    final existing = _sessions[tabId];
+    if (existing != null) {
+      return existing;
     }
 
-    late final PlatformWebViewControllerCreationParams params;
-    if (WebViewPlatform.instance is WebKitWebViewPlatform) {
-      params = WebKitWebViewControllerCreationParams(
-        allowsInlineMediaPlayback: true,
-        mediaTypesRequiringUserAction: const <PlaybackMediaTypes>{},
+    final isAvailable = await _checkRuntimeAvailability(tabId);
+    if (!isAvailable) {
+      return null;
+    }
+
+    final configuration = await _createConfiguration();
+    try {
+      final webview = await WebviewWindow.create(
+        configuration: configuration,
       );
-    } else {
-      params = const PlatformWebViewControllerCreationParams();
+      _sessions[tabId] = webview;
+      _attachListeners(tabId, webview);
+      _updateState(
+        tabId,
+        headline: 'Webview window ready.',
+        detail: 'Open a URL to launch a native webview window.',
+        isError: false,
+      );
+      return webview;
+    } on PlatformException catch (error) {
+      _updateState(
+        tabId,
+        headline: 'Failed to create webview window.',
+        detail: error.message ?? error.code,
+        isError: true,
+      );
+      _emit(
+        tabId,
+        LoadErrorEvent(
+          code: -1,
+          errorText: error.message ?? error.code,
+        ),
+      );
+      _emit(tabId, const LoadStateChangedEvent(isLoading: false, progress: 1));
+      return null;
+    }
+  }
+
+  void _attachListeners(String tabId, Webview webview) {
+    webview.setOnUrlRequestCallback((url) {
+      _updateState(
+        tabId,
+        headline: 'Loading page.',
+        detail: url,
+        currentUrl: url,
+        isLoading: true,
+        isError: false,
+      );
+      _emit(tabId, PageMetadataChangedEvent(title: url, url: url));
+      _emit(tabId, const LoadStateChangedEvent(isLoading: true));
+      return true;
+    });
+
+    void navigationListener() {
+      final isLoading = webview.isNavigating.value;
+      _updateState(
+        tabId,
+        headline: isLoading ? 'Loading page.' : 'Page loaded.',
+        detail: _tabStates[tabId]?.currentUrl ?? '',
+        isLoading: isLoading,
+        isError: false,
+      );
+      _emit(
+        tabId,
+        LoadStateChangedEvent(
+          isLoading: isLoading,
+          progress: isLoading ? null : 1,
+        ),
+      );
     }
 
-    final webview = WebViewController.fromPlatformCreationParams(params)
-      ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(Colors.white);
+    webview.isNavigating.addListener(navigationListener);
+    _navigationListeners[tabId] = () {
+      webview.isNavigating.removeListener(navigationListener);
+    };
 
-    return _DesktopWebviewSession(
-      tabId: tabId,
-      webview: webview,
-      onUrlChanged: (url) {
+    unawaited(
+      webview.onClose.then((_) {
+        _handleWebviewClosed(tabId);
+      }),
+    );
+  }
+
+  void _handleWebviewClosed(String tabId) {
+    _navigationListeners.remove(tabId)?.call();
+    _sessions.remove(tabId);
+    _updateState(
+      tabId,
+      headline: 'Webview window closed.',
+      detail: 'Open a URL to launch a new window.',
+      isLoading: false,
+      isError: false,
+    );
+    _emit(tabId, const LoadStateChangedEvent(isLoading: false, progress: 1));
+  }
+
+  Future<CreateConfiguration> _createConfiguration() async {
+    final titleBarTopPadding = Platform.isMacOS ? 24 : 0;
+    final userDataFolderWindows = await _resolveWindowsUserDataFolder();
+    return CreateConfiguration(
+      title: 'Fubuki Browser',
+      titleBarTopPadding: titleBarTopPadding,
+      userDataFolderWindows:
+          userDataFolderWindows ?? CreateConfiguration().userDataFolderWindows,
+    );
+  }
+
+  Future<bool> _checkRuntimeAvailability(String tabId) async {
+    try {
+      final isAvailable = await WebviewWindow.isWebviewAvailable();
+      if (!isAvailable) {
+        final errorText = Platform.isWindows
+            ? 'WebView2 runtime is missing.'
+            : 'WebView runtime is unavailable.';
         _updateState(
           tabId,
-          headline: 'Page loaded.',
-          detail: url,
-          currentUrl: url,
-        );
-        _emit(tabId, PageMetadataChangedEvent(title: url, url: url));
-      },
-      onTitleChanged: (title) {
-        _emit(tabId, PageMetadataChangedEvent(title: title));
-      },
-      onFaviconChanged: (faviconUrl) {
-        _emit(tabId, PageMetadataChangedEvent(faviconUrl: faviconUrl));
-      },
-      onLoadStateChanged: (isLoading) {
-        _emit(
-          tabId,
-          LoadStateChangedEvent(
-            isLoading: isLoading,
-            progress: isLoading ? null : 1,
-          ),
-        );
-      },
-      settings: _settings,
-      onError: (message) {
-        _updateState(
-          tabId,
-          headline: 'Failed to load the page.',
-          detail: message,
+          headline: Platform.isWindows
+              ? 'WebView2 runtime is missing.'
+              : 'WebView runtime is unavailable.',
+          detail: _runtimeHelpMessage(),
           isError: true,
         );
-      },
-    )..initialize();
+        _emit(
+          tabId,
+          LoadErrorEvent(
+            code: -1,
+            errorText: errorText,
+          ),
+        );
+        _emit(
+          tabId,
+          const LoadStateChangedEvent(isLoading: false, progress: 1),
+        );
+      }
+      return isAvailable;
+    } on PlatformException catch (error) {
+      _updateState(
+        tabId,
+        headline: 'WebView runtime check failed.',
+        detail: error.message ?? error.code,
+        isError: true,
+      );
+      _emit(
+        tabId,
+        LoadErrorEvent(
+          code: -1,
+          errorText: error.message ?? error.code,
+        ),
+      );
+      _emit(tabId, const LoadStateChangedEvent(isLoading: false, progress: 1));
+      return false;
+    }
+  }
+
+  Future<String?> _resolveWindowsUserDataFolder() async {
+    if (!Platform.isWindows) {
+      return null;
+    }
+    if (_windowsUserDataFolder != null) {
+      return _windowsUserDataFolder;
+    }
+    final directory = await getApplicationSupportDirectory();
+    _windowsUserDataFolder = p.join(directory.path, 'webview2');
+    return _windowsUserDataFolder;
   }
 
   void _emit(String tabId, WebEngineEvent event) {
@@ -323,264 +428,44 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
     required String headline,
     required String detail,
     String? currentUrl,
+    bool isLoading = false,
     bool isError = false,
   }) {
-    _tabStates[tabId] = _DesktopTabState(
+    _tabStates[tabId] = _WindowTabState(
       headline: headline,
       detail: detail,
       currentUrl: currentUrl ?? _tabStates[tabId]?.currentUrl ?? '',
+      isLoading: isLoading,
       isError: isError,
     );
   }
 
   String _runtimeHelpMessage() {
+    if (Platform.isWindows) {
+      return 'Install the WebView2 Runtime to enable the webview window.';
+    }
+    if (Platform.isLinux) {
+      return 'Install WebKitGTK (libwebkit2gtk) and libsoup runtime packages.';
+    }
     if (Platform.isMacOS) {
-      return 'macOS uses WKWebView and should work inside the main app window.';
+      return 'WKWebView should be available on macOS.';
     }
-    return 'This build currently enables the inline webview implementation on macOS only.';
+    return 'This build only supports desktop webview windows.';
   }
 }
 
-class _DesktopWebviewSession {
-  _DesktopWebviewSession({
-    required this.tabId,
-    required this.webview,
-    required AppSettings settings,
-    required this.onUrlChanged,
-    required this.onTitleChanged,
-    required this.onFaviconChanged,
-    required this.onLoadStateChanged,
-    required this.onError,
-  }) : _settings = settings;
-
-  final String tabId;
-  final WebViewController webview;
-  final ValueChanged<String> onUrlChanged;
-  final ValueChanged<String> onTitleChanged;
-  final ValueChanged<String> onFaviconChanged;
-  final ValueChanged<bool> onLoadStateChanged;
-  final ValueChanged<String> onError;
-  AppSettings _settings;
-
-  static const List<String> _blockedHostFragments = [
-    'doubleclick.net',
-    'googlesyndication.com',
-    'googleadservices.com',
-    'adnxs.com',
-    'taboola.com',
-    'outbrain.com',
-  ];
-
-  static const String _adblockScript = r'''
-(() => {
-  const selectors = [
-    '[id*="ad-"]',
-    '[id^="ad_"]',
-    '[class*=" ad-"]',
-    '[class^="ad-"]',
-    '[class*="ads"]',
-    '[class*="sponsored"]',
-    'iframe[src*="doubleclick"]',
-    'iframe[src*="googlesyndication"]',
-    '[aria-label*="advertisement" i]',
-    '[data-testid*="ad"]'
-  ];
-  const hideAds = () => {
-    for (const selector of selectors) {
-      for (const node of document.querySelectorAll(selector)) {
-        if (node instanceof HTMLElement) {
-          node.style.setProperty('display', 'none', 'important');
-          node.style.setProperty('visibility', 'hidden', 'important');
-          node.style.setProperty('pointer-events', 'none', 'important');
-        }
-      }
-    }
-  };
-  hideAds();
-  const observer = new MutationObserver(() => hideAds());
-  observer.observe(document.documentElement || document.body, {
-    childList: true,
-    subtree: true,
-  });
-})();
-''';
-
-  void initialize() {
-    webview.setNavigationDelegate(
-      NavigationDelegate(
-        onNavigationRequest: (request) {
-          if (!_settings.adblockEnabled) {
-            return NavigationDecision.navigate;
-          }
-          if (_shouldBlockNavigation(request.url)) {
-            onError('Blocked by Simple Adblock (Early Access): ${request.url}');
-            onLoadStateChanged(false);
-            return NavigationDecision.prevent;
-          }
-          return NavigationDecision.navigate;
-        },
-        onProgress: (progress) {
-          onLoadStateChanged(progress < 100);
-        },
-        onPageStarted: (url) {
-          onUrlChanged(url);
-          onLoadStateChanged(true);
-        },
-        onPageFinished: (url) async {
-          onUrlChanged(url);
-          onLoadStateChanged(false);
-          await _runAdblockIfNeeded();
-          final title = await webview.getTitle();
-          if (title != null && title.trim().isNotEmpty) {
-            onTitleChanged(title.trim());
-          }
-          final faviconUrl = await _resolveFaviconUrl(url);
-          onFaviconChanged(faviconUrl);
-        },
-        onUrlChange: (change) {
-          final url = change.url;
-          if (url != null && url.isNotEmpty) {
-            onUrlChanged(url);
-          }
-        },
-        onWebResourceError: (error) {
-          if (error.isForMainFrame ?? true) {
-            onError(error.description);
-            onLoadStateChanged(false);
-          }
-        },
-      ),
-    );
-
-    final platformController = webview.platform;
-    if (platformController is WebKitWebViewController) {
-      platformController.setAllowsBackForwardNavigationGestures(true);
-    }
-  }
-
-  void updateSettings(AppSettings settings) {
-    _settings = settings;
-  }
-
-  Future<void> load(String url) async {
-    await webview.loadRequest(Uri.parse(url));
-  }
-
-  Future<void> goBack() async {
-    if (await webview.canGoBack()) {
-      await webview.goBack();
-    }
-  }
-
-  Future<void> goForward() async {
-    if (await webview.canGoForward()) {
-      await webview.goForward();
-    }
-  }
-
-  Future<void> reload() async {
-    await webview.reload();
-  }
-
-  Future<void> stop() async {
-    await webview.runJavaScript('window.stop();');
-  }
-
-  Future<void> openDevTools() async {
-    return;
-  }
-
-  Future<void> dispose() async {
-    return;
-  }
-
-  bool _shouldBlockNavigation(String url) {
-    final uri = Uri.tryParse(url);
-    final host = uri?.host.toLowerCase() ?? '';
-    if (host.isEmpty) {
-      return false;
-    }
-    return _blockedHostFragments.any(host.contains);
-  }
-
-  Future<void> _runAdblockIfNeeded() async {
-    if (!_settings.adblockEnabled) {
-      return;
-    }
-    try {
-      await webview.runJavaScript(_adblockScript);
-    } catch (_) {
-      // Early Access: failing ad cleanup should not break page loading.
-    }
-  }
-
-  Future<String> _resolveFaviconUrl(String pageUrl) async {
-    try {
-      final result = await webview.runJavaScriptReturningResult(r'''
-(() => {
-  const links = Array.from(document.querySelectorAll('link[rel]'));
-  const icon = links.find((link) => {
-    const rel = (link.rel || '').toLowerCase();
-    return rel.includes('icon');
-  });
-  if (icon && icon.href) {
-    return icon.href;
-  }
-  return new URL('/favicon.ico', window.location.href).href;
-})()
-''');
-      final normalized = _normalizeJavaScriptStringResult(result);
-      if (normalized.isNotEmpty) {
-        return normalized;
-      }
-    } catch (_) {
-      // Fall through to the URL-based fallback below.
-    }
-
-    try {
-      return Uri.parse(pageUrl).resolve('/favicon.ico').toString();
-    } catch (_) {
-      return '';
-    }
-  }
-
-  String _normalizeJavaScriptStringResult(Object result) {
-    if (result is String) {
-      if (result == 'null' || result == 'undefined') {
-        return '';
-      }
-      if (result.length >= 2 &&
-          result.startsWith('"') &&
-          result.endsWith('"')) {
-        try {
-          return jsonDecode(result) as String;
-        } catch (_) {
-          return result.substring(1, result.length - 1);
-        }
-      }
-      return result;
-    }
-    return result.toString();
-  }
-
-  Widget buildView() {
-    return ColoredBox(
-      color: Colors.white,
-      child: WebViewWidget(controller: webview),
-    );
-  }
-}
-
-class _DesktopTabState {
-  const _DesktopTabState({
-    this.headline = 'WebView is idle.',
-    this.detail = 'Open a URL to load a page in this tab.',
+class _WindowTabState {
+  const _WindowTabState({
+    this.headline = 'Webview window ready.',
+    this.detail = 'Open a URL to launch a native webview window.',
     this.currentUrl = '',
+    this.isLoading = false,
     this.isError = false,
   });
 
   final String headline;
   final String detail;
   final String currentUrl;
+  final bool isLoading;
   final bool isError;
 }

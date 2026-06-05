@@ -62,6 +62,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   title: l10n.browsing,
                   description: l10n.chooseSearchAndHomepage,
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       DropdownButtonFormField<SearchEngine>(
                         initialValue: settings.searchEngine,
@@ -85,36 +86,113 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         },
                       ),
                       const SizedBox(height: 14),
-                      TextFormField(
-                        controller: _homepageController,
-                        decoration: _fieldDecoration(l10n.homepageUrl),
-                        onFieldSubmitted: (value) {
+                      Text(
+                        l10n.newTabExperience,
+                        style:
+                            Theme.of(context).textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                      ),
+                      const SizedBox(height: 10),
+                      SegmentedButton<NewTabContentMode>(
+                        segments: [
+                          ButtonSegment(
+                            value: NewTabContentMode.fubukiStart,
+                            label: Text(l10n.fubukiStart),
+                          ),
+                          ButtonSegment(
+                            value: NewTabContentMode.webPage,
+                            label: Text(l10n.webPage),
+                          ),
+                        ],
+                        selected: {settings.newTabContentMode},
+                        onSelectionChanged: (selection) {
                           controller.updateSettings(
-                            settings.copyWith(homepage: value.trim()),
+                            settings.copyWith(
+                              newTabContentMode: selection.first,
+                            ),
                           );
                         },
                       ),
-                      const SizedBox(height: 12),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: FilledButton(
-                          onPressed: () {
+                      const SizedBox(height: 10),
+                      Text(
+                        settings.newTabContentMode ==
+                                NewTabContentMode.fubukiStart
+                            ? l10n.startModeDescription
+                            : l10n.webModeDescription,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                            ),
+                      ),
+                      if (settings.newTabContentMode ==
+                          NewTabContentMode.webPage) ...[
+                        const SizedBox(height: 18),
+                        DropdownButtonFormField<HomepagePreset>(
+                          initialValue: settings.homepagePreset,
+                          borderRadius: BorderRadius.circular(18),
+                          decoration: _fieldDecoration(l10n.homepageSource),
+                          items: HomepagePreset.values
+                              .map(
+                                (preset) => DropdownMenuItem(
+                                  value: preset,
+                                  child:
+                                      Text(_homepagePresetLabel(l10n, preset)),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: (value) {
+                            if (value == null) {
+                              return;
+                            }
                             controller.updateSettings(
-                              settings.copyWith(
-                                homepage: _homepageController.text.trim(),
-                              ),
+                              settings.copyWith(homepagePreset: value),
                             );
                           },
-                          child: Text(l10n.saveHomepage),
                         ),
-                      ),
+                        const SizedBox(height: 14),
+                        TextFormField(
+                          controller: _homepageController,
+                          decoration: _fieldDecoration(
+                            settings.homepagePreset == HomepagePreset.custom
+                                ? l10n.homepageUrl
+                                : l10n.homepageHint,
+                          ),
+                          enabled:
+                              settings.homepagePreset == HomepagePreset.custom,
+                          onFieldSubmitted: (value) {
+                            controller.updateSettings(
+                              settings.copyWith(homepage: value.trim()),
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: FilledButton(
+                            onPressed:
+                                settings.homepagePreset == HomepagePreset.custom
+                                    ? () {
+                                        controller.updateSettings(
+                                          settings.copyWith(
+                                            homepage:
+                                                _homepageController.text.trim(),
+                                          ),
+                                        );
+                                      }
+                                    : null,
+                            child: Text(l10n.saveHomepage),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
                 const SizedBox(height: 18),
                 _SettingsCard(
                   title: l10n.appearance,
-                  description: l10n.appearanceDescription,
+                  description: l10n.ambientAppearanceDescription,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -376,6 +454,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
       UiFontFamily.japanese => l10n.isJapanese ? '日本語向け' : 'Japanese Sans',
       UiFontFamily.serif => l10n.isJapanese ? 'セリフ' : 'Serif',
       UiFontFamily.monospace => l10n.isJapanese ? '等幅' : 'Monospace',
+    };
+  }
+
+  String _homepagePresetLabel(
+    AppLocalizations l10n,
+    HomepagePreset preset,
+  ) {
+    return switch (preset) {
+      HomepagePreset.selectedSearchEngine => l10n.useSelectedSearchEngine,
+      HomepagePreset.google => 'Google',
+      HomepagePreset.duckDuckGo => 'DuckDuckGo',
+      HomepagePreset.bing => 'Bing',
+      HomepagePreset.brave => 'Brave Search',
+      HomepagePreset.custom => l10n.customUrl,
     };
   }
 

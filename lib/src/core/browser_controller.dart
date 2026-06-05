@@ -66,7 +66,9 @@ class BrowserController extends ChangeNotifier {
     if (_tabs.isEmpty) {
       await openNewTab(
         makeActive: true,
-        initialUrl: effectiveSettings.homepage,
+        initialUrl: effectiveSettings.usesFubukiStart
+            ? null
+            : effectiveSettings.resolvedHomepageUrl,
       );
     } else {
       notifyListeners();
@@ -74,8 +76,10 @@ class BrowserController extends ChangeNotifier {
   }
 
   Future<void> openNewTab({bool makeActive = true, String? initialUrl}) async {
-    final homepage = _settings?.homepage;
-    final tab = BrowserTab.create(homepage: homepage);
+    final settings = _settings ?? AppSettings.defaults();
+    final resolvedInitialUrl = initialUrl ??
+        (settings.usesFubukiStart ? null : settings.resolvedHomepageUrl);
+    final tab = BrowserTab.create(homepage: resolvedInitialUrl);
     _tabs.add(tab);
     await _engineAdapter.createTab(tab.id);
     _subscriptions[tab.id] = _engineAdapter.eventsFor(tab.id).listen(
@@ -85,8 +89,8 @@ class BrowserController extends ChangeNotifier {
       _activeTabId = tab.id;
     }
     notifyListeners();
-    if (initialUrl != null && initialUrl.isNotEmpty) {
-      await loadInTab(tab.id, initialUrl);
+    if (resolvedInitialUrl != null && resolvedInitialUrl.isNotEmpty) {
+      await loadInTab(tab.id, resolvedInitialUrl);
     }
   }
 
@@ -190,15 +194,36 @@ class BrowserController extends ChangeNotifier {
 
   Future<void> openSettingsHome() async {
     final settings = _settings ?? AppSettings.defaults();
+    if (settings.usesFubukiStart) {
+      final active = activeTab;
+      if (active == null) {
+        await openNewTab(makeActive: true);
+        return;
+      }
+      _updateTab(
+        active.id,
+        (tab) => tab.copyWith(
+          url: '',
+          faviconUrl: '',
+          isLoading: false,
+          progress: 0,
+          showNewTabPage: true,
+          title: 'New Tab',
+        ),
+      );
+      notifyListeners();
+      return;
+    }
+    final homepageUrl = settings.resolvedHomepageUrl;
     final active = activeTab;
-    if (active != null && active.url == settings.homepage) {
+    if (active != null && active.url == homepageUrl) {
       return;
     }
     if (active == null) {
-      await openNewTab(makeActive: true, initialUrl: settings.homepage);
+      await openNewTab(makeActive: true, initialUrl: homepageUrl);
       return;
     }
-    await loadInTab(active.id, settings.homepage);
+    await loadInTab(active.id, homepageUrl);
   }
 
   Future<void> activateAdjacentTab({required bool forward}) async {

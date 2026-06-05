@@ -107,6 +107,25 @@ class AppLocalizations {
   String get searchEngine => isJapanese ? '検索エンジン' : 'Search engine';
   String get themeMode => isJapanese ? 'テーマ' : 'Theme';
   String get homepage => isJapanese ? 'ホームページ' : 'Homepage';
+  String get newTabExperience =>
+      isJapanese ? '新規タブの表示内容' : 'New tab experience';
+  String get fubukiStart => isJapanese ? 'Fubuki Start' : 'Fubuki Start';
+  String get webPage => isJapanese ? 'Webページ' : 'Web page';
+  String get homepageSource => isJapanese ? 'Webページの既定値' : 'Default web page';
+  String get useSelectedSearchEngine =>
+      isJapanese ? '選択中の検索エンジン' : 'Use selected search engine';
+  String get customUrl => isJapanese ? 'カスタムURL' : 'Custom URL';
+  String get startModeDescription => isJapanese
+      ? '新規タブで Fubuki 独自のスタート画面を開きます。'
+      : 'Open the Fubuki start surface when creating a new tab.';
+  String get webModeDescription => isJapanese
+      ? '新規タブで指定した Web ページを直接開きます。'
+      : 'Open a chosen web page directly when creating a new tab.';
+  String get homepageHint =>
+      isJapanese ? '任意の URL を入力できます' : 'You can enter any URL here';
+  String get ambientAppearanceDescription => isJapanese
+      ? '周囲に溶け込むような柔らかいコントラストに調整します。'
+      : 'Tune the interface toward softer contrast and a more ambient feel.';
   String get currentBuildConfiguration => isJapanese
       ? 'このデスクトップアプリの現在のビルドとランタイム構成です。'
       : 'Current build and runtime configuration for this desktop app.';

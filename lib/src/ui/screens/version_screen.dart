@@ -115,7 +115,18 @@ class VersionScreen extends StatelessWidget {
                         AppThemeStyle.dark => l10n.dark,
                       },
                     ),
-                    _InfoTile(label: l10n.homepage, value: settings.homepage),
+                    _InfoTile(
+                      label: l10n.newTabExperience,
+                      value: settings.usesFubukiStart
+                          ? l10n.fubukiStart
+                          : l10n.webPage,
+                    ),
+                    _InfoTile(
+                      label: l10n.homepage,
+                      value: settings.usesFubukiStart
+                          ? l10n.fubukiStart
+                          : settings.resolvedHomepageUrl,
+                    ),
                     _InfoTile(
                       label: l10n.language,
                       value: l10n.localeLabel(settings.localeMode),

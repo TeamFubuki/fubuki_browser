@@ -21,7 +21,7 @@ void main() {
       ),
     );
 
-    expect(find.text('Fubuki Browser'), findsOneWidget);
+    expect(find.text('Fubuki Start'), findsOneWidget);
     expect(find.byType(TextField), findsOneWidget);
     expect(find.text('Search the web'), findsOneWidget);
 
