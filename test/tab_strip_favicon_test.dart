@@ -26,7 +26,6 @@ void main() {
             onAddTab: () {},
             onCloseTab: (_) {},
             onSelectTab: (_) {},
-            onOpenMenu: () {},
           ),
         ),
       ),

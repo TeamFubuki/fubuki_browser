@@ -11,6 +11,7 @@ class BrowserToolbar extends StatefulWidget {
     required this.onBack,
     required this.onForward,
     required this.onReload,
+    required this.onOpenMenu,
   });
 
   final TextEditingController addressController;
@@ -19,6 +20,7 @@ class BrowserToolbar extends StatefulWidget {
   final VoidCallback onBack;
   final VoidCallback onForward;
   final VoidCallback onReload;
+  final VoidCallback onOpenMenu;
 
   @override
   State<BrowserToolbar> createState() => _BrowserToolbarState();
@@ -143,6 +145,11 @@ class _BrowserToolbarState extends State<BrowserToolbar> {
                   ),
                 ),
               ),
+            ),
+            const SizedBox(width: 10),
+            _ToolbarButton(
+              icon: Icons.menu_rounded,
+              onPressed: widget.onOpenMenu,
             ),
           ],
         ),

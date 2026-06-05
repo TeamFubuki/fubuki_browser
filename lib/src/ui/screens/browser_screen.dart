@@ -171,13 +171,11 @@ class _BrowserScreenState extends State<BrowserScreen> {
           ? _buildVerticalLayout(
               context,
               controller: controller,
-              activeTab: activeTab,
               isMacOS: isMacOS,
             )
           : _buildHorizontalLayout(
               context,
               controller: controller,
-              activeTab: activeTab,
               isMacOS: isMacOS,
             ),
     );
@@ -186,7 +184,6 @@ class _BrowserScreenState extends State<BrowserScreen> {
   Widget _buildHorizontalLayout(
     BuildContext context, {
     required BrowserController controller,
-    required BrowserTab? activeTab,
     required bool isMacOS,
   }) {
     final l10n = AppLocalizations.of(context);
@@ -231,7 +228,6 @@ class _BrowserScreenState extends State<BrowserScreen> {
                   onSelectTab: (tabId) {
                     controller.setActiveTab(tabId);
                   },
-                  onOpenMenu: () => _scaffoldKey.currentState?.openEndDrawer(),
                 ),
                 SizedBox(height: isMacOS ? 6 : 10),
                 BrowserToolbar(
@@ -249,6 +245,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
                   onReload: () {
                     controller.reload();
                   },
+                  onOpenMenu: () {
+                    _scaffoldKey.currentState?.openEndDrawer();
+                  },
                 ),
               ],
             ),
@@ -262,7 +261,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
               12,
               12,
             ),
-            child: _BrowserSurface(activeTab: activeTab),
+            child: _BrowserSurface(
+              tabs: controller.tabs,
+              activeTabId: controller.activeTabId,
+            ),
           ),
         ),
       ],
@@ -272,7 +274,6 @@ class _BrowserScreenState extends State<BrowserScreen> {
   Widget _buildVerticalLayout(
     BuildContext context, {
     required BrowserController controller,
-    required BrowserTab? activeTab,
     required bool isMacOS,
   }) {
     final l10n = AppLocalizations.of(context);
@@ -302,6 +303,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
               onReload: () {
                 controller.reload();
               },
+              onOpenMenu: () {
+                _scaffoldKey.currentState?.openEndDrawer();
+              },
             ),
             const SizedBox(height: 10),
             Expanded(
@@ -322,8 +326,6 @@ class _BrowserScreenState extends State<BrowserScreen> {
                     onSelectTab: (tabId) {
                       controller.setActiveTab(tabId);
                     },
-                    onOpenMenu: () =>
-                        _scaffoldKey.currentState?.openEndDrawer(),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -335,7 +337,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
                       ),
                       child: Padding(
                         padding: const EdgeInsets.all(12),
-                        child: _BrowserSurface(activeTab: activeTab),
+                        child: _BrowserSurface(
+                          tabs: controller.tabs,
+                          activeTabId: controller.activeTabId,
+                        ),
                       ),
                     ),
                   ),
@@ -358,17 +363,23 @@ class _BrowserScreenState extends State<BrowserScreen> {
 }
 
 class _BrowserSurface extends StatelessWidget {
-  const _BrowserSurface({required this.activeTab});
+  const _BrowserSurface({
+    required this.tabs,
+    required this.activeTabId,
+  });
 
-  final BrowserTab? activeTab;
+  final List<BrowserTab> tabs;
+  final String? activeTabId;
 
   @override
   Widget build(BuildContext context) {
-    if (activeTab == null) {
+    final activeIndex = tabs.indexWhere((tab) => tab.id == activeTabId);
+    if (activeIndex == -1) {
       return const SizedBox.shrink();
     }
     final controller = context.read<BrowserController>();
     final colorScheme = Theme.of(context).colorScheme;
+    final activeTab = tabs[activeIndex];
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colorScheme.surface,
@@ -387,15 +398,28 @@ class _BrowserSurface extends StatelessWidget {
         child: Stack(
           children: [
             Positioned.fill(
-              child: activeTab!.showNewTabPage
-                  ? NewTabPage(
-                      onSearch: (value) {
-                        context.read<BrowserController>().submitAddress(value);
-                      },
-                    )
-                  : controller.buildEngineView(activeTab!.id),
+              child: IndexedStack(
+                index: activeIndex,
+                sizing: StackFit.expand,
+                children: [
+                  for (final tab in tabs)
+                    tab.showNewTabPage
+                        ? NewTabPage(
+                            key: ValueKey<String>('new-tab-${tab.id}'),
+                            onSearch: (value) {
+                              context.read<BrowserController>().submitAddress(
+                                    value,
+                                  );
+                            },
+                          )
+                        : KeyedSubtree(
+                            key: ValueKey<String>('engine-tab-${tab.id}'),
+                            child: controller.buildEngineView(tab.id),
+                          ),
+                ],
+              ),
             ),
-            if (activeTab!.isLoading)
+            if (activeTab.isLoading)
               const Positioned(
                 top: 0,
                 left: 0,

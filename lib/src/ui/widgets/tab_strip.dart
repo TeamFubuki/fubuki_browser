@@ -13,7 +13,6 @@ class TabStrip extends StatelessWidget {
     required this.onAddTab,
     required this.onCloseTab,
     required this.onSelectTab,
-    required this.onOpenMenu,
   });
 
   final List<BrowserTab> tabs;
@@ -24,7 +23,6 @@ class TabStrip extends StatelessWidget {
   final VoidCallback onAddTab;
   final ValueChanged<String> onCloseTab;
   final ValueChanged<String> onSelectTab;
-  final VoidCallback onOpenMenu;
 
   @override
   Widget build(BuildContext context) {
@@ -70,11 +68,6 @@ class TabStrip extends StatelessWidget {
             tooltip: newTabLabel,
             onPressed: onAddTab,
           ),
-          _ChromeTopButton(
-            icon: Icons.menu_rounded,
-            tooltip: 'Menu',
-            onPressed: onOpenMenu,
-          ),
           const SizedBox(width: 10),
         ],
       ),
@@ -96,12 +89,6 @@ class TabStrip extends StatelessWidget {
                     icon: const Icon(Icons.add_rounded, size: 18),
                     label: Text(newTabLabel),
                   ),
-                ),
-                const SizedBox(width: 8),
-                _ChromeTopButton(
-                  icon: Icons.menu_rounded,
-                  tooltip: 'Menu',
-                  onPressed: onOpenMenu,
                 ),
               ],
             ),
