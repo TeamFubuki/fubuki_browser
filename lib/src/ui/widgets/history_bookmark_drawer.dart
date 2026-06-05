@@ -27,11 +27,13 @@ class HistoryBookmarkDrawer extends StatelessWidget {
     final colorScheme = theme.colorScheme;
 
     return Drawer(
+      backgroundColor: colorScheme.surfaceContainerLow,
       child: DefaultTabController(
         length: 2,
         child: Column(
           children: [
             DrawerHeader(
+              margin: EdgeInsets.zero,
               child: Align(
                 alignment: Alignment.bottomLeft,
                 child: Text(
@@ -52,34 +54,50 @@ class HistoryBookmarkDrawer extends StatelessWidget {
               child: TabBarView(
                 children: [
                   ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(10, 10, 10, 16),
                     itemCount: controller.bookmarks.length,
                     itemBuilder: (context, index) {
                       final item = controller.bookmarks[index];
-                      return ListTile(
-                        title: Text(item.title),
-                        subtitle: Text(
-                            '${item.url}\n${format.format(item.createdAt)}'),
-                        isThreeLine: true,
-                        onTap: () async {
-                          Navigator.of(context).pop();
-                          await controller.submitAddress(item.url);
-                        },
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: ListTile(
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          tileColor: colorScheme.surface.withValues(alpha: 0.7),
+                          title: Text(item.title),
+                          subtitle: Text(
+                              '${item.url}\n${format.format(item.createdAt)}'),
+                          isThreeLine: true,
+                          onTap: () async {
+                            Navigator.of(context).pop();
+                            await controller.submitAddress(item.url);
+                          },
+                        ),
                       );
                     },
                   ),
                   ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(10, 10, 10, 16),
                     itemCount: controller.history.length,
                     itemBuilder: (context, index) {
                       final item = controller.history[index];
-                      return ListTile(
-                        title: Text(item.title),
-                        subtitle: Text(
-                            '${item.url}\n${format.format(item.accessedAt)}'),
-                        isThreeLine: true,
-                        onTap: () async {
-                          Navigator.of(context).pop();
-                          await controller.submitAddress(item.url);
-                        },
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: ListTile(
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          tileColor: colorScheme.surface.withValues(alpha: 0.7),
+                          title: Text(item.title),
+                          subtitle: Text(
+                              '${item.url}\n${format.format(item.accessedAt)}'),
+                          isThreeLine: true,
+                          onTap: () async {
+                            Navigator.of(context).pop();
+                            await controller.submitAddress(item.url);
+                          },
+                        ),
                       );
                     },
                   ),

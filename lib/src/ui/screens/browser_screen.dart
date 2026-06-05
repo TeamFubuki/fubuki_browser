@@ -11,18 +11,20 @@ import '../localization/app_localizations.dart';
 import 'settings_screen.dart';
 import 'version_screen.dart';
 import '../widgets/browser_toolbar.dart';
+import '../widgets/browser_surface.dart';
 import '../widgets/history_bookmark_drawer.dart';
-import '../widgets/new_tab_page.dart';
 import '../widgets/tab_strip.dart';
 
 class BrowserChromeMetrics {
   const BrowserChromeMetrics._();
 
-  static const double macOsTitleBarTopInset = 4;
-  static const double macOsTrafficLightsInset = 0;
-  static const double macOsSurfaceTopInset = 10;
+  static const double macOsTitleBarTopInset = 6;
+  static const double macOsTrafficLightsInset = 72;
+  static const double macOsToolbarLeadingGap = 0;
+  static const double macOsSurfaceTopInset = 6;
+  static const double macOsVerticalToolbarTopInset = 8;
   static const double defaultHeaderTopInset = 4;
-  static const double defaultSurfaceTopInset = 10;
+  static const double defaultSurfaceTopInset = 8;
 
   static double headerTopInset({required bool isMacOS}) {
     return isMacOS ? macOsTitleBarTopInset : defaultHeaderTopInset;
@@ -32,8 +34,16 @@ class BrowserChromeMetrics {
     return isMacOS ? macOsTrafficLightsInset : 0.0;
   }
 
+  static double toolbarLeadingGap({required bool isMacOS}) {
+    return isMacOS ? macOsToolbarLeadingGap : 0.0;
+  }
+
   static double surfaceTopInset({required bool isMacOS}) {
     return isMacOS ? macOsSurfaceTopInset : defaultSurfaceTopInset;
+  }
+
+  static double verticalToolbarTopInset({required bool isMacOS}) {
+    return isMacOS ? macOsVerticalToolbarTopInset : 0.0;
   }
 }
 
@@ -195,23 +205,19 @@ class _BrowserScreenState extends State<BrowserScreen> {
       children: [
         DecoratedBox(
           decoration: BoxDecoration(
-            color: isMacOS
-                ? colorScheme.surfaceContainerHigh
-                : colorScheme.surface,
-            boxShadow: [
-              BoxShadow(
-                color: colorScheme.shadow.withValues(alpha: 0.08),
-                blurRadius: 18,
-                offset: const Offset(0, 4),
+            color: isMacOS ? colorScheme.surfaceContainer : colorScheme.surface,
+            border: Border(
+              bottom: BorderSide(
+                color: colorScheme.outlineVariant.withValues(alpha: 0.78),
               ),
-            ],
+            ),
           ),
           child: Padding(
             padding: EdgeInsets.fromLTRB(
-              12,
+              10,
               BrowserChromeMetrics.headerTopInset(isMacOS: isMacOS),
-              12,
-              8,
+              10,
+              6,
             ),
             child: Column(
               children: [
@@ -232,25 +238,32 @@ class _BrowserScreenState extends State<BrowserScreen> {
                     controller.setActiveTab(tabId);
                   },
                 ),
-                SizedBox(height: isMacOS ? 6 : 10),
-                BrowserToolbar(
-                  addressController: _addressController,
-                  addressFocusNode: _addressFocusNode,
-                  onSubmit: (value) {
-                    controller.submitAddress(value);
-                  },
-                  onBack: () {
-                    controller.goBack();
-                  },
-                  onForward: () {
-                    controller.goForward();
-                  },
-                  onReload: () {
-                    controller.reload();
-                  },
-                  onOpenMenu: () {
-                    _scaffoldKey.currentState?.openEndDrawer();
-                  },
+                const SizedBox(height: 6),
+                Padding(
+                  padding: EdgeInsets.only(
+                    left: BrowserChromeMetrics.toolbarLeadingGap(
+                      isMacOS: isMacOS,
+                    ),
+                  ),
+                  child: BrowserToolbar(
+                    addressController: _addressController,
+                    addressFocusNode: _addressFocusNode,
+                    onSubmit: (value) {
+                      controller.submitAddress(value);
+                    },
+                    onBack: () {
+                      controller.goBack();
+                    },
+                    onForward: () {
+                      controller.goForward();
+                    },
+                    onReload: () {
+                      controller.reload();
+                    },
+                    onOpenMenu: () {
+                      _scaffoldKey.currentState?.openEndDrawer();
+                    },
+                  ),
                 ),
               ],
             ),
@@ -259,15 +272,16 @@ class _BrowserScreenState extends State<BrowserScreen> {
         Expanded(
           child: Padding(
             padding: EdgeInsets.fromLTRB(
-              12,
+              10,
               BrowserChromeMetrics.surfaceTopInset(isMacOS: isMacOS),
-              12,
-              12,
+              10,
+              10,
             ),
             child: _BrowserSurface(
               tabs: controller.tabs,
               activeTabId: controller.activeTabId,
               settings: settings,
+              controller: controller,
             ),
           ),
         ),
@@ -286,33 +300,40 @@ class _BrowserScreenState extends State<BrowserScreen> {
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.fromLTRB(
-          12,
+          10,
           BrowserChromeMetrics.headerTopInset(isMacOS: isMacOS),
-          12,
-          12,
+          10,
+          10,
         ),
         child: Column(
           children: [
-            BrowserToolbar(
-              addressController: _addressController,
-              addressFocusNode: _addressFocusNode,
-              onSubmit: (value) {
-                controller.submitAddress(value);
-              },
-              onBack: () {
-                controller.goBack();
-              },
-              onForward: () {
-                controller.goForward();
-              },
-              onReload: () {
-                controller.reload();
-              },
-              onOpenMenu: () {
-                _scaffoldKey.currentState?.openEndDrawer();
-              },
+            Padding(
+              padding: EdgeInsets.only(
+                top: BrowserChromeMetrics.verticalToolbarTopInset(
+                  isMacOS: isMacOS,
+                ),
+              ),
+              child: BrowserToolbar(
+                addressController: _addressController,
+                addressFocusNode: _addressFocusNode,
+                onSubmit: (value) {
+                  controller.submitAddress(value);
+                },
+                onBack: () {
+                  controller.goBack();
+                },
+                onForward: () {
+                  controller.goForward();
+                },
+                onReload: () {
+                  controller.reload();
+                },
+                onOpenMenu: () {
+                  _scaffoldKey.currentState?.openEndDrawer();
+                },
+              ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             Expanded(
               child: Row(
                 children: [
@@ -332,20 +353,25 @@ class _BrowserScreenState extends State<BrowserScreen> {
                       controller.setActiveTab(tabId);
                     },
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         color: colorScheme.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(24),
-                        border: Border.all(color: colorScheme.outlineVariant),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: colorScheme.outlineVariant.withValues(
+                            alpha: 0.82,
+                          ),
+                        ),
                       ),
                       child: Padding(
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(10),
                         child: _BrowserSurface(
                           tabs: controller.tabs,
                           activeTabId: controller.activeTabId,
                           settings: settings,
+                          controller: controller,
                         ),
                       ),
                     ),
@@ -373,74 +399,21 @@ class _BrowserSurface extends StatelessWidget {
     required this.tabs,
     required this.activeTabId,
     required this.settings,
+    required this.controller,
   });
 
   final List<BrowserTab> tabs;
   final String? activeTabId;
   final AppSettings settings;
+  final BrowserController controller;
 
   @override
   Widget build(BuildContext context) {
-    final activeIndex = tabs.indexWhere((tab) => tab.id == activeTabId);
-    if (activeIndex == -1) {
-      return const SizedBox.shrink();
-    }
-    final controller = context.read<BrowserController>();
-    final colorScheme = Theme.of(context).colorScheme;
-    final activeTab = tabs[activeIndex];
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colorScheme.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: colorScheme.outlineVariant),
-        boxShadow: [
-          BoxShadow(
-            color: colorScheme.shadow.withValues(alpha: 0.1),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(18),
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: IndexedStack(
-                index: activeIndex,
-                sizing: StackFit.expand,
-                children: [
-                  for (final tab in tabs)
-                    tab.showNewTabPage
-                        ? NewTabPage(
-                            key: ValueKey<String>('new-tab-${tab.id}'),
-                            settings: settings,
-                            onSearch: (value) {
-                              context.read<BrowserController>().submitAddress(
-                                    value,
-                                  );
-                            },
-                          )
-                        : KeyedSubtree(
-                            key: ValueKey<String>('engine-tab-${tab.id}'),
-                            child: controller.buildEngineView(tab.id),
-                          ),
-                ],
-              ),
-            ),
-            if (activeTab.isLoading)
-              const Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: LinearProgressIndicator(
-                  minHeight: 3,
-                  backgroundColor: Colors.transparent,
-                ),
-              ),
-          ],
-        ),
-      ),
+    return BrowserSurface(
+      tabs: tabs,
+      activeTabId: activeTabId,
+      settings: settings,
+      engineViewBuilder: controller.buildEngineView,
     );
   }
 }

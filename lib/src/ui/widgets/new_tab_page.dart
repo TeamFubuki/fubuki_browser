@@ -73,18 +73,13 @@ class _NewTabPageState extends State<NewTabPage> {
                     const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: colorScheme.surface.withValues(alpha: 0.78),
-                    borderRadius: BorderRadius.circular(34),
-                    border: Border.all(
-                      color: colorScheme.outlineVariant.withValues(alpha: 0.55),
+                    color: colorScheme.surfaceContainerLow.withValues(
+                      alpha: 0.72,
                     ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: colorScheme.shadow.withValues(alpha: 0.06),
-                        blurRadius: 40,
-                        offset: const Offset(0, 18),
-                      ),
-                    ],
+                    borderRadius: BorderRadius.circular(30),
+                    border: Border.all(
+                      color: colorScheme.outlineVariant.withValues(alpha: 0.42),
+                    ),
                   ),
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(32, 34, 32, 28),
@@ -101,7 +96,7 @@ class _NewTabPageState extends State<NewTabPage> {
                                 gradient: LinearGradient(
                                   colors: [
                                     colorScheme.primary.withValues(alpha: 0.18),
-                                    colorScheme.surfaceContainerHighest,
+                                    colorScheme.surfaceContainerHigh,
                                   ],
                                   begin: Alignment.topLeft,
                                   end: Alignment.bottomRight,
@@ -152,7 +147,7 @@ class _NewTabPageState extends State<NewTabPage> {
                             hintText: l10n.searchTheWeb,
                             filled: true,
                             fillColor: colorScheme.surfaceContainerLowest
-                                .withValues(alpha: 0.9),
+                                .withValues(alpha: 0.82),
                             prefixIcon: const Icon(Icons.search_rounded),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(24),
@@ -256,7 +251,7 @@ class _QuickActionChip extends StatelessWidget {
       label: Text(label),
       backgroundColor: colorScheme.surfaceContainerLow.withValues(alpha: 0.78),
       side:
-          BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.35)),
+          BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.28)),
       onPressed: onTap,
     );
   }

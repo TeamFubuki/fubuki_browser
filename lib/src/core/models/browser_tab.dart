@@ -9,6 +9,9 @@ class BrowserTab {
     required this.isLoading,
     required this.progress,
     required this.showNewTabPage,
+    this.errorText,
+    this.failedUrl,
+    this.errorCode,
   });
 
   final String id;
@@ -18,6 +21,9 @@ class BrowserTab {
   final bool isLoading;
   final double progress;
   final bool showNewTabPage;
+  final String? errorText;
+  final String? failedUrl;
+  final int? errorCode;
 
   factory BrowserTab.create({String? homepage}) {
     return BrowserTab(
@@ -28,6 +34,9 @@ class BrowserTab {
       isLoading: false,
       progress: 0,
       showNewTabPage: homepage == null || homepage.isEmpty,
+      errorText: null,
+      failedUrl: null,
+      errorCode: null,
     );
   }
 
@@ -38,6 +47,9 @@ class BrowserTab {
     bool? isLoading,
     double? progress,
     bool? showNewTabPage,
+    Object? errorText = _sentinel,
+    Object? failedUrl = _sentinel,
+    Object? errorCode = _sentinel,
   }) {
     return BrowserTab(
       id: id,
@@ -47,6 +59,16 @@ class BrowserTab {
       isLoading: isLoading ?? this.isLoading,
       progress: progress ?? this.progress,
       showNewTabPage: showNewTabPage ?? this.showNewTabPage,
+      errorText: identical(errorText, _sentinel)
+          ? this.errorText
+          : errorText as String?,
+      failedUrl: identical(failedUrl, _sentinel)
+          ? this.failedUrl
+          : failedUrl as String?,
+      errorCode:
+          identical(errorCode, _sentinel) ? this.errorCode : errorCode as int?,
     );
   }
 }
+
+const Object _sentinel = Object();

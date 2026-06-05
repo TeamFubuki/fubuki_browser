@@ -75,7 +75,7 @@ class AppTheme {
       surfaceContainerLowest: scaffold,
       surfaceContainerLow: lowSurface,
       surfaceContainer: lowSurface,
-      surfaceContainerHigh: highSurface,
+      surfaceContainerHigh: Color.lerp(lowSurface, highSurface, 0.55)!,
       surfaceContainerHighest: highSurface,
       outlineVariant: brightness == Brightness.dark
           ? const Color(0xFF3A434F)
@@ -93,24 +93,29 @@ class AppTheme {
         scrolledUnderElevation: 0,
       ),
       cardTheme: CardThemeData(
-        color: surface.withValues(
-            alpha: brightness == Brightness.dark ? 0.92 : 0.9),
+        color: Color.lerp(surface, lowSurface, 0.32)?.withValues(
+          alpha: brightness == Brightness.dark ? 0.95 : 0.93,
+        ),
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(26),
+          borderRadius: BorderRadius.circular(24),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: lowSurface.withValues(alpha: 0.82),
+        fillColor: Color.lerp(lowSurface, surface, 0.38)?.withValues(
+          alpha: 0.94,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(18),
           borderSide: BorderSide.none,
         ),
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: lowSurface.withValues(alpha: 0.84),
-        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.55)),
+        backgroundColor: Color.lerp(lowSurface, surface, 0.28)?.withValues(
+          alpha: 0.92,
+        ),
+        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.42)),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(999),
         ),

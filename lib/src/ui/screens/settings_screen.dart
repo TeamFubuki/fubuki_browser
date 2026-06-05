@@ -46,6 +46,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
 
     return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
       appBar: AppBar(
         title: Text(l10n.settings),
       ),
@@ -422,14 +423,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return InputDecoration(
       labelText: label,
       filled: true,
-      fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.38),
+      fillColor: colorScheme.surfaceContainerLow.withValues(alpha: 0.75),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(18),
         borderSide: BorderSide.none,
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(18),
-        borderSide: BorderSide(color: colorScheme.outlineVariant),
+        borderSide: BorderSide(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.6)),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(18),
@@ -513,16 +515,10 @@ class _SettingsHero extends StatelessWidget {
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: colorScheme.surface,
+        color: colorScheme.surfaceContainerLow.withValues(alpha: 0.92),
         borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: colorScheme.outlineVariant),
-        boxShadow: [
-          BoxShadow(
-            color: colorScheme.shadow.withValues(alpha: 0.08),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
-          ),
-        ],
+        border: Border.all(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.7)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -578,16 +574,10 @@ class _SettingsCard extends StatelessWidget {
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: colorScheme.surface,
+        color: colorScheme.surface.withValues(alpha: 0.9),
         borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: colorScheme.outlineVariant),
-        boxShadow: [
-          BoxShadow(
-            color: colorScheme.shadow.withValues(alpha: 0.08),
-            blurRadius: 20,
-            offset: const Offset(0, 12),
-          ),
-        ],
+        border: Border.all(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.68)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(22),

@@ -17,6 +17,10 @@ void main() {
         BrowserChromeMetrics.surfaceTopInset(isMacOS: true),
         BrowserChromeMetrics.macOsSurfaceTopInset,
       );
+      expect(
+        BrowserChromeMetrics.toolbarLeadingGap(isMacOS: true),
+        BrowserChromeMetrics.macOsToolbarLeadingGap,
+      );
     });
 
     test('keeps default desktop spacing on non-macOS', () {

@@ -54,6 +54,16 @@ class AppLocalizations {
   String get searchTheWeb => isJapanese ? 'Web を検索' : 'Search the web';
   String get searchOrEnterAddress =>
       isJapanese ? '検索またはアドレスを入力' : 'Search or enter address';
+  String get back => isJapanese ? '戻る' : 'Back';
+  String get forward => isJapanese ? '進む' : 'Forward';
+  String get reload => isJapanese ? '再読み込み' : 'Reload';
+  String get menu => isJapanese ? 'メニュー' : 'Menu';
+  String get pageLoadFailed =>
+      isJapanese ? 'ページを読み込めませんでした' : 'This page could not be loaded';
+  String get tryAnotherAddress => isJapanese
+      ? 'アドレスを確認して再読み込みしてください'
+      : 'Check the address and try reloading.';
+  String get openNewTabAction => isJapanese ? '新しいタブを開く' : 'Open new tab';
   String get save => isJapanese ? '保存' : 'Save';
   String get saveHomepage => isJapanese ? 'ホームページを保存' : 'Save homepage';
   String get homepageUrl => isJapanese ? 'ホームページ URL' : 'Homepage URL';

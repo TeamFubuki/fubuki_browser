@@ -98,12 +98,20 @@ class BrowserController extends ChangeNotifier {
     if (_tabs.length == 1) {
       return;
     }
-    _tabs.removeWhere((tab) => tab.id == tabId);
+    final tabIndex = _tabs.indexWhere((tab) => tab.id == tabId);
+    if (tabIndex == -1) {
+      return;
+    }
+
+    final wasActiveTab = _activeTabId == tabId;
+    _tabs.removeAt(tabIndex);
+
+    if (wasActiveTab) {
+      _activeTabId = _tabs.last.id;
+    }
+
     await _subscriptions.remove(tabId)?.cancel();
     await _engineAdapter.closeTab(tabId);
-    if (_activeTabId == tabId) {
-      _activeTabId = _tabs.isEmpty ? null : _tabs.last.id;
-    }
     notifyListeners();
   }
 
@@ -134,6 +142,9 @@ class BrowserController extends ChangeNotifier {
         isLoading: true,
         progress: 0,
         showNewTabPage: false,
+        errorText: null,
+        failedUrl: null,
+        errorCode: null,
       ),
     );
     await _engineAdapter.loadUrl(tabId, url);
@@ -298,7 +309,17 @@ class BrowserController extends ChangeNotifier {
           }
         }
       case LoadErrorEvent():
-        return;
+        _updateTab(
+          tabId,
+          (tab) => tab.copyWith(
+            isLoading: false,
+            progress: 0,
+            showNewTabPage: false,
+            errorText: event.errorText,
+            failedUrl: event.failedUrl ?? tab.url,
+            errorCode: event.code,
+          ),
+        );
     }
     notifyListeners();
   }

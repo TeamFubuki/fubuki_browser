@@ -29,9 +29,11 @@ class TabStrip extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: colorScheme.outlineVariant),
+        color: colorScheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.82),
+        ),
       ),
       child: vertical ? _buildVertical(context) : _buildHorizontal(context),
     );
@@ -39,17 +41,17 @@ class TabStrip extends StatelessWidget {
 
   Widget _buildHorizontal(BuildContext context) {
     return SizedBox(
-      height: 58,
+      height: 50,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           SizedBox(width: leadingInset),
           Expanded(
             child: ListView.separated(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
               scrollDirection: Axis.horizontal,
               itemCount: tabs.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 6),
+              separatorBuilder: (_, __) => const SizedBox(width: 4),
               itemBuilder: (context, index) {
                 final tab = tabs[index];
                 return _TabItem(
@@ -68,7 +70,7 @@ class TabStrip extends StatelessWidget {
             tooltip: newTabLabel,
             onPressed: onAddTab,
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
         ],
       ),
     );
@@ -76,18 +78,28 @@ class TabStrip extends StatelessWidget {
 
   Widget _buildVertical(BuildContext context) {
     return SizedBox(
-      width: 250,
+      width: 236,
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(10, 10, 10, 6),
+            padding: const EdgeInsets.fromLTRB(10, 10, 10, 4),
             child: Row(
               children: [
                 Expanded(
                   child: FilledButton.icon(
                     onPressed: onAddTab,
-                    icon: const Icon(Icons.add_rounded, size: 18),
+                    icon: const Icon(Icons.add_rounded, size: 16),
                     label: Text(newTabLabel),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(38),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      textStyle: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -96,9 +108,9 @@ class TabStrip extends StatelessWidget {
           const Divider(height: 1),
           Expanded(
             child: ListView.separated(
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
               itemCount: tabs.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 6),
+              separatorBuilder: (_, __) => const SizedBox(height: 4),
               itemBuilder: (context, index) {
                 final tab = tabs[index];
                 return _TabItem(
@@ -143,11 +155,14 @@ class _ChromeTopButton extends StatelessWidget {
     return IconButton(
       onPressed: onPressed,
       tooltip: tooltip,
-      icon: Icon(icon, size: 20),
+      visualDensity: VisualDensity.compact,
+      padding: EdgeInsets.zero,
+      icon: Icon(icon, size: 18),
       style: ButtonStyle(
-        minimumSize: WidgetStateProperty.all(const Size(38, 38)),
+        minimumSize: WidgetStateProperty.all(const Size(34, 34)),
+        maximumSize: WidgetStateProperty.all(const Size(34, 34)),
         shape: WidgetStateProperty.all(
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(19)),
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         ),
         foregroundColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.pressed)) {
@@ -157,16 +172,23 @@ class _ChromeTopButton extends StatelessWidget {
         }),
         backgroundColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.pressed)) {
-            return colorScheme.surfaceContainerHighest;
+            return colorScheme.surfaceContainerHighest.withValues(alpha: 0.92);
           }
           if (states.contains(WidgetState.hovered) ||
               states.contains(WidgetState.focused)) {
-            return colorScheme.surface;
+            return colorScheme.surface.withValues(alpha: 0.92);
           }
           return Colors.transparent;
         }),
-        overlayColor:
-            WidgetStateProperty.all(colorScheme.shadow.withValues(alpha: 0.08)),
+        side: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.focused)) {
+            return BorderSide(color: colorScheme.primary, width: 1.1);
+          }
+          return BorderSide.none;
+        }),
+        overlayColor: WidgetStateProperty.all(
+          colorScheme.shadow.withValues(alpha: 0.06),
+        ),
       ),
     );
   }
@@ -195,19 +217,25 @@ class _TabItem extends StatefulWidget {
 
 class _TabItemState extends State<_TabItem> {
   bool _hovered = false;
+  bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final selected = widget.selected;
+    final baseSurface = colorScheme.surfaceContainerHigh;
     final backgroundColor = selected
-        ? colorScheme.surface
-        : (_hovered
-            ? colorScheme.surfaceContainerHighest
-            : colorScheme.surfaceContainerHigh.withValues(alpha: 0.82));
-    final borderColor = selected
-        ? colorScheme.outlineVariant
-        : (_hovered ? colorScheme.outlineVariant : Colors.transparent);
+        ? Color.lerp(colorScheme.surface, baseSurface, 0.18)!
+        : (_hovered || _focused
+            ? Color.lerp(baseSurface, colorScheme.surface, 0.38)!
+            : baseSurface.withValues(alpha: 0.78));
+    final borderColor = _focused
+        ? colorScheme.primary
+        : selected
+            ? colorScheme.outlineVariant.withValues(alpha: 0.9)
+            : (_hovered
+                ? colorScheme.outlineVariant.withValues(alpha: 0.78)
+                : Colors.transparent);
 
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
@@ -215,19 +243,19 @@ class _TabItemState extends State<_TabItem> {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
         curve: Curves.easeOut,
-        width: widget.vertical ? double.infinity : 236,
-        height: widget.vertical ? 58 : double.infinity,
-        margin: const EdgeInsets.symmetric(vertical: 2),
+        width: widget.vertical ? double.infinity : 220,
+        height: widget.vertical ? 50 : double.infinity,
+        margin: const EdgeInsets.symmetric(vertical: 1),
         decoration: BoxDecoration(
           color: backgroundColor,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(11),
           border: Border.all(color: borderColor),
-          boxShadow: selected
+          boxShadow: selected && !_focused
               ? [
                   BoxShadow(
-                    color: colorScheme.shadow.withValues(alpha: 0.1),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
+                    color: colorScheme.shadow.withValues(alpha: 0.04),
+                    blurRadius: 6,
+                    offset: const Offset(0, 1),
                   ),
                 ]
               : null,
@@ -238,10 +266,15 @@ class _TabItemState extends State<_TabItem> {
             Material(
               color: Colors.transparent,
               child: InkWell(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(11),
                 onTap: widget.onTap,
+                onFocusChange: (focused) {
+                  if (_focused != focused) {
+                    setState(() => _focused = focused);
+                  }
+                },
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 3),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: Align(
                     alignment: Alignment.center,
                     child: Row(
@@ -261,7 +294,7 @@ class _TabItemState extends State<_TabItem> {
                             faviconUrl: widget.tab.faviconUrl,
                             selected: selected,
                           ),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             widget.label,
@@ -279,16 +312,16 @@ class _TabItemState extends State<_TabItem> {
                                   selected ? FontWeight.w600 : FontWeight.w500,
                               color: colorScheme.onSurface,
                               fontSize: 13,
-                              height: 1.1,
+                              height: 1.15,
                             ),
                           ),
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 4),
                         InkWell(
                           borderRadius: BorderRadius.circular(999),
                           onTap: widget.onClose,
                           child: Padding(
-                            padding: const EdgeInsets.all(4),
+                            padding: const EdgeInsets.all(5),
                             child: Icon(
                               Icons.close_rounded,
                               size: 16,
@@ -304,15 +337,13 @@ class _TabItemState extends State<_TabItem> {
                 ),
               ),
             ),
-            if (selected)
+            if (selected && widget.vertical)
               Positioned(
-                left: widget.vertical ? 0 : 16,
-                right: widget.vertical ? null : 16,
-                top: widget.vertical ? 10 : null,
-                bottom: widget.vertical ? 10 : 0,
+                left: 0,
+                top: 9,
+                bottom: 9,
                 child: Container(
-                  width: widget.vertical ? 3 : null,
-                  height: widget.vertical ? null : 3,
+                  width: 3,
                   decoration: BoxDecoration(
                     color: colorScheme.primary,
                     borderRadius: BorderRadius.circular(999),
