@@ -9,9 +9,9 @@ This repository currently contains:
 - A concrete MVP specification
 - A Flutter desktop application skeleton
 - Browser state, tabs, bookmarks, history, settings, and storage layers
-- A `WebEngineAdapter` abstraction with a cross-platform desktop webview implementation
+- A `WebEngineAdapter` abstraction with macOS CEF support and a desktop webview window adapter for Windows/Linux
 
-The current engine implementation uses `desktop_webview_window`, which opens each tab in a native platform webview window on Windows, macOS, and Linux.
+The current engine implementation uses CEF on macOS and `desktop_webview_window` on Windows/Linux, which opens each tab in a native platform webview window.
 
 ## MVP Scope
 
@@ -90,7 +90,7 @@ Successful startup for the current scaffold means:
 
 - The app window opens without a Dart exception.
 - The top toolbar and `Settings` section render.
-- Loading a URL opens a native platform webview window for the active tab.
+- Loading a URL opens a native webview surface (CEF on macOS, WebView2/WebKit via `desktop_webview_window` elsewhere).
 
 ## Desktop Runtime Notes
 
@@ -100,11 +100,11 @@ Successful startup for the current scaffold means:
 
 ## Key Files
 
-- [docs/mvp-spec.md](/Users/yuki319jp/develop/fubuki_browser/docs/mvp-spec.md)
-- [docs/architecture.md](/Users/yuki319jp/develop/fubuki_browser/docs/architecture.md)
-- [lib/main.dart](/Users/yuki319jp/develop/fubuki_browser/lib/main.dart)
-- [lib/src/core/browser_controller.dart](/Users/yuki319jp/develop/fubuki_browser/lib/src/core/browser_controller.dart)
-- [lib/src/engine/web_engine_adapter.dart](/Users/yuki319jp/develop/fubuki_browser/lib/src/engine/web_engine_adapter.dart)
+- [docs/mvp-spec.md](/docs/mvp-spec.md)
+- [docs/architecture.md](/docs/architecture.md)
+- [lib/main.dart](/lib/main.dart)
+- [lib/src/core/browser_controller.dart](/lib/src/core/browser_controller.dart)
+- [lib/src/engine/web_engine_adapter.dart](/lib/src/engine/web_engine_adapter.dart)
 
 ## OSS Notes
 
