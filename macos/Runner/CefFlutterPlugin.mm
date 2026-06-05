@@ -156,6 +156,12 @@ class FlutterCefApp final : public CefApp, public CefBrowserProcessHandler {
     return this;
   }
 
+  void OnBeforeCommandLineProcessing(const CefString& process_type,
+                                     CefRefPtr<CefCommandLine> command_line) override {
+    // Avoid the recurring macOS keychain prompt for Chromium Safe Storage.
+    command_line->AppendSwitch("use-mock-keychain");
+  }
+
   void OnScheduleMessagePumpWork(int64_t delay_ms) override;
 
  private:
