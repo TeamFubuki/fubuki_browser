@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
+import '../core/models/app_settings.dart';
+
 abstract class WebEngineAdapter {
   Future<void> createTab(String tabId);
   Future<void> closeTab(String tabId);
@@ -12,6 +14,7 @@ abstract class WebEngineAdapter {
   Future<void> stop(String tabId);
   Future<void> openDevTools(String tabId);
   Future<void> chooseDownloadPath(String tabId);
+  void updateSettings(AppSettings settings);
   Widget buildView(String tabId);
   Stream<WebEngineEvent> eventsFor(String tabId);
   void dispose();

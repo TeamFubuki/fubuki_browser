@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../localization/app_localizations.dart';
+
 class NewTabPage extends StatefulWidget {
   const NewTabPage({super.key, required this.onSearch});
 
@@ -14,6 +16,7 @@ class _NewTabPageState extends State<NewTabPage> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     return Container(
@@ -58,7 +61,7 @@ class _NewTabPageState extends State<NewTabPage> {
               ),
               const SizedBox(height: 24),
               Text(
-                'Fubuki Browser',
+                l10n.appTitle,
                 style: theme.textTheme.headlineMedium?.copyWith(
                   fontWeight: FontWeight.w800,
                 ),
@@ -68,7 +71,7 @@ class _NewTabPageState extends State<NewTabPage> {
                 controller: _controller,
                 onSubmitted: widget.onSearch,
                 decoration: InputDecoration(
-                  hintText: 'Search the web',
+                  hintText: l10n.searchTheWeb,
                   filled: true,
                   fillColor: colorScheme.surface,
                   prefixIcon: const Icon(Icons.search_rounded),

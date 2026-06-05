@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/browser_controller.dart';
+import '../localization/app_localizations.dart';
 
 class HistoryBookmarkDrawer extends StatelessWidget {
   const HistoryBookmarkDrawer({
@@ -17,7 +18,11 @@ class HistoryBookmarkDrawer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<BrowserController>();
-    final format = DateFormat('yyyy-MM-dd HH:mm');
+    final l10n = AppLocalizations.of(context);
+    final format = DateFormat(
+      'yyyy-MM-dd HH:mm',
+      l10n.isJapanese ? 'ja' : 'en',
+    );
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
@@ -30,17 +35,17 @@ class HistoryBookmarkDrawer extends StatelessWidget {
               child: Align(
                 alignment: Alignment.bottomLeft,
                 child: Text(
-                  'Library',
+                  l10n.library,
                   style: theme.textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
             ),
-            const TabBar(
+            TabBar(
               tabs: [
-                Tab(text: 'Bookmarks'),
-                Tab(text: 'History'),
+                Tab(text: l10n.bookmarks),
+                Tab(text: l10n.history),
               ],
             ),
             Expanded(
@@ -84,14 +89,14 @@ class HistoryBookmarkDrawer extends StatelessWidget {
             const Divider(height: 1),
             ListTile(
               leading: const Icon(Icons.settings_outlined),
-              title: const Text('Settings'),
+              title: Text(l10n.settings),
               onTap: onOpenSettings,
             ),
             ListTile(
               leading: const Icon(Icons.info_outline_rounded),
-              title: const Text('Version'),
+              title: Text(l10n.version),
               subtitle: Text(
-                'Current build and runtime details',
+                l10n.currentBuildAndRuntime,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: colorScheme.onSurfaceVariant,
                 ),

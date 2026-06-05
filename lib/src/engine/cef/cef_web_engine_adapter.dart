@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/models/app_settings.dart';
 import '../web_engine_adapter.dart';
 
 class CefWebEngineAdapter implements WebEngineAdapter {
@@ -103,6 +104,9 @@ class CefWebEngineAdapter implements WebEngineAdapter {
 
   @override
   Future<void> chooseDownloadPath(String tabId) async {}
+
+  @override
+  void updateSettings(AppSettings settings) {}
 
   @override
   Widget buildView(String tabId) {

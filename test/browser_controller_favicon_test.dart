@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
 import 'package:fubuki_browser/src/core/browser_controller.dart';
+import 'package:fubuki_browser/src/core/models/app_settings.dart';
 import 'package:fubuki_browser/src/engine/web_engine_adapter.dart';
 import 'package:fubuki_browser/src/storage/app_database.dart';
 import 'package:fubuki_browser/src/storage/bookmark_repository.dart';
@@ -195,6 +196,9 @@ class _FakeWebEngineAdapter implements WebEngineAdapter {
 
   @override
   Future<void> chooseDownloadPath(String tabId) async {}
+
+  @override
+  void updateSettings(AppSettings settings) {}
 
   @override
   void dispose() {

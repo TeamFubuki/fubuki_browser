@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../localization/app_localizations.dart';
+
 class BrowserToolbar extends StatefulWidget {
   const BrowserToolbar({
     super.key,
     required this.addressController,
+    required this.addressFocusNode,
     required this.onSubmit,
     required this.onBack,
     required this.onForward,
@@ -11,6 +14,7 @@ class BrowserToolbar extends StatefulWidget {
   });
 
   final TextEditingController addressController;
+  final FocusNode addressFocusNode;
   final ValueChanged<String> onSubmit;
   final VoidCallback onBack;
   final VoidCallback onForward;
@@ -21,26 +25,36 @@ class BrowserToolbar extends StatefulWidget {
 }
 
 class _BrowserToolbarState extends State<BrowserToolbar> {
-  late final FocusNode _addressFocusNode;
-
   @override
   void initState() {
     super.initState();
-    _addressFocusNode = FocusNode()
-      ..addListener(() {
-        setState(() {});
-      });
+    widget.addressFocusNode.addListener(_handleFocusChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant BrowserToolbar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.addressFocusNode == widget.addressFocusNode) {
+      return;
+    }
+    oldWidget.addressFocusNode.removeListener(_handleFocusChanged);
+    widget.addressFocusNode.addListener(_handleFocusChanged);
   }
 
   @override
   void dispose() {
-    _addressFocusNode.dispose();
+    widget.addressFocusNode.removeListener(_handleFocusChanged);
     super.dispose();
+  }
+
+  void _handleFocusChanged() {
+    setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
-    final addressFocused = _addressFocusNode.hasFocus;
+    final l10n = AppLocalizations.of(context);
+    final addressFocused = widget.addressFocusNode.hasFocus;
     final colorScheme = Theme.of(context).colorScheme;
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -90,10 +104,10 @@ class _BrowserToolbarState extends State<BrowserToolbar> {
                 ),
                 child: TextField(
                   controller: widget.addressController,
-                  focusNode: _addressFocusNode,
+                  focusNode: widget.addressFocusNode,
                   onSubmitted: widget.onSubmit,
                   decoration: InputDecoration(
-                    hintText: 'Search or enter address',
+                    hintText: l10n.searchOrEnterAddress,
                     isDense: true,
                     prefixIcon: const Icon(
                       Icons.search_rounded,

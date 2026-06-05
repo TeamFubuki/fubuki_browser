@@ -1,8 +1,11 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/browser_controller.dart';
 import '../../core/models/app_settings.dart';
+import '../localization/app_localizations.dart';
 import 'version_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -33,6 +36,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final controller = context.watch<BrowserController>();
     final settings = controller.settings ?? AppSettings.defaults();
+    final l10n = AppLocalizations.of(context);
 
     if (_homepageController.text != settings.homepage) {
       _homepageController.value = TextEditingValue(
@@ -43,7 +47,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Settings'),
+        title: Text(l10n.settings),
       ),
       body: SafeArea(
         child: Center(
@@ -55,15 +59,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const _SettingsHero(),
                 const SizedBox(height: 18),
                 _SettingsCard(
-                  title: 'Browsing',
-                  description:
-                      'Choose how searches resolve and where a fresh session begins.',
+                  title: l10n.browsing,
+                  description: l10n.chooseSearchAndHomepage,
                   child: Column(
                     children: [
                       DropdownButtonFormField<SearchEngine>(
                         initialValue: settings.searchEngine,
                         borderRadius: BorderRadius.circular(18),
-                        decoration: _fieldDecoration('Default search engine'),
+                        decoration: _fieldDecoration(l10n.defaultSearchEngine),
                         items: SearchEngine.values
                             .map(
                               (engine) => DropdownMenuItem(
@@ -84,7 +87,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       const SizedBox(height: 14),
                       TextFormField(
                         controller: _homepageController,
-                        decoration: _fieldDecoration('Homepage URL'),
+                        decoration: _fieldDecoration(l10n.homepageUrl),
                         onFieldSubmitted: (value) {
                           controller.updateSettings(
                             settings.copyWith(homepage: value.trim()),
@@ -102,7 +105,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               ),
                             );
                           },
-                          child: const Text('Save homepage'),
+                          child: Text(l10n.saveHomepage),
                         ),
                       ),
                     ],
@@ -110,40 +113,164 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 const SizedBox(height: 18),
                 _SettingsCard(
-                  title: 'Appearance',
-                  description:
-                      'Keep the UI readable under bright and dark environments.',
-                  child: SegmentedButton<ThemeMode>(
-                    segments: const [
-                      ButtonSegment(
-                        value: ThemeMode.system,
-                        label: Text('System'),
-                        icon: Icon(Icons.brightness_auto_rounded),
+                  title: l10n.appearance,
+                  description: l10n.appearanceDescription,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.keepReadable,
+                        style: Theme.of(context).textTheme.bodyMedium,
                       ),
-                      ButtonSegment(
-                        value: ThemeMode.light,
-                        label: Text('Light'),
-                        icon: Icon(Icons.light_mode_rounded),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: AppThemeStyle.values.map((style) {
+                          return ChoiceChip(
+                            label: Text(_themeLabel(l10n, style)),
+                            selected: settings.themeStyle == style,
+                            onSelected: (_) {
+                              controller.updateSettings(
+                                settings.copyWith(themeStyle: style),
+                              );
+                            },
+                          );
+                        }).toList(),
                       ),
-                      ButtonSegment(
-                        value: ThemeMode.dark,
-                        label: Text('Dark'),
-                        icon: Icon(Icons.dark_mode_rounded),
+                      const SizedBox(height: 18),
+                      DropdownButtonFormField<AppLocaleMode>(
+                        initialValue: settings.localeMode,
+                        borderRadius: BorderRadius.circular(18),
+                        decoration: _fieldDecoration(l10n.language),
+                        items: AppLocaleMode.values
+                            .map(
+                              (localeMode) => DropdownMenuItem(
+                                value: localeMode,
+                                child: Text(l10n.localeLabel(localeMode)),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (value) {
+                          if (value == null) {
+                            return;
+                          }
+                          controller.updateSettings(
+                            settings.copyWith(localeMode: value),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 14),
+                      DropdownButtonFormField<UiFontFamily>(
+                        initialValue: settings.uiFontFamily,
+                        borderRadius: BorderRadius.circular(18),
+                        decoration: _fieldDecoration(l10n.font),
+                        items: UiFontFamily.values
+                            .map(
+                              (family) => DropdownMenuItem(
+                                value: family,
+                                child: Text(_fontLabel(l10n, family)),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (value) {
+                          if (value == null) {
+                            return;
+                          }
+                          controller.updateSettings(
+                            settings.copyWith(uiFontFamily: value),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 14),
+                      SwitchListTile.adaptive(
+                        contentPadding: EdgeInsets.zero,
+                        value: settings.useVerticalTabs,
+                        title: Text(l10n.verticalTabs),
+                        subtitle: Text(
+                          l10n.isJapanese
+                              ? '左側にタブ一覧を固定表示します。'
+                              : 'Dock the tab list on the left side.',
+                        ),
+                        onChanged: (value) {
+                          controller.updateSettings(
+                            settings.copyWith(useVerticalTabs: value),
+                          );
+                        },
                       ),
                     ],
-                    selected: {settings.themeMode},
-                    onSelectionChanged: (selection) {
+                  ),
+                ),
+                const SizedBox(height: 18),
+                _SettingsCard(
+                  title: '${l10n.adblock} (${l10n.earlyAccess})',
+                  description: l10n.adblockDescription,
+                  child: SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    value: settings.adblockEnabled,
+                    title: Text(l10n.adblock),
+                    subtitle: Text(
+                      settings.adblockEnabled
+                          ? l10n.adblockStatusOn
+                          : l10n.adblockStatusOff,
+                    ),
+                    onChanged: (value) {
                       controller.updateSettings(
-                        settings.copyWith(themeMode: selection.first),
+                        settings.copyWith(adblockEnabled: value),
                       );
                     },
                   ),
                 ),
                 const SizedBox(height: 18),
                 _SettingsCard(
-                  title: 'Data',
-                  description:
-                      'Reset local browsing records without affecting saved bookmarks.',
+                  title: l10n.shortcuts,
+                  description: l10n.shortcutsDescription,
+                  child: Column(
+                    children: BrowserShortcutAction.values.map((action) {
+                      final binding = settings.bindingFor(action);
+                      final options = ShortcutCatalog.options[action]!;
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: DropdownButtonFormField<String>(
+                          initialValue: binding.id,
+                          borderRadius: BorderRadius.circular(18),
+                          decoration: _fieldDecoration(
+                              _shortcutActionLabel(l10n, action)),
+                          items: options
+                              .map(
+                                (option) => DropdownMenuItem(
+                                  value: option.id,
+                                  child: Text(
+                                    option.label(
+                                      l10n,
+                                      isMacOS: Platform.isMacOS,
+                                    ),
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: (value) {
+                            if (value == null) {
+                              return;
+                            }
+                            controller.updateSettings(
+                              settings.copyWith(
+                                shortcutBindings: {
+                                  ...settings.shortcutBindings,
+                                  action: value,
+                                },
+                              ),
+                            );
+                          },
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                _SettingsCard(
+                  title: l10n.data,
+                  description: l10n.dataDescription,
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: FilledButton.tonalIcon(
@@ -151,22 +278,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         final shouldDelete = await showDialog<bool>(
                           context: context,
                           builder: (context) => AlertDialog(
-                            title: const Text('Clear history?'),
-                            content: const Text(
-                              'This removes all stored browsing history from the app.',
-                            ),
+                            title: Text(l10n.clearHistoryQuestion),
+                            content: Text(l10n.clearHistoryDescription),
                             actions: [
                               TextButton(
                                 onPressed: () {
                                   Navigator.of(context).pop(false);
                                 },
-                                child: const Text('Cancel'),
+                                child: Text(l10n.cancel),
                               ),
                               FilledButton(
                                 onPressed: () {
                                   Navigator.of(context).pop(true);
                                 },
-                                child: const Text('Clear'),
+                                child: Text(l10n.clear),
                               ),
                             ],
                           ),
@@ -177,21 +302,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         final messenger = ScaffoldMessenger.of(context);
                         await controller.clearHistory();
                         messenger.showSnackBar(
-                          const SnackBar(
-                            content: Text('Browsing history cleared.'),
+                          SnackBar(
+                            content: Text(l10n.browsingHistoryCleared),
                           ),
                         );
                       },
                       icon: const Icon(Icons.delete_sweep_rounded),
-                      label: const Text('Clear history'),
+                      label: Text(l10n.clearHistory),
                     ),
                   ),
                 ),
                 const SizedBox(height: 18),
                 _SettingsCard(
-                  title: 'Version',
-                  description:
-                      'Check the current app version, runtime details, and active configuration.',
+                  title: l10n.version,
+                  description: l10n.versionDescription,
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: FilledButton.icon(
@@ -203,7 +327,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         );
                       },
                       icon: const Icon(Icons.info_outline_rounded),
-                      label: const Text('Open version screen'),
+                      label: Text(l10n.openVersionScreen),
                     ),
                   ),
                 ),
@@ -235,6 +359,47 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
   }
+
+  String _themeLabel(AppLocalizations l10n, AppThemeStyle style) {
+    return switch (style) {
+      AppThemeStyle.system => l10n.system,
+      AppThemeStyle.light => l10n.light,
+      AppThemeStyle.gray => l10n.gray,
+      AppThemeStyle.dark => l10n.dark,
+    };
+  }
+
+  String _fontLabel(AppLocalizations l10n, UiFontFamily family) {
+    return switch (family) {
+      UiFontFamily.system => l10n.system,
+      UiFontFamily.modern => l10n.isJapanese ? 'モダン' : 'Modern',
+      UiFontFamily.japanese => l10n.isJapanese ? '日本語向け' : 'Japanese Sans',
+      UiFontFamily.serif => l10n.isJapanese ? 'セリフ' : 'Serif',
+      UiFontFamily.monospace => l10n.isJapanese ? '等幅' : 'Monospace',
+    };
+  }
+
+  String _shortcutActionLabel(
+    AppLocalizations l10n,
+    BrowserShortcutAction action,
+  ) {
+    return switch (action) {
+      BrowserShortcutAction.newTab =>
+        l10n.isJapanese ? '新しいタブを開く' : 'Open new tab',
+      BrowserShortcutAction.closeTab =>
+        l10n.isJapanese ? '現在のタブを閉じる' : 'Close current tab',
+      BrowserShortcutAction.focusAddressBar =>
+        l10n.isJapanese ? 'アドレスバーにフォーカス' : 'Focus address bar',
+      BrowserShortcutAction.reloadPage =>
+        l10n.isJapanese ? 'ページを再読み込み' : 'Reload page',
+      BrowserShortcutAction.nextTab =>
+        l10n.isJapanese ? '次のタブへ移動' : 'Go to next tab',
+      BrowserShortcutAction.previousTab =>
+        l10n.isJapanese ? '前のタブへ移動' : 'Go to previous tab',
+      BrowserShortcutAction.openSettings =>
+        l10n.isJapanese ? '設定を開く' : 'Open settings',
+    };
+  }
 }
 
 class _SettingsHero extends StatelessWidget {
@@ -250,6 +415,7 @@ class _SettingsHero extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final brightness = theme.brightness;
+    final l10n = AppLocalizations.of(context);
     final logoAsset =
         brightness == Brightness.dark ? _whiteLogoAsset : _blackLogoAsset;
 
@@ -279,7 +445,7 @@ class _SettingsHero extends StatelessWidget {
             ),
             const SizedBox(height: 18),
             Text(
-              'Browser preferences',
+              l10n.isJapanese ? 'ブラウザ設定' : 'Browser preferences',
               style: theme.textTheme.headlineMedium?.copyWith(
                 color: colorScheme.onSurface,
                 fontWeight: FontWeight.w800,
@@ -287,7 +453,9 @@ class _SettingsHero extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             Text(
-              'Core behavior lives here so the browsing surface stays focused.',
+              l10n.isJapanese
+                  ? 'UI と操作感の基本設定をここでまとめて調整できます。'
+                  : 'Core behavior lives here so the browsing surface stays focused.',
               style: theme.textTheme.bodyLarge?.copyWith(
                 color: colorScheme.onSurfaceVariant,
                 height: 1.5,
@@ -325,7 +493,7 @@ class _SettingsCard extends StatelessWidget {
           BoxShadow(
             color: colorScheme.shadow.withValues(alpha: 0.08),
             blurRadius: 20,
-            offset: Offset(0, 12),
+            offset: const Offset(0, 12),
           ),
         ],
       ),

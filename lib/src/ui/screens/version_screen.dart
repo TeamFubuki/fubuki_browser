@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/app_version.dart';
 import '../../core/browser_controller.dart';
 import '../../core/models/app_settings.dart';
+import '../localization/app_localizations.dart';
 
 class VersionScreen extends StatelessWidget {
   const VersionScreen({super.key});
@@ -15,6 +16,7 @@ class VersionScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final brightness = theme.brightness;
@@ -24,7 +26,7 @@ class VersionScreen extends StatelessWidget {
         brightness == Brightness.dark ? _whiteLogoAsset : _blackLogoAsset;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Version')),
+      appBar: AppBar(title: Text(l10n.version)),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -75,7 +77,7 @@ class VersionScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          'Current build and runtime configuration for this desktop app.',
+                          l10n.currentBuildConfiguration,
                           style: theme.textTheme.bodyLarge?.copyWith(
                             color: colorScheme.onSurfaceVariant,
                             height: 1.5,
@@ -87,43 +89,72 @@ class VersionScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 18),
-                const _InfoSection(
-                  title: 'Application',
+                _InfoSection(
+                  title: l10n.application,
                   children: [
-                    _InfoTile(label: 'Version', value: AppVersion.fullVersion),
-                    _InfoTile(label: 'Package', value: AppVersion.packageName),
+                    _InfoTile(
+                        label: l10n.version, value: AppVersion.fullVersion),
+                    _InfoTile(
+                        label: l10n.package, value: AppVersion.packageName),
                   ],
                 ),
                 const SizedBox(height: 18),
                 _InfoSection(
-                  title: 'Active settings',
+                  title: l10n.activeSettings,
                   children: [
                     _InfoTile(
-                      label: 'Search engine',
+                      label: l10n.searchEngine,
                       value: settings.searchEngine.label,
                     ),
                     _InfoTile(
-                      label: 'Theme mode',
-                      value: switch (settings.themeMode) {
-                        ThemeMode.system => 'System',
-                        ThemeMode.light => 'Light',
-                        ThemeMode.dark => 'Dark',
+                      label: l10n.themeMode,
+                      value: switch (settings.themeStyle) {
+                        AppThemeStyle.system => l10n.system,
+                        AppThemeStyle.light => l10n.light,
+                        AppThemeStyle.gray => l10n.gray,
+                        AppThemeStyle.dark => l10n.dark,
                       },
                     ),
-                    _InfoTile(label: 'Homepage', value: settings.homepage),
+                    _InfoTile(label: l10n.homepage, value: settings.homepage),
+                    _InfoTile(
+                      label: l10n.language,
+                      value: l10n.localeLabel(settings.localeMode),
+                    ),
+                    _InfoTile(
+                      label: l10n.font,
+                      value: switch (settings.uiFontFamily) {
+                        UiFontFamily.system => l10n.system,
+                        UiFontFamily.modern => 'Modern',
+                        UiFontFamily.japanese => 'Japanese Sans',
+                        UiFontFamily.serif => 'Serif',
+                        UiFontFamily.monospace => 'Monospace',
+                      },
+                    ),
+                    _InfoTile(
+                      label: l10n.verticalTabs,
+                      value: settings.useVerticalTabs
+                          ? l10n.enabled
+                          : l10n.disabled,
+                    ),
+                    _InfoTile(
+                      label: '${l10n.adblock} (${l10n.earlyAccess})',
+                      value: settings.adblockEnabled
+                          ? l10n.enabled
+                          : l10n.disabled,
+                    ),
                   ],
                 ),
                 const SizedBox(height: 18),
-                const _InfoSection(
-                  title: 'Runtime',
+                _InfoSection(
+                  title: l10n.runtime,
                   children: [
                     _InfoTile(
-                      label: 'Engine',
+                      label: l10n.engine,
                       value: 'CEF-backed desktop runtime',
                     ),
                     _InfoTile(
-                      label: 'Extension policy',
-                      value: 'Chrome extension installation disabled',
+                      label: l10n.extensionPolicy,
+                      value: l10n.extensionDisabled,
                     ),
                   ],
                 ),

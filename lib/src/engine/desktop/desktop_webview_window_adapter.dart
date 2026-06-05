@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
 
+import '../../core/models/app_settings.dart';
 import '../web_engine_adapter.dart';
 
 class DesktopWebviewWindowAdapter implements WebEngineAdapter {
@@ -14,6 +15,7 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
   final Map<String, _DesktopWebviewSession> _sessions =
       <String, _DesktopWebviewSession>{};
   final Map<String, _DesktopTabState> _tabStates = <String, _DesktopTabState>{};
+  AppSettings _settings = AppSettings.defaults();
 
   @override
   Future<void> createTab(String tabId) async {
@@ -135,6 +137,14 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
 
   @override
   Future<void> chooseDownloadPath(String tabId) async {}
+
+  @override
+  void updateSettings(AppSettings settings) {
+    _settings = settings;
+    for (final session in _sessions.values) {
+      session.updateSettings(settings);
+    }
+  }
 
   @override
   Widget buildView(String tabId) {
@@ -292,6 +302,7 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
           ),
         );
       },
+      settings: _settings,
       onError: (message) {
         _updateState(
           tabId,
@@ -334,12 +345,13 @@ class _DesktopWebviewSession {
   _DesktopWebviewSession({
     required this.tabId,
     required this.webview,
+    required AppSettings settings,
     required this.onUrlChanged,
     required this.onTitleChanged,
     required this.onFaviconChanged,
     required this.onLoadStateChanged,
     required this.onError,
-  });
+  }) : _settings = settings;
 
   final String tabId;
   final WebViewController webview;
@@ -348,10 +360,65 @@ class _DesktopWebviewSession {
   final ValueChanged<String> onFaviconChanged;
   final ValueChanged<bool> onLoadStateChanged;
   final ValueChanged<String> onError;
+  AppSettings _settings;
+
+  static const List<String> _blockedHostFragments = [
+    'doubleclick.net',
+    'googlesyndication.com',
+    'googleadservices.com',
+    'adnxs.com',
+    'taboola.com',
+    'outbrain.com',
+  ];
+
+  static const String _adblockScript = r'''
+(() => {
+  const selectors = [
+    '[id*="ad-"]',
+    '[id^="ad_"]',
+    '[class*=" ad-"]',
+    '[class^="ad-"]',
+    '[class*="ads"]',
+    '[class*="sponsored"]',
+    'iframe[src*="doubleclick"]',
+    'iframe[src*="googlesyndication"]',
+    '[aria-label*="advertisement" i]',
+    '[data-testid*="ad"]'
+  ];
+  const hideAds = () => {
+    for (const selector of selectors) {
+      for (const node of document.querySelectorAll(selector)) {
+        if (node instanceof HTMLElement) {
+          node.style.setProperty('display', 'none', 'important');
+          node.style.setProperty('visibility', 'hidden', 'important');
+          node.style.setProperty('pointer-events', 'none', 'important');
+        }
+      }
+    }
+  };
+  hideAds();
+  const observer = new MutationObserver(() => hideAds());
+  observer.observe(document.documentElement || document.body, {
+    childList: true,
+    subtree: true,
+  });
+})();
+''';
 
   void initialize() {
     webview.setNavigationDelegate(
       NavigationDelegate(
+        onNavigationRequest: (request) {
+          if (!_settings.adblockEnabled) {
+            return NavigationDecision.navigate;
+          }
+          if (_shouldBlockNavigation(request.url)) {
+            onError('Blocked by Simple Adblock (Early Access): ${request.url}');
+            onLoadStateChanged(false);
+            return NavigationDecision.prevent;
+          }
+          return NavigationDecision.navigate;
+        },
         onProgress: (progress) {
           onLoadStateChanged(progress < 100);
         },
@@ -362,6 +429,7 @@ class _DesktopWebviewSession {
         onPageFinished: (url) async {
           onUrlChanged(url);
           onLoadStateChanged(false);
+          await _runAdblockIfNeeded();
           final title = await webview.getTitle();
           if (title != null && title.trim().isNotEmpty) {
             onTitleChanged(title.trim());
@@ -388,6 +456,10 @@ class _DesktopWebviewSession {
     if (platformController is WebKitWebViewController) {
       platformController.setAllowsBackForwardNavigationGestures(true);
     }
+  }
+
+  void updateSettings(AppSettings settings) {
+    _settings = settings;
   }
 
   Future<void> load(String url) async {
@@ -420,6 +492,26 @@ class _DesktopWebviewSession {
 
   Future<void> dispose() async {
     return;
+  }
+
+  bool _shouldBlockNavigation(String url) {
+    final uri = Uri.tryParse(url);
+    final host = uri?.host.toLowerCase() ?? '';
+    if (host.isEmpty) {
+      return false;
+    }
+    return _blockedHostFragments.any(host.contains);
+  }
+
+  Future<void> _runAdblockIfNeeded() async {
+    if (!_settings.adblockEnabled) {
+      return;
+    }
+    try {
+      await webview.runJavaScript(_adblockScript);
+    } catch (_) {
+      // Early Access: failing ad cleanup should not break page loading.
+    }
   }
 
   Future<String> _resolveFaviconUrl(String pageUrl) async {

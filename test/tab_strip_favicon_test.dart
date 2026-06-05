@@ -21,6 +21,8 @@ void main() {
             ],
             activeTabId: null,
             leadingInset: 0,
+            vertical: false,
+            newTabLabel: 'New tab',
             onAddTab: () {},
             onCloseTab: (_) {},
             onSelectTab: (_) {},

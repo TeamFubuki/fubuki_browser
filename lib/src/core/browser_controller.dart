@@ -55,6 +55,7 @@ class BrowserController extends ChangeNotifier {
   Future<void> initialize() async {
     _settings = await _settingsRepository.load();
     final effectiveSettings = _settings ?? AppSettings.defaults();
+    _engineAdapter.updateSettings(effectiveSettings);
     _bookmarks
       ..clear()
       ..addAll(await _bookmarkRepository.listAll());
@@ -73,7 +74,8 @@ class BrowserController extends ChangeNotifier {
   }
 
   Future<void> openNewTab({bool makeActive = true, String? initialUrl}) async {
-    final tab = BrowserTab.create();
+    final homepage = _settings?.homepage;
+    final tab = BrowserTab.create(homepage: homepage);
     _tabs.add(tab);
     await _engineAdapter.createTab(tab.id);
     _subscriptions[tab.id] = _engineAdapter.eventsFor(tab.id).listen(
@@ -182,6 +184,34 @@ class BrowserController extends ChangeNotifier {
   Future<void> updateSettings(AppSettings next) async {
     _settings = next;
     await _settingsRepository.save(next);
+    _engineAdapter.updateSettings(next);
+    notifyListeners();
+  }
+
+  Future<void> openSettingsHome() async {
+    final settings = _settings ?? AppSettings.defaults();
+    final active = activeTab;
+    if (active != null && active.url == settings.homepage) {
+      return;
+    }
+    if (active == null) {
+      await openNewTab(makeActive: true, initialUrl: settings.homepage);
+      return;
+    }
+    await loadInTab(active.id, settings.homepage);
+  }
+
+  Future<void> activateAdjacentTab({required bool forward}) async {
+    if (_tabs.isEmpty || _activeTabId == null) {
+      return;
+    }
+    final currentIndex = _tabs.indexWhere((tab) => tab.id == _activeTabId);
+    if (currentIndex == -1) {
+      return;
+    }
+    final offset = forward ? 1 : -1;
+    final nextIndex = (currentIndex + offset) % _tabs.length;
+    _activeTabId = _tabs[nextIndex < 0 ? _tabs.length - 1 : nextIndex].id;
     notifyListeners();
   }
 

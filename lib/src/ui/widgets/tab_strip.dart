@@ -8,6 +8,8 @@ class TabStrip extends StatelessWidget {
     required this.tabs,
     required this.activeTabId,
     required this.leadingInset,
+    required this.vertical,
+    required this.newTabLabel,
     required this.onAddTab,
     required this.onCloseTab,
     required this.onSelectTab,
@@ -17,6 +19,8 @@ class TabStrip extends StatelessWidget {
   final List<BrowserTab> tabs;
   final String? activeTabId;
   final double leadingInset;
+  final bool vertical;
+  final String newTabLabel;
   final VoidCallback onAddTab;
   final ValueChanged<String> onCloseTab;
   final ValueChanged<String> onSelectTab;
@@ -31,43 +35,97 @@ class TabStrip extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: colorScheme.outlineVariant),
       ),
-      child: SizedBox(
-        height: 58,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            SizedBox(width: leadingInset),
-            Expanded(
-              child: ListView.separated(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                scrollDirection: Axis.horizontal,
-                itemCount: tabs.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 6),
-                itemBuilder: (context, index) {
-                  final tab = tabs[index];
-                  return _TabItem(
-                    tab: tab,
-                    index: index,
-                    selected: tab.id == activeTabId,
-                    onTap: () => onSelectTab(tab.id),
-                    onClose: () => onCloseTab(tab.id),
-                    label: _tabLabel(tab, index),
-                  );
-                },
-              ),
+      child: vertical ? _buildVertical(context) : _buildHorizontal(context),
+    );
+  }
+
+  Widget _buildHorizontal(BuildContext context) {
+    return SizedBox(
+      height: 58,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          SizedBox(width: leadingInset),
+          Expanded(
+            child: ListView.separated(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              scrollDirection: Axis.horizontal,
+              itemCount: tabs.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 6),
+              itemBuilder: (context, index) {
+                final tab = tabs[index];
+                return _TabItem(
+                  tab: tab,
+                  selected: tab.id == activeTabId,
+                  vertical: false,
+                  onTap: () => onSelectTab(tab.id),
+                  onClose: () => onCloseTab(tab.id),
+                  label: _tabLabel(tab, index),
+                );
+              },
             ),
-            _ChromeTopButton(
-              icon: Icons.add_rounded,
-              onPressed: onAddTab,
+          ),
+          _ChromeTopButton(
+            icon: Icons.add_rounded,
+            tooltip: newTabLabel,
+            onPressed: onAddTab,
+          ),
+          _ChromeTopButton(
+            icon: Icons.menu_rounded,
+            tooltip: 'Menu',
+            onPressed: onOpenMenu,
+          ),
+          const SizedBox(width: 10),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildVertical(BuildContext context) {
+    return SizedBox(
+      width: 250,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 10, 10, 6),
+            child: Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: onAddTab,
+                    icon: const Icon(Icons.add_rounded, size: 18),
+                    label: Text(newTabLabel),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                _ChromeTopButton(
+                  icon: Icons.menu_rounded,
+                  tooltip: 'Menu',
+                  onPressed: onOpenMenu,
+                ),
+              ],
             ),
-            _ChromeTopButton(
-              icon: Icons.menu_rounded,
-              onPressed: onOpenMenu,
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: ListView.separated(
+              padding: const EdgeInsets.all(10),
+              itemCount: tabs.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 6),
+              itemBuilder: (context, index) {
+                final tab = tabs[index];
+                return _TabItem(
+                  tab: tab,
+                  selected: tab.id == activeTabId,
+                  vertical: true,
+                  onTap: () => onSelectTab(tab.id),
+                  onClose: () => onCloseTab(tab.id),
+                  label: _tabLabel(tab, index),
+                );
+              },
             ),
-            const SizedBox(width: 10),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -75,7 +133,7 @@ class TabStrip extends StatelessWidget {
   String _tabLabel(BrowserTab tab, int index) {
     final title = tab.title.trim();
     if (title.isEmpty || title == 'New Tab') {
-      return 'Tab ${index + 1}';
+      return '${newTabLabel.isEmpty ? 'Tab' : newTabLabel} ${index + 1}';
     }
     return title;
   }
@@ -84,10 +142,12 @@ class TabStrip extends StatelessWidget {
 class _ChromeTopButton extends StatelessWidget {
   const _ChromeTopButton({
     required this.icon,
+    required this.tooltip,
     required this.onPressed,
   });
 
   final IconData icon;
+  final String tooltip;
   final VoidCallback onPressed;
 
   @override
@@ -95,6 +155,7 @@ class _ChromeTopButton extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     return IconButton(
       onPressed: onPressed,
+      tooltip: tooltip,
       icon: Icon(icon, size: 20),
       style: ButtonStyle(
         minimumSize: WidgetStateProperty.all(const Size(38, 38)),
@@ -127,16 +188,16 @@ class _ChromeTopButton extends StatelessWidget {
 class _TabItem extends StatefulWidget {
   const _TabItem({
     required this.tab,
-    required this.index,
     required this.selected,
+    required this.vertical,
     required this.onTap,
     required this.onClose,
     required this.label,
   });
 
   final BrowserTab tab;
-  final int index;
   final bool selected;
+  final bool vertical;
   final VoidCallback onTap;
   final VoidCallback onClose;
   final String label;
@@ -167,8 +228,8 @@ class _TabItemState extends State<_TabItem> {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
         curve: Curves.easeOut,
-        width: 236,
-        height: double.infinity,
+        width: widget.vertical ? double.infinity : 236,
+        height: widget.vertical ? 58 : double.infinity,
         margin: const EdgeInsets.symmetric(vertical: 2),
         decoration: BoxDecoration(
           color: backgroundColor,
@@ -179,7 +240,7 @@ class _TabItemState extends State<_TabItem> {
                   BoxShadow(
                     color: colorScheme.shadow.withValues(alpha: 0.1),
                     blurRadius: 10,
-                    offset: Offset(0, 3),
+                    offset: const Offset(0, 3),
                   ),
                 ]
               : null,
@@ -258,11 +319,13 @@ class _TabItemState extends State<_TabItem> {
             ),
             if (selected)
               Positioned(
-                left: 12,
-                right: 12,
-                bottom: 0,
+                left: widget.vertical ? 0 : 16,
+                right: widget.vertical ? null : 16,
+                top: widget.vertical ? 10 : null,
+                bottom: widget.vertical ? 10 : 0,
                 child: Container(
-                  height: 3,
+                  width: widget.vertical ? 3 : null,
+                  height: widget.vertical ? null : 3,
                   decoration: BoxDecoration(
                     color: colorScheme.primary,
                     borderRadius: BorderRadius.circular(999),
@@ -288,29 +351,24 @@ class _TabFavicon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final fallbackColor =
-        selected ? colorScheme.primary : colorScheme.onSurfaceVariant;
-    final normalizedUrl = faviconUrl.trim();
-
-    final parsed = Uri.tryParse(normalizedUrl);
-    final isValidHttpUrl = parsed != null &&
-        (parsed.scheme == 'http' || parsed.scheme == 'https') &&
-        parsed.host.isNotEmpty;
-
-    if (!isValidHttpUrl) {
-      return Icon(Icons.public, size: 16, color: fallbackColor);
+    final fallback = Icon(
+      Icons.public,
+      size: 16,
+      color: selected ? colorScheme.onSurface : colorScheme.onSurfaceVariant,
+    );
+    final uri = Uri.tryParse(faviconUrl);
+    if (uri == null || !uri.hasScheme || faviconUrl.isEmpty) {
+      return fallback;
     }
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(4),
       child: Image.network(
-        normalizedUrl,
+        faviconUrl,
         width: 16,
         height: 16,
         fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) {
-          return Icon(Icons.public, size: 16, color: fallbackColor);
-        },
+        errorBuilder: (_, __, ___) => fallback,
       ),
     );
   }
