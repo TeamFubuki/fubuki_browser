@@ -1,0 +1,141 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - master
+      - develop
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  flutter-check:
+    name: Flutter check
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Show Flutter version
+        run: flutter --version
+
+      - name: Install Flutter dependencies
+        run: flutter pub get
+
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed .
+
+      - name: Analyze Dart code
+        run: flutter analyze
+
+      - name: Run Flutter tests
+        run: flutter test
+
+  security:
+    name: Security checks
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      security-events: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install Flutter dependencies
+        run: flutter pub get
+
+      - name: Audit Dart and Flutter dependencies
+        run: dart pub outdated --json > pub-outdated.json
+
+      - name: Upload dependency report
+        uses: actions/upload-artifact@v4
+        with:
+          name: pub-outdated-report
+          path: pub-outdated.json
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: cpp
+
+      - name: Perform CodeQL analysis
+        uses: github/codeql-action/analyze@v3
+
+  build:
+    name: Build ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    needs:
+      - flutter-check
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows
+            build_command: flutter build windows --debug
+            artifact_path: build/windows/x64/runner/Debug
+          - os: macos-latest
+            platform: macos
+            build_command: flutter build macos --debug
+            artifact_path: build/macos/Build/Products/Debug
+          - os: ubuntu-latest
+            platform: linux
+            build_command: flutter build linux --debug
+            artifact_path: build/linux/x64/debug/bundle
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Linux build dependencies
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y             clang             cmake             ninja-build             pkg-config             libgtk-3-dev             liblzma-dev             libstdc++-12-dev
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Enable desktop support
+        run: flutter config --enable-${{ matrix.platform }}-desktop
+
+      - name: Install Flutter dependencies
+        run: flutter pub get
+
+      - name: Build desktop app
+        run: ${{ matrix.build_command }}
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fubuki-browser-${{ matrix.platform }}
+          path: ${{ matrix.artifact_path }}
+          if-no-files-found: warn
