@@ -29,3 +29,6 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/branding/Fubuki Browser Black.png
+    - assets/branding/Fubuki Browser White.png

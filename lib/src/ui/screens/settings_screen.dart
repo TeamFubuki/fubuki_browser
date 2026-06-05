@@ -240,28 +240,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
 class _SettingsHero extends StatelessWidget {
   const _SettingsHero();
 
+  static const String _blackLogoAsset =
+      'assets/branding/Fubuki Browser Black.png';
+  static const String _whiteLogoAsset =
+      'assets/branding/Fubuki Browser White.png';
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final brightness = theme.brightness;
+    final logoAsset =
+        brightness == Brightness.dark ? _whiteLogoAsset : _blackLogoAsset;
 
     return DecoratedBox(
       decoration: BoxDecoration(
+        color: colorScheme.surface,
         borderRadius: BorderRadius.circular(28),
-        gradient: LinearGradient(
-          colors: [
-            colorScheme.primaryContainer,
-            colorScheme.primary,
-            colorScheme.tertiaryContainer,
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        border: Border.all(color: colorScheme.outlineVariant),
         boxShadow: [
           BoxShadow(
-            color: colorScheme.shadow.withValues(alpha: 0.16),
-            blurRadius: 28,
-            offset: Offset(0, 16),
+            color: colorScheme.shadow.withValues(alpha: 0.08),
+            blurRadius: 20,
+            offset: const Offset(0, 10),
           ),
         ],
       ),
@@ -270,10 +271,17 @@ class _SettingsHero extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Image.asset(
+              logoAsset,
+              height: 30,
+              alignment: Alignment.centerLeft,
+              fit: BoxFit.contain,
+            ),
+            const SizedBox(height: 18),
             Text(
               'Browser preferences',
               style: theme.textTheme.headlineMedium?.copyWith(
-                color: colorScheme.onPrimaryContainer,
+                color: colorScheme.onSurface,
                 fontWeight: FontWeight.w800,
               ),
             ),
@@ -281,7 +289,7 @@ class _SettingsHero extends StatelessWidget {
             Text(
               'Core behavior lives here so the browsing surface stays focused.',
               style: theme.textTheme.bodyLarge?.copyWith(
-                color: colorScheme.onPrimaryContainer.withValues(alpha: 0.82),
+                color: colorScheme.onSurfaceVariant,
                 height: 1.5,
               ),
             ),

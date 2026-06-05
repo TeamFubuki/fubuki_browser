@@ -15,9 +15,9 @@ import '../widgets/tab_strip.dart';
 class BrowserChromeMetrics {
   const BrowserChromeMetrics._();
 
-  static const double macOsTitleBarTopInset = 10;
-  static const double macOsTrafficLightsInset = 84;
-  static const double macOsSurfaceTopInset = 6;
+  static const double macOsTitleBarTopInset = 4;
+  static const double macOsTrafficLightsInset = 0;
+  static const double macOsSurfaceTopInset = 10;
   static const double defaultHeaderTopInset = 4;
   static const double defaultSurfaceTopInset = 10;
 

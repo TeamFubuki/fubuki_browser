@@ -4,9 +4,8 @@ import FlutterMacOS
 class MainFlutterWindow: NSWindow {
   override func awakeFromNib() {
     titleVisibility = .hidden
-    titlebarAppearsTransparent = true
+    titlebarAppearsTransparent = false
     isMovableByWindowBackground = true
-    styleMask.insert(.fullSizeContentView)
 
     let flutterViewController = FlutterViewController()
     let windowFrame = self.frame

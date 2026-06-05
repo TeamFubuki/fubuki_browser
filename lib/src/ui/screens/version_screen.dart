@@ -8,12 +8,20 @@ import '../../core/models/app_settings.dart';
 class VersionScreen extends StatelessWidget {
   const VersionScreen({super.key});
 
+  static const String _blackLogoAsset =
+      'assets/branding/Fubuki Browser Black.png';
+  static const String _whiteLogoAsset =
+      'assets/branding/Fubuki Browser White.png';
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final brightness = theme.brightness;
     final controller = context.watch<BrowserController>();
     final settings = controller.settings ?? AppSettings.defaults();
+    final logoAsset =
+        brightness == Brightness.dark ? _whiteLogoAsset : _blackLogoAsset;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Version')),
@@ -26,44 +34,53 @@ class VersionScreen extends StatelessWidget {
               children: [
                 DecoratedBox(
                   decoration: BoxDecoration(
+                    color: colorScheme.surface,
                     borderRadius: BorderRadius.circular(28),
-                    gradient: LinearGradient(
-                      colors: [
-                        colorScheme.primaryContainer,
-                        colorScheme.primary,
-                        colorScheme.tertiaryContainer,
-                      ],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
+                    border: Border.all(color: colorScheme.outlineVariant),
                     boxShadow: [
                       BoxShadow(
-                        color: colorScheme.shadow.withValues(alpha: 0.16),
-                        blurRadius: 28,
-                        offset: const Offset(0, 16),
+                        color: colorScheme.shadow.withValues(alpha: 0.08),
+                        blurRadius: 18,
+                        offset: const Offset(0, 10),
                       ),
                     ],
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(24),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
+                        Image.asset(
+                          logoAsset,
+                          height: 60,
+                          fit: BoxFit.contain,
+                        ),
+                        const SizedBox(height: 20),
                         Text(
                           AppVersion.appName,
                           style: theme.textTheme.headlineMedium?.copyWith(
-                            color: colorScheme.onPrimaryContainer,
                             fontWeight: FontWeight.w800,
                           ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          AppVersion.packageName,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.2,
+                          ),
+                          textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 8),
                         Text(
                           'Current build and runtime configuration for this desktop app.',
                           style: theme.textTheme.bodyLarge?.copyWith(
-                            color: colorScheme.onPrimaryContainer
-                                .withValues(alpha: 0.82),
+                            color: colorScheme.onSurfaceVariant,
                             height: 1.5,
                           ),
+                          textAlign: TextAlign.center,
                         ),
                       ],
                     ),
