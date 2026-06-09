@@ -368,6 +368,8 @@ struct TabEntry {
 }
 
 - (void)dealloc {
+  LOG(INFO) << "CefContainerView dealloc tab=" << ToStdString(self.tabId)
+            << " view=" << (__bridge void*)self;
   [self.manager detachTab:self.tabId fromContainer:self];
 }
 
@@ -549,15 +551,28 @@ class CefFlutterPluginImpl {
     const std::string key = ToStdString(tab_id);
     auto it = tabs_.find(key);
     if (it == tabs_.end()) {
+      LOG(INFO) << "CloseTab ignored missing tab=" << key;
       return;
     }
 
+    LOG(INFO) << "CloseTab requested tab=" << key
+              << " has_browser=" << static_cast<bool>(it->second->browser)
+              << " container=" << (it->second->container_view != nil)
+              << " closing=" << it->second->closing;
     if (it->second->browser) {
       it->second->closing = true;
+      NSView* browser_view =
+          (__bridge NSView*)it->second->browser->GetHost()->GetWindowHandle();
+      if (browser_view != nil) {
+        LOG(INFO) << "CloseTab removing browser view tab=" << key
+                  << " browser_view=" << (__bridge void*)browser_view;
+        [browser_view removeFromSuperview];
+      }
       it->second->container_view = nil;
       it->second->browser->GetHost()->CloseBrowser(true);
       return;
     }
+    LOG(INFO) << "CloseTab erasing unattached tab=" << key;
     tabs_.erase(it);
   }
 
@@ -565,8 +580,13 @@ class CefFlutterPluginImpl {
     const std::string key = ToStdString(tab_id);
     auto* entry = GetOrCreateEntry(key);
     if (entry->closing) {
+      LOG(INFO) << "AttachTab skipped closing tab=" << key
+                << " container=" << (__bridge void*)container_view;
       return;
     }
+    LOG(INFO) << "AttachTab tab=" << key
+              << " container=" << (__bridge void*)container_view
+              << " has_browser=" << static_cast<bool>(entry->browser);
     entry->container_view = container_view;
     if (entry->browser) {
       AttachExistingBrowserView(*entry);
@@ -578,8 +598,13 @@ class CefFlutterPluginImpl {
   void DetachTab(NSString* tab_id, NSView* container_view) {
     auto it = tabs_.find(ToStdString(tab_id));
     if (it == tabs_.end()) {
+      LOG(INFO) << "DetachTab ignored missing tab=" << ToStdString(tab_id);
       return;
     }
+    LOG(INFO) << "DetachTab tab=" << it->second->tab_id
+              << " container=" << (__bridge void*)container_view
+              << " matches=" << (it->second->container_view == container_view)
+              << " closing=" << it->second->closing;
     if (it->second->container_view == container_view) {
       it->second->container_view = nil;
     }
@@ -662,18 +687,22 @@ class CefFlutterPluginImpl {
   }
 
   void BrowserCreated(const std::string& tab_id, CefRefPtr<CefBrowser> browser) {
+    LOG(INFO) << "BrowserCreated tab=" << tab_id;
     auto* entry = GetOrCreateEntry(tab_id);
     entry->browser = browser;
     AttachExistingBrowserView(*entry);
   }
 
   void BrowserClosed(const std::string& tab_id) {
+    LOG(INFO) << "BrowserClosed tab=" << tab_id;
     auto it = tabs_.find(tab_id);
     if (it == tabs_.end()) {
+      LOG(INFO) << "BrowserClosed missing tab=" << tab_id;
       return;
     }
     it->second->browser = nullptr;
     if (it->second->closing) {
+      LOG(INFO) << "BrowserClosed erasing tab=" << tab_id;
       tabs_.erase(it);
     }
   }

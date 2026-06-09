@@ -33,6 +33,7 @@ class BrowserController extends ChangeNotifier {
   final List<HistoryEntry> _history = <HistoryEntry>[];
   final Map<String, StreamSubscription<WebEngineEvent>> _subscriptions =
       <String, StreamSubscription<WebEngineEvent>>{};
+  final Set<String> _closingTabIds = <String>{};
 
   AppSettings? _settings;
   String? _activeTabId;
@@ -95,24 +96,46 @@ class BrowserController extends ChangeNotifier {
   }
 
   Future<void> closeTab(String tabId) async {
+    _debugLog(
+      'closeTab requested tab=$tabId active=$_activeTabId count=${_tabs.length}',
+    );
     if (_tabs.length == 1) {
+      _debugLog('closeTab ignored because this is the last tab');
       return;
     }
     final tabIndex = _tabs.indexWhere((tab) => tab.id == tabId);
     if (tabIndex == -1) {
+      _debugLog('closeTab ignored because tab was not found');
+      return;
+    }
+    if (!_closingTabIds.add(tabId)) {
+      _debugLog('closeTab ignored because tab is already closing');
       return;
     }
 
-    final wasActiveTab = _activeTabId == tabId;
-    _tabs.removeAt(tabIndex);
+    try {
+      final wasActiveTab = _activeTabId == tabId;
+      final replacementIndex =
+          tabIndex == 0 ? 0 : tabIndex - 1;
+      _tabs.removeAt(tabIndex);
 
-    if (wasActiveTab) {
-      _activeTabId = _tabs.last.id;
+      if (wasActiveTab) {
+        _activeTabId = _tabs[replacementIndex].id;
+      }
+
+      notifyListeners();
+      _debugLog(
+        'closeTab state updated tab=$tabId nextActive=$_activeTabId count=${_tabs.length}',
+      );
+
+      await _subscriptions.remove(tabId)?.cancel();
+      _debugLog('closeTab subscription cancelled tab=$tabId');
+
+      await _engineAdapter.closeTab(tabId);
+      _debugLog('closeTab engine close completed tab=$tabId');
+    } finally {
+      _closingTabIds.remove(tabId);
     }
-
-    await _subscriptions.remove(tabId)?.cancel();
-    await _engineAdapter.closeTab(tabId);
-    notifyListeners();
   }
 
   Future<void> setActiveTab(String tabId) async {
@@ -339,5 +362,9 @@ class BrowserController extends ChangeNotifier {
     }
     _engineAdapter.dispose();
     super.dispose();
+  }
+
+  void _debugLog(String message) {
+    debugPrint('[BrowserController] $message');
   }
 }

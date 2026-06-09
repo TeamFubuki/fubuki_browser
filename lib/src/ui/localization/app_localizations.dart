@@ -137,8 +137,8 @@ class AppLocalizations {
       ? '周囲に溶け込むような柔らかいコントラストに調整します。'
       : 'Tune the interface toward softer contrast and a more ambient feel.';
   String get currentBuildConfiguration => isJapanese
-      ? 'このデスクトップアプリの現在のビルドとランタイム構成です。'
-      : 'Current build and runtime configuration for this desktop app.';
+      ? 'Lightweight, fast, open-source browser'
+      : 'rLightweight, fast, open-source browser';
   String get engine => isJapanese ? 'エンジン' : 'Engine';
   String get extensionPolicy => isJapanese ? '拡張機能ポリシー' : 'Extension policy';
   String get extensionDisabled => isJapanese

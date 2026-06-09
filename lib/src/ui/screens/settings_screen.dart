@@ -16,6 +16,12 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
+  static const double _desktopContentMaxWidth = 1120;
+  static const double _sectionSpacing = 18;
+  static const double _sectionMinWidth = 320;
+  static const double _macHeaderTopInset = 18;
+  static const double _macHeaderLeadingInset = 72;
+
   late final TextEditingController _homepageController;
 
   @override
@@ -37,6 +43,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final controller = context.watch<BrowserController>();
     final settings = controller.settings ?? AppSettings.defaults();
     final l10n = AppLocalizations.of(context);
+    final isMacOS = Platform.isMacOS;
 
     if (_homepageController.text != settings.homepage) {
       _homepageController.value = TextEditingValue(
@@ -45,372 +52,425 @@ class _SettingsScreenState extends State<SettingsScreen> {
       );
     }
 
+    final browsingCard = _SettingsCard(
+      title: l10n.browsing,
+      description: l10n.chooseSearchAndHomepage,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          DropdownButtonFormField<SearchEngine>(
+            initialValue: settings.searchEngine,
+            borderRadius: BorderRadius.circular(18),
+            decoration: _fieldDecoration(l10n.defaultSearchEngine),
+            items: SearchEngine.values
+                .map(
+                  (engine) => DropdownMenuItem(
+                    value: engine,
+                    child: Text(engine.label),
+                  ),
+                )
+                .toList(),
+            onChanged: (value) {
+              if (value == null) {
+                return;
+              }
+              controller.updateSettings(
+                settings.copyWith(searchEngine: value),
+              );
+            },
+          ),
+          const SizedBox(height: 14),
+          Text(
+            l10n.newTabExperience,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+          ),
+          const SizedBox(height: 10),
+          SegmentedButton<NewTabContentMode>(
+            segments: [
+              ButtonSegment(
+                value: NewTabContentMode.fubukiStart,
+                label: Text(l10n.fubukiStart),
+              ),
+              ButtonSegment(
+                value: NewTabContentMode.webPage,
+                label: Text(l10n.webPage),
+              ),
+            ],
+            selected: {settings.newTabContentMode},
+            onSelectionChanged: (selection) {
+              controller.updateSettings(
+                settings.copyWith(
+                  newTabContentMode: selection.first,
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 10),
+          Text(
+            settings.newTabContentMode == NewTabContentMode.fubukiStart
+                ? l10n.startModeDescription
+                : l10n.webModeDescription,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+          ),
+          if (settings.newTabContentMode == NewTabContentMode.webPage) ...[
+            const SizedBox(height: 18),
+            DropdownButtonFormField<HomepagePreset>(
+              initialValue: settings.homepagePreset,
+              borderRadius: BorderRadius.circular(18),
+              decoration: _fieldDecoration(l10n.homepageSource),
+              items: HomepagePreset.values
+                  .map(
+                    (preset) => DropdownMenuItem(
+                      value: preset,
+                      child: Text(_homepagePresetLabel(l10n, preset)),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (value) {
+                if (value == null) {
+                  return;
+                }
+                controller.updateSettings(
+                  settings.copyWith(homepagePreset: value),
+                );
+              },
+            ),
+            const SizedBox(height: 14),
+            TextFormField(
+              controller: _homepageController,
+              decoration: _fieldDecoration(
+                settings.homepagePreset == HomepagePreset.custom
+                    ? l10n.homepageUrl
+                    : l10n.homepageHint,
+              ),
+              enabled: settings.homepagePreset == HomepagePreset.custom,
+              onFieldSubmitted: (value) {
+                controller.updateSettings(
+                  settings.copyWith(homepage: value.trim()),
+                );
+              },
+            ),
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton(
+                onPressed: settings.homepagePreset == HomepagePreset.custom
+                    ? () {
+                        controller.updateSettings(
+                          settings.copyWith(
+                            homepage: _homepageController.text.trim(),
+                          ),
+                        );
+                      }
+                    : null,
+                child: Text(l10n.saveHomepage),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+
+    final appearanceCard = _SettingsCard(
+      title: l10n.appearance,
+      description: l10n.ambientAppearanceDescription,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            l10n.keepReadable,
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: AppThemeStyle.values.map((style) {
+              return ChoiceChip(
+                label: Text(_themeLabel(l10n, style)),
+                selected: settings.themeStyle == style,
+                onSelected: (_) {
+                  controller.updateSettings(
+                    settings.copyWith(themeStyle: style),
+                  );
+                },
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 18),
+          DropdownButtonFormField<AppLocaleMode>(
+            initialValue: settings.localeMode,
+            borderRadius: BorderRadius.circular(18),
+            decoration: _fieldDecoration(l10n.language),
+            items: AppLocaleMode.values
+                .map(
+                  (localeMode) => DropdownMenuItem(
+                    value: localeMode,
+                    child: Text(l10n.localeLabel(localeMode)),
+                  ),
+                )
+                .toList(),
+            onChanged: (value) {
+              if (value == null) {
+                return;
+              }
+              controller.updateSettings(
+                settings.copyWith(localeMode: value),
+              );
+            },
+          ),
+          const SizedBox(height: 14),
+          DropdownButtonFormField<UiFontFamily>(
+            initialValue: settings.uiFontFamily,
+            borderRadius: BorderRadius.circular(18),
+            decoration: _fieldDecoration(l10n.font),
+            items: UiFontFamily.values
+                .map(
+                  (family) => DropdownMenuItem(
+                    value: family,
+                    child: Text(_fontLabel(l10n, family)),
+                  ),
+                )
+                .toList(),
+            onChanged: (value) {
+              if (value == null) {
+                return;
+              }
+              controller.updateSettings(
+                settings.copyWith(uiFontFamily: value),
+              );
+            },
+          ),
+          const SizedBox(height: 14),
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            value: settings.useVerticalTabs,
+            title: Text(l10n.verticalTabs),
+            subtitle: Text(
+              l10n.isJapanese
+                  ? '左側にタブ一覧を固定表示します。'
+                  : 'Dock the tab list on the left side.',
+            ),
+            onChanged: (value) {
+              controller.updateSettings(
+                settings.copyWith(useVerticalTabs: value),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+
+    final adblockCard = _SettingsCard(
+      title: '${l10n.adblock} (${l10n.earlyAccess})',
+      description: l10n.adblockDescription,
+      child: SwitchListTile.adaptive(
+        contentPadding: EdgeInsets.zero,
+        value: settings.adblockEnabled,
+        title: Text(l10n.adblock),
+        subtitle: Text(
+          settings.adblockEnabled
+              ? l10n.adblockStatusOn
+              : l10n.adblockStatusOff,
+        ),
+        onChanged: (value) {
+          controller.updateSettings(
+            settings.copyWith(adblockEnabled: value),
+          );
+        },
+      ),
+    );
+
+    final shortcutsCard = _SettingsCard(
+      title: l10n.shortcuts,
+      description: l10n.shortcutsDescription,
+      child: Column(
+        children: BrowserShortcutAction.values.map((action) {
+          final binding = settings.bindingFor(action);
+          final options = ShortcutCatalog.options[action]!;
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: DropdownButtonFormField<String>(
+              initialValue: binding.id,
+              borderRadius: BorderRadius.circular(18),
+              decoration: _fieldDecoration(_shortcutActionLabel(l10n, action)),
+              items: options
+                  .map(
+                    (option) => DropdownMenuItem(
+                      value: option.id,
+                      child: Text(
+                        option.label(
+                          l10n,
+                          isMacOS: Platform.isMacOS,
+                        ),
+                      ),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (value) {
+                if (value == null) {
+                  return;
+                }
+                controller.updateSettings(
+                  settings.copyWith(
+                    shortcutBindings: {
+                      ...settings.shortcutBindings,
+                      action: value,
+                    },
+                  ),
+                );
+              },
+            ),
+          );
+        }).toList(),
+      ),
+    );
+
+    final dataCard = _SettingsCard(
+      title: l10n.data,
+      description: l10n.dataDescription,
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: FilledButton.tonalIcon(
+          onPressed: () async {
+            final shouldDelete = await showDialog<bool>(
+              context: context,
+              builder: (context) => AlertDialog(
+                title: Text(l10n.clearHistoryQuestion),
+                content: Text(l10n.clearHistoryDescription),
+                actions: [
+                  TextButton(
+                    onPressed: () {
+                      Navigator.of(context).pop(false);
+                    },
+                    child: Text(l10n.cancel),
+                  ),
+                  FilledButton(
+                    onPressed: () {
+                      Navigator.of(context).pop(true);
+                    },
+                    child: Text(l10n.clear),
+                  ),
+                ],
+              ),
+            );
+            if (shouldDelete != true || !context.mounted) {
+              return;
+            }
+            final messenger = ScaffoldMessenger.of(context);
+            await controller.clearHistory();
+            messenger.showSnackBar(
+              SnackBar(
+                content: Text(l10n.browsingHistoryCleared),
+              ),
+            );
+          },
+          icon: const Icon(Icons.delete_sweep_rounded),
+          label: Text(l10n.clearHistory),
+        ),
+      ),
+    );
+
+    final versionCard = _SettingsCard(
+      title: l10n.version,
+      description: l10n.versionDescription,
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: FilledButton.icon(
+          onPressed: () {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const VersionScreen(),
+              ),
+            );
+          },
+          icon: const Icon(Icons.info_outline_rounded),
+          label: Text(l10n.openVersionScreen),
+        ),
+      ),
+    );
+
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
       appBar: AppBar(
-        title: Text(l10n.settings),
+        toolbarHeight: isMacOS ? 76 : kToolbarHeight,
+        leadingWidth: isMacOS ? 84 : null,
+        titleSpacing: isMacOS ? 8 : null,
+        automaticallyImplyLeading: false,
+        leading: Navigator.of(context).canPop()
+            ? Padding(
+                padding: EdgeInsets.only(
+                  left: isMacOS ? 16 : 4,
+                  top: isMacOS ? _macHeaderTopInset : 0,
+                ),
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: const BackButton(),
+                ),
+              )
+            : null,
+        title: Padding(
+          padding: EdgeInsets.only(top: isMacOS ? _macHeaderTopInset : 0),
+          child: Text(l10n.settings),
+        ),
       ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 920),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
-              children: [
-                const _SettingsHero(),
-                const SizedBox(height: 18),
-                _SettingsCard(
-                  title: l10n.browsing,
-                  description: l10n.chooseSearchAndHomepage,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      DropdownButtonFormField<SearchEngine>(
-                        initialValue: settings.searchEngine,
-                        borderRadius: BorderRadius.circular(18),
-                        decoration: _fieldDecoration(l10n.defaultSearchEngine),
-                        items: SearchEngine.values
-                            .map(
-                              (engine) => DropdownMenuItem(
-                                value: engine,
-                                child: Text(engine.label),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (value) {
-                          if (value == null) {
-                            return;
-                          }
-                          controller.updateSettings(
-                            settings.copyWith(searchEngine: value),
-                          );
-                        },
+            constraints:
+                const BoxConstraints(maxWidth: _desktopContentMaxWidth),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final spacing = _sectionSpacing;
+                final contentWidth = constraints.maxWidth;
+                final useTwoColumns =
+                    contentWidth >= (_sectionMinWidth * 2) + spacing;
+                final columnWidth =
+                    useTwoColumns ? (contentWidth - spacing) / 2 : contentWidth;
+
+                return ListView(
+                  padding: EdgeInsets.fromLTRB(
+                    20,
+                    isMacOS ? 12 : 8,
+                    20,
+                    28,
+                  ),
+                  children: [
+                    Padding(
+                      padding: EdgeInsets.only(
+                        left: isMacOS ? _macHeaderLeadingInset : 0,
                       ),
-                      const SizedBox(height: 14),
-                      Text(
-                        l10n.newTabExperience,
-                        style:
-                            Theme.of(context).textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                      ),
-                      const SizedBox(height: 10),
-                      SegmentedButton<NewTabContentMode>(
-                        segments: [
-                          ButtonSegment(
-                            value: NewTabContentMode.fubukiStart,
-                            label: Text(l10n.fubukiStart),
-                          ),
-                          ButtonSegment(
-                            value: NewTabContentMode.webPage,
-                            label: Text(l10n.webPage),
-                          ),
-                        ],
-                        selected: {settings.newTabContentMode},
-                        onSelectionChanged: (selection) {
-                          controller.updateSettings(
-                            settings.copyWith(
-                              newTabContentMode: selection.first,
-                            ),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        settings.newTabContentMode ==
-                                NewTabContentMode.fubukiStart
-                            ? l10n.startModeDescription
-                            : l10n.webModeDescription,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onSurfaceVariant,
-                            ),
-                      ),
-                      if (settings.newTabContentMode ==
-                          NewTabContentMode.webPage) ...[
-                        const SizedBox(height: 18),
-                        DropdownButtonFormField<HomepagePreset>(
-                          initialValue: settings.homepagePreset,
-                          borderRadius: BorderRadius.circular(18),
-                          decoration: _fieldDecoration(l10n.homepageSource),
-                          items: HomepagePreset.values
-                              .map(
-                                (preset) => DropdownMenuItem(
-                                  value: preset,
-                                  child:
-                                      Text(_homepagePresetLabel(l10n, preset)),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: (value) {
-                            if (value == null) {
-                              return;
-                            }
-                            controller.updateSettings(
-                              settings.copyWith(homepagePreset: value),
-                            );
-                          },
+                      child: const _SettingsHero(),
+                    ),
+                    const SizedBox(height: _sectionSpacing),
+                    Wrap(
+                      spacing: spacing,
+                      runSpacing: spacing,
+                      children: [
+                        SizedBox(width: columnWidth, child: browsingCard),
+                        SizedBox(width: columnWidth, child: appearanceCard),
+                        SizedBox(width: columnWidth, child: adblockCard),
+                        SizedBox(
+                          width: columnWidth,
+                          child: dataCard,
                         ),
-                        const SizedBox(height: 14),
-                        TextFormField(
-                          controller: _homepageController,
-                          decoration: _fieldDecoration(
-                            settings.homepagePreset == HomepagePreset.custom
-                                ? l10n.homepageUrl
-                                : l10n.homepageHint,
-                          ),
-                          enabled:
-                              settings.homepagePreset == HomepagePreset.custom,
-                          onFieldSubmitted: (value) {
-                            controller.updateSettings(
-                              settings.copyWith(homepage: value.trim()),
-                            );
-                          },
+                        SizedBox(
+                          width: columnWidth,
+                          child: versionCard,
                         ),
-                        const SizedBox(height: 12),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: FilledButton(
-                            onPressed:
-                                settings.homepagePreset == HomepagePreset.custom
-                                    ? () {
-                                        controller.updateSettings(
-                                          settings.copyWith(
-                                            homepage:
-                                                _homepageController.text.trim(),
-                                          ),
-                                        );
-                                      }
-                                    : null,
-                            child: Text(l10n.saveHomepage),
-                          ),
+                        SizedBox(
+                          width: useTwoColumns ? contentWidth : columnWidth,
+                          child: shortcutsCard,
                         ),
                       ],
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 18),
-                _SettingsCard(
-                  title: l10n.appearance,
-                  description: l10n.ambientAppearanceDescription,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        l10n.keepReadable,
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: AppThemeStyle.values.map((style) {
-                          return ChoiceChip(
-                            label: Text(_themeLabel(l10n, style)),
-                            selected: settings.themeStyle == style,
-                            onSelected: (_) {
-                              controller.updateSettings(
-                                settings.copyWith(themeStyle: style),
-                              );
-                            },
-                          );
-                        }).toList(),
-                      ),
-                      const SizedBox(height: 18),
-                      DropdownButtonFormField<AppLocaleMode>(
-                        initialValue: settings.localeMode,
-                        borderRadius: BorderRadius.circular(18),
-                        decoration: _fieldDecoration(l10n.language),
-                        items: AppLocaleMode.values
-                            .map(
-                              (localeMode) => DropdownMenuItem(
-                                value: localeMode,
-                                child: Text(l10n.localeLabel(localeMode)),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (value) {
-                          if (value == null) {
-                            return;
-                          }
-                          controller.updateSettings(
-                            settings.copyWith(localeMode: value),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 14),
-                      DropdownButtonFormField<UiFontFamily>(
-                        initialValue: settings.uiFontFamily,
-                        borderRadius: BorderRadius.circular(18),
-                        decoration: _fieldDecoration(l10n.font),
-                        items: UiFontFamily.values
-                            .map(
-                              (family) => DropdownMenuItem(
-                                value: family,
-                                child: Text(_fontLabel(l10n, family)),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (value) {
-                          if (value == null) {
-                            return;
-                          }
-                          controller.updateSettings(
-                            settings.copyWith(uiFontFamily: value),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 14),
-                      SwitchListTile.adaptive(
-                        contentPadding: EdgeInsets.zero,
-                        value: settings.useVerticalTabs,
-                        title: Text(l10n.verticalTabs),
-                        subtitle: Text(
-                          l10n.isJapanese
-                              ? '左側にタブ一覧を固定表示します。'
-                              : 'Dock the tab list on the left side.',
-                        ),
-                        onChanged: (value) {
-                          controller.updateSettings(
-                            settings.copyWith(useVerticalTabs: value),
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 18),
-                _SettingsCard(
-                  title: '${l10n.adblock} (${l10n.earlyAccess})',
-                  description: l10n.adblockDescription,
-                  child: SwitchListTile.adaptive(
-                    contentPadding: EdgeInsets.zero,
-                    value: settings.adblockEnabled,
-                    title: Text(l10n.adblock),
-                    subtitle: Text(
-                      settings.adblockEnabled
-                          ? l10n.adblockStatusOn
-                          : l10n.adblockStatusOff,
                     ),
-                    onChanged: (value) {
-                      controller.updateSettings(
-                        settings.copyWith(adblockEnabled: value),
-                      );
-                    },
-                  ),
-                ),
-                const SizedBox(height: 18),
-                _SettingsCard(
-                  title: l10n.shortcuts,
-                  description: l10n.shortcutsDescription,
-                  child: Column(
-                    children: BrowserShortcutAction.values.map((action) {
-                      final binding = settings.bindingFor(action);
-                      final options = ShortcutCatalog.options[action]!;
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: DropdownButtonFormField<String>(
-                          initialValue: binding.id,
-                          borderRadius: BorderRadius.circular(18),
-                          decoration: _fieldDecoration(
-                              _shortcutActionLabel(l10n, action)),
-                          items: options
-                              .map(
-                                (option) => DropdownMenuItem(
-                                  value: option.id,
-                                  child: Text(
-                                    option.label(
-                                      l10n,
-                                      isMacOS: Platform.isMacOS,
-                                    ),
-                                  ),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: (value) {
-                            if (value == null) {
-                              return;
-                            }
-                            controller.updateSettings(
-                              settings.copyWith(
-                                shortcutBindings: {
-                                  ...settings.shortcutBindings,
-                                  action: value,
-                                },
-                              ),
-                            );
-                          },
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ),
-                const SizedBox(height: 18),
-                _SettingsCard(
-                  title: l10n.data,
-                  description: l10n.dataDescription,
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: FilledButton.tonalIcon(
-                      onPressed: () async {
-                        final shouldDelete = await showDialog<bool>(
-                          context: context,
-                          builder: (context) => AlertDialog(
-                            title: Text(l10n.clearHistoryQuestion),
-                            content: Text(l10n.clearHistoryDescription),
-                            actions: [
-                              TextButton(
-                                onPressed: () {
-                                  Navigator.of(context).pop(false);
-                                },
-                                child: Text(l10n.cancel),
-                              ),
-                              FilledButton(
-                                onPressed: () {
-                                  Navigator.of(context).pop(true);
-                                },
-                                child: Text(l10n.clear),
-                              ),
-                            ],
-                          ),
-                        );
-                        if (shouldDelete != true || !context.mounted) {
-                          return;
-                        }
-                        final messenger = ScaffoldMessenger.of(context);
-                        await controller.clearHistory();
-                        messenger.showSnackBar(
-                          SnackBar(
-                            content: Text(l10n.browsingHistoryCleared),
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.delete_sweep_rounded),
-                      label: Text(l10n.clearHistory),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 18),
-                _SettingsCard(
-                  title: l10n.version,
-                  description: l10n.versionDescription,
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: FilledButton.icon(
-                      onPressed: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const VersionScreen(),
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.info_outline_rounded),
-                      label: Text(l10n.openVersionScreen),
-                    ),
-                  ),
-                ),
-              ],
+                  ],
+                );
+              },
             ),
           ),
         ),
@@ -571,14 +631,19 @@ class _SettingsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colorScheme.surface.withValues(alpha: 0.9),
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(
-            color: colorScheme.outlineVariant.withValues(alpha: 0.68)),
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(26),
+      side: BorderSide(
+        color: colorScheme.outlineVariant.withValues(alpha: 0.68),
       ),
+    );
+
+    return Material(
+      color: colorScheme.surface.withValues(alpha: 0.9),
+      shape: shape,
+      clipBehavior: Clip.antiAlias,
+      shadowColor: colorScheme.shadow.withValues(alpha: 0.04),
+      elevation: 1,
       child: Padding(
         padding: const EdgeInsets.all(22),
         child: Column(

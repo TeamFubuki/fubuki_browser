@@ -52,12 +52,97 @@ void main() {
 
     expect(controller.tabs, hasLength(1));
     expect(controller.activeTabId, firstTabId);
+    expect(engine.closeCalls, 1);
 
     engine.allowClose.complete();
     await closeFuture;
 
     expect(controller.tabs, hasLength(1));
     expect(controller.activeTabId, firstTabId);
+  });
+
+  test('closing a tab notifies listeners before engine shutdown completes',
+      () async {
+    final previousPathProvider = PathProviderPlatform.instance;
+    final tempDir = await Directory.systemTemp.createTemp(
+      'fubuki_browser_test_',
+    );
+    PathProviderPlatform.instance = _FakePathProviderPlatform(tempDir.path);
+    addTearDown(() {
+      PathProviderPlatform.instance = previousPathProvider;
+      tempDir.deleteSync(recursive: true);
+    });
+
+    final database = await AppDatabase.open();
+    addTearDown(() async {
+      await database.database.close();
+    });
+
+    final engine = _BlockingWebEngineAdapter();
+    final controller = BrowserController(
+      bookmarkRepository: BookmarkRepository(database),
+      historyRepository: HistoryRepository(database),
+      settingsRepository: SettingsRepository(database),
+      engineAdapter: engine,
+    );
+    addTearDown(controller.dispose);
+
+    await controller.openNewTab(makeActive: true);
+    await controller.openNewTab(makeActive: true);
+    final tabId = controller.activeTabId!;
+
+    var notifyCount = 0;
+    controller.addListener(() {
+      notifyCount += 1;
+    });
+
+    final closeFuture = controller.closeTab(tabId);
+    await engine.closeStarted.future;
+
+    expect(notifyCount, greaterThan(0));
+
+    engine.allowClose.complete();
+    await closeFuture;
+  });
+
+  test('closing the same tab twice only invokes engine close once', () async {
+    final previousPathProvider = PathProviderPlatform.instance;
+    final tempDir = await Directory.systemTemp.createTemp(
+      'fubuki_browser_test_',
+    );
+    PathProviderPlatform.instance = _FakePathProviderPlatform(tempDir.path);
+    addTearDown(() {
+      PathProviderPlatform.instance = previousPathProvider;
+      tempDir.deleteSync(recursive: true);
+    });
+
+    final database = await AppDatabase.open();
+    addTearDown(() async {
+      await database.database.close();
+    });
+
+    final engine = _BlockingWebEngineAdapter();
+    final controller = BrowserController(
+      bookmarkRepository: BookmarkRepository(database),
+      historyRepository: HistoryRepository(database),
+      settingsRepository: SettingsRepository(database),
+      engineAdapter: engine,
+    );
+    addTearDown(controller.dispose);
+
+    await controller.openNewTab(makeActive: true);
+    await controller.openNewTab(makeActive: true);
+    final tabId = controller.activeTabId!;
+
+    final firstClose = controller.closeTab(tabId);
+    await engine.closeStarted.future;
+    final secondClose = controller.closeTab(tabId);
+
+    expect(engine.closeCalls, 1);
+
+    engine.allowClose.complete();
+    await firstClose;
+    await secondClose;
   });
 }
 
@@ -106,6 +191,7 @@ class _BlockingWebEngineAdapter implements WebEngineAdapter {
       <String, StreamController<WebEngineEvent>>{};
   final Completer<void> closeStarted = Completer<void>();
   final Completer<void> allowClose = Completer<void>();
+  int closeCalls = 0;
 
   @override
   Future<void> createTab(String tabId) async {
@@ -117,6 +203,7 @@ class _BlockingWebEngineAdapter implements WebEngineAdapter {
 
   @override
   Future<void> closeTab(String tabId) async {
+    closeCalls += 1;
     if (!closeStarted.isCompleted) {
       closeStarted.complete();
     }

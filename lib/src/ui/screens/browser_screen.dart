@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
@@ -87,6 +88,13 @@ class _BrowserScreenState extends State<BrowserScreen> {
     );
   }
 
+  void _closeTab(BrowserController controller, String tabId, {required String source}) {
+    debugPrint(
+      '[BrowserScreen] closeTab source=$source tab=$tabId active=${controller.activeTabId}',
+    );
+    unawaited(controller.closeTab(tabId));
+  }
+
   bool _handleKeyEvent(KeyEvent event) {
     if (!mounted) {
       return false;
@@ -134,7 +142,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
       case BrowserShortcutAction.closeTab:
         final activeId = controller.activeTabId;
         if (activeId != null) {
-          controller.closeTab(activeId);
+          _closeTab(controller, activeId, source: 'shortcut');
         }
         return;
       case BrowserShortcutAction.focusAddressBar:
@@ -232,7 +240,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
                     controller.openNewTab(makeActive: true);
                   },
                   onCloseTab: (tabId) {
-                    controller.closeTab(tabId);
+                    _closeTab(controller, tabId, source: 'horizontal-tab-strip');
                   },
                   onSelectTab: (tabId) {
                     controller.setActiveTab(tabId);
@@ -347,7 +355,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
                       controller.openNewTab(makeActive: true);
                     },
                     onCloseTab: (tabId) {
-                      controller.closeTab(tabId);
+                      _closeTab(controller, tabId, source: 'vertical-tab-strip');
                     },
                     onSelectTab: (tabId) {
                       controller.setActiveTab(tabId);

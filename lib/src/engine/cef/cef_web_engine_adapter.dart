@@ -34,6 +34,7 @@ class CefWebEngineAdapter implements WebEngineAdapter {
 
   @override
   Future<void> createTab(String tabId) async {
+    debugPrint('[CefWebEngineAdapter] createTab tab=$tabId');
     _controllers.putIfAbsent(
       tabId,
       () => StreamController<WebEngineEvent>.broadcast(),
@@ -54,6 +55,7 @@ class CefWebEngineAdapter implements WebEngineAdapter {
 
   @override
   Future<void> closeTab(String tabId) async {
+    debugPrint('[CefWebEngineAdapter] closeTab requested tab=$tabId');
     if (Platform.isMacOS) {
       await _invoke('closeTab', <String, Object?>{'tabId': tabId});
     }
@@ -61,6 +63,7 @@ class CefWebEngineAdapter implements WebEngineAdapter {
     _viewStates.remove(tabId);
     final controller = _controllers.remove(tabId);
     await controller?.close();
+    debugPrint('[CefWebEngineAdapter] closeTab completed tab=$tabId');
   }
 
   @override
@@ -192,6 +195,7 @@ class CefWebEngineAdapter implements WebEngineAdapter {
     if (tabId == null || type == null) {
       return;
     }
+    debugPrint('[CefWebEngineAdapter] nativeEvent type=$type tab=$tabId');
 
     switch (type) {
       case 'pageMetadataChanged':
