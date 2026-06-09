@@ -184,8 +184,196 @@ std::string BlockedByAdblockPageUrl() {
          "</p></div></body></html>";
 }
 
+bool IsPointerLockTestUrl(const std::string& raw_url) {
+  return Lowercase(raw_url) == "fubuki://pointer-lock-test";
+}
+
+std::string PercentEncodeForDataUrl(NSString* value) {
+  if (value == nil) {
+    return std::string();
+  }
+
+  NSMutableCharacterSet* allowed_characters =
+      [[NSCharacterSet alphanumericCharacterSet] mutableCopy];
+  [allowed_characters addCharactersInString:@"-._~!$'()*+,;:@/"];
+  NSString* encoded = [value stringByAddingPercentEncodingWithAllowedCharacters:allowed_characters];
+  return ToStdString(encoded ?: value);
+}
+
+std::string PointerLockTestPageUrl() {
+  NSString* html =
+      @"<!doctype html>"
+       "<html>"
+       "<head>"
+       "<meta charset='utf-8'>"
+       "<meta name='viewport' content='width=device-width, initial-scale=1'>"
+       "<title>Fubuki Pointer Lock Test</title>"
+       "<style>"
+       ":root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;}"
+       "body{margin:0;min-height:100vh;background:radial-gradient(circle at top,#1e293b,#020617 72%);"
+       "color:#e2e8f0;display:flex;align-items:center;justify-content:center;}"
+       ".panel{width:min(920px,calc(100vw - 32px));padding:24px;border-radius:24px;background:rgba(15,23,42,.92);"
+       "box-shadow:0 24px 80px rgba(15,23,42,.45);border:1px solid rgba(148,163,184,.18);}"
+       "h1{margin:0 0 8px;font-size:32px;}p{margin:0 0 12px;color:#cbd5e1;line-height:1.5;}"
+       ".row{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0 18px;}"
+       "button{appearance:none;border:0;border-radius:999px;padding:12px 18px;font:600 14px inherit;"
+       "cursor:pointer;background:#38bdf8;color:#082f49;}"
+       "button.secondary{background:#1e293b;color:#e2e8f0;border:1px solid rgba(148,163,184,.25);}"
+       "#game{width:min(100%,860px);height:420px;border-radius:18px;border:1px solid rgba(56,189,248,.4);"
+       "background:linear-gradient(135deg,#0f172a,#0b1120);display:block;cursor:crosshair;}"
+       "#status,#log{font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;}"
+       "#status{margin:0 0 12px;color:#7dd3fc;}#log{max-height:180px;overflow:auto;white-space:pre-wrap;"
+       "background:rgba(15,23,42,.7);border-radius:16px;padding:16px;border:1px solid rgba(148,163,184,.14);}"
+       "</style>"
+       "</head>"
+       "<body>"
+       "<div class='panel'>"
+       "<h1>Pointer Lock Test</h1>"
+       "<p>Click the canvas or buttons below. The page requests pointer lock directly from the user gesture, "
+       "logs success and failure, and keeps fullscreen after pointer lock when requested.</p>"
+       "<div class='row'>"
+       "<button id='lockButton'>Lock Pointer</button>"
+       "<button id='lockFullscreenButton' class='secondary'>Lock Pointer Then Fullscreen</button>"
+       "<button id='rawButton' class='secondary'>Try Raw Mouse Input</button>"
+       "<button id='exitButton' class='secondary'>Exit Pointer Lock</button>"
+       "</div>"
+       "<div id='status'>status: idle</div>"
+       "<canvas id='game' width='860' height='420'></canvas>"
+       "<pre id='log'></pre>"
+       "</div>"
+       "<script>"
+       "const canvas=document.getElementById('game');"
+       "const logNode=document.getElementById('log');"
+       "const statusNode=document.getElementById('status');"
+       "const ctx=canvas.getContext('2d');"
+       "let position={x:canvas.width/2,y:canvas.height/2};"
+       "function log(...args){const line=args.map((value)=>String(value)).join(' ');"
+       "console.log('[pointer-lock-test]',line);logNode.textContent+=line+'\\n';logNode.scrollTop=logNode.scrollHeight;}"
+       "function setStatus(value){statusNode.textContent='status: '+value;log(value);}"
+       "function draw(){ctx.clearRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#38bdf8';ctx.fillRect(0,0,canvas.width,canvas.height);"
+       "ctx.fillStyle='#0f172a';ctx.fillRect(3,3,canvas.width-6,canvas.height-6);ctx.strokeStyle='#7dd3fc';ctx.lineWidth=2;"
+       "ctx.beginPath();ctx.moveTo(position.x-18,position.y);ctx.lineTo(position.x+18,position.y);ctx.moveTo(position.x,position.y-18);"
+       "ctx.lineTo(position.x,position.y+18);ctx.stroke();ctx.fillStyle='#e2e8f0';ctx.fillText('Click to request pointer lock',18,28);}"
+       "async function requestLockWithFallback(){try{await canvas.requestPointerLock({unadjustedMovement:true});"
+       "setStatus('raw pointer lock requested');}catch(error){log('raw pointer lock failed',error);await canvas.requestPointerLock();"
+       "setStatus('fallback pointer lock requested');}}"
+       "async function requestLockOnly(){await canvas.requestPointerLock();setStatus('requestPointerLock called');}"
+       "async function requestLockThenFullscreen(){await canvas.requestPointerLock();setStatus('pointer lock requested before fullscreen');"
+       "if(!document.fullscreenElement){await document.documentElement.requestFullscreen();log('requestFullscreen called after pointer lock');}}"
+       "document.addEventListener('pointerlockchange',()=>{const locked=document.pointerLockElement===canvas;"
+       "setStatus(locked?'pointerlockchange locked':'pointerlockchange unlocked');"
+       "log('pointerlockchange',document.pointerLockElement&&document.pointerLockElement.id);});"
+       "document.addEventListener('pointerlockerror',()=>{setStatus('pointerlockerror');console.error('[pointer-lock-test] pointerlockerror');});"
+       "document.addEventListener('fullscreenchange',()=>{log('fullscreenchange',Boolean(document.fullscreenElement));});"
+       "document.addEventListener('mousemove',(event)=>{if(document.pointerLockElement===canvas){"
+       "position.x=Math.max(0,Math.min(canvas.width,position.x+event.movementX));"
+       "position.y=Math.max(0,Math.min(canvas.height,position.y+event.movementY));draw();"
+       "log('locked movement',event.movementX,event.movementY);}});"
+       "canvas.addEventListener('click',async()=>{try{await requestLockOnly();}catch(error){console.error('[pointer-lock-test] click exception',error);"
+       "setStatus('requestPointerLock exception');}});"
+       "document.getElementById('lockButton').addEventListener('click',async()=>{try{await requestLockOnly();}catch(error){"
+       "console.error('[pointer-lock-test] lock button exception',error);setStatus('requestPointerLock exception');}});"
+       "document.getElementById('lockFullscreenButton').addEventListener('click',async()=>{try{await requestLockThenFullscreen();}"
+       "catch(error){console.error('[pointer-lock-test] fullscreen flow exception',error);setStatus('pointer lock + fullscreen exception');}});"
+       "document.getElementById('rawButton').addEventListener('click',async()=>{try{await requestLockWithFallback();}catch(error){"
+       "console.error('[pointer-lock-test] raw fallback exception',error);setStatus('raw pointer lock exception');}});"
+       "document.getElementById('exitButton').addEventListener('click',()=>{document.exitPointerLock();if(document.fullscreenElement){document.exitFullscreen();}"
+       "setStatus('exit requested');});"
+       "window.addEventListener('keydown',(event)=>{if(event.key==='Escape'){log('escape pressed');}});"
+       "draw();log('ready');"
+       "</script>"
+       "</body>"
+       "</html>";
+  return "data:text/html;charset=utf-8," + PercentEncodeForDataUrl(html);
+}
+
+std::string ResolvePageUrl(const std::string& raw_url) {
+  if (LooksLikeBlockedExtensionUrl(raw_url)) {
+    return BlockedExtensionPageUrl();
+  }
+  if (IsPointerLockTestUrl(raw_url)) {
+    return PointerLockTestPageUrl();
+  }
+  return raw_url;
+}
+
 bool IsPointerLockPermissionRequest(uint32_t requested_permissions) {
+  return (requested_permissions & CEF_PERMISSION_TYPE_POINTER_LOCK) != 0;
+}
+
+bool IsPointerLockOnlyPermissionRequest(uint32_t requested_permissions) {
   return requested_permissions == CEF_PERMISSION_TYPE_POINTER_LOCK;
+}
+
+std::string DescribePermissionRequestTypes(uint32_t requested_permissions) {
+  if (requested_permissions == CEF_PERMISSION_TYPE_NONE) {
+    return "none";
+  }
+
+  struct PermissionFlagEntry {
+    uint32_t flag;
+    const char* name;
+  };
+
+  static const PermissionFlagEntry kPermissionFlags[] = {
+      {CEF_PERMISSION_TYPE_AR_SESSION, "AR_SESSION"},
+      {CEF_PERMISSION_TYPE_CAMERA_PAN_TILT_ZOOM, "CAMERA_PAN_TILT_ZOOM"},
+      {CEF_PERMISSION_TYPE_CAMERA_STREAM, "CAMERA_STREAM"},
+      {CEF_PERMISSION_TYPE_CAPTURED_SURFACE_CONTROL, "CAPTURED_SURFACE_CONTROL"},
+      {CEF_PERMISSION_TYPE_CLIPBOARD, "CLIPBOARD"},
+      {CEF_PERMISSION_TYPE_TOP_LEVEL_STORAGE_ACCESS, "TOP_LEVEL_STORAGE_ACCESS"},
+      {CEF_PERMISSION_TYPE_DISK_QUOTA, "DISK_QUOTA"},
+      {CEF_PERMISSION_TYPE_LOCAL_FONTS, "LOCAL_FONTS"},
+      {CEF_PERMISSION_TYPE_GEOLOCATION, "GEOLOCATION"},
+      {CEF_PERMISSION_TYPE_HAND_TRACKING, "HAND_TRACKING"},
+      {CEF_PERMISSION_TYPE_IDENTITY_PROVIDER, "IDENTITY_PROVIDER"},
+      {CEF_PERMISSION_TYPE_IDLE_DETECTION, "IDLE_DETECTION"},
+      {CEF_PERMISSION_TYPE_MIC_STREAM, "MIC_STREAM"},
+      {CEF_PERMISSION_TYPE_MIDI_SYSEX, "MIDI_SYSEX"},
+      {CEF_PERMISSION_TYPE_MULTIPLE_DOWNLOADS, "MULTIPLE_DOWNLOADS"},
+      {CEF_PERMISSION_TYPE_NOTIFICATIONS, "NOTIFICATIONS"},
+      {CEF_PERMISSION_TYPE_KEYBOARD_LOCK, "KEYBOARD_LOCK"},
+      {CEF_PERMISSION_TYPE_POINTER_LOCK, "POINTER_LOCK"},
+      {CEF_PERMISSION_TYPE_PROTECTED_MEDIA_IDENTIFIER, "PROTECTED_MEDIA_IDENTIFIER"},
+      {CEF_PERMISSION_TYPE_REGISTER_PROTOCOL_HANDLER, "REGISTER_PROTOCOL_HANDLER"},
+      {CEF_PERMISSION_TYPE_STORAGE_ACCESS, "STORAGE_ACCESS"},
+      {CEF_PERMISSION_TYPE_VR_SESSION, "VR_SESSION"},
+      {CEF_PERMISSION_TYPE_WEB_APP_INSTALLATION, "WEB_APP_INSTALLATION"},
+      {CEF_PERMISSION_TYPE_WINDOW_MANAGEMENT, "WINDOW_MANAGEMENT"},
+      {CEF_PERMISSION_TYPE_FILE_SYSTEM_ACCESS, "FILE_SYSTEM_ACCESS"},
+#if CEF_API_ADDED(13600)
+      {CEF_PERMISSION_TYPE_LOCAL_NETWORK_ACCESS, "LOCAL_NETWORK_ACCESS"},
+#endif
+#if CEF_API_ADDED(14500)
+      {CEF_PERMISSION_TYPE_LOCAL_NETWORK, "LOCAL_NETWORK"},
+      {CEF_PERMISSION_TYPE_LOOPBACK_NETWORK, "LOOPBACK_NETWORK"},
+#endif
+#if CEF_API_ADDED(14700)
+      {CEF_PERMISSION_TYPE_SENSORS, "SENSORS"},
+#endif
+  };
+
+  std::string description;
+  uint32_t remaining_permissions = requested_permissions;
+  for (const auto& entry : kPermissionFlags) {
+    if ((requested_permissions & entry.flag) == 0) {
+      continue;
+    }
+    if (!description.empty()) {
+      description += "|";
+    }
+    description += entry.name;
+    remaining_permissions &= ~entry.flag;
+  }
+
+  if (remaining_permissions != 0) {
+    if (!description.empty()) {
+      description += "|";
+    }
+    description += "UNKNOWN(" + std::to_string(remaining_permissions) + ")";
+  }
+
+  return description;
 }
 
 void ConfigureDefaultContentSettings() {
@@ -249,6 +437,11 @@ class TabClientHandler final : public CefClient,
                      const CefString& title) override;
   void OnFaviconURLChange(CefRefPtr<CefBrowser> browser,
                           const std::vector<CefString>& icon_urls) override;
+  bool OnConsoleMessage(CefRefPtr<CefBrowser> browser,
+                        cef_log_severity_t level,
+                        const CefString& message,
+                        const CefString& source,
+                        int line) override;
   void OnLoadingStateChange(CefRefPtr<CefBrowser> browser,
                             bool is_loading,
                             bool can_go_back,
@@ -263,6 +456,9 @@ class TabClientHandler final : public CefClient,
                               const CefString& requesting_origin,
                               uint32_t requested_permissions,
                               CefRefPtr<CefPermissionPromptCallback> callback) override;
+  void OnDismissPermissionPrompt(CefRefPtr<CefBrowser> browser,
+                                 uint64_t prompt_id,
+                                 cef_permission_request_result_t result) override;
   bool OnBeforeBrowse(CefRefPtr<CefBrowser> browser,
                       CefRefPtr<CefFrame> frame,
                       CefRefPtr<CefRequest> request,
@@ -705,7 +901,7 @@ class CefFlutterPluginImpl {
     }
     entry->pending_url = LooksLikeBlockedExtensionUrl(ToStdString(url))
                              ? BlockedExtensionPageUrl()
-                             : ToStdString(url);
+                             : ResolvePageUrl(ToStdString(url));
     if (entry->browser) {
       entry->browser->GetMainFrame()->LoadURL(entry->pending_url);
     }
@@ -923,6 +1119,17 @@ void TabClientHandler::OnFaviconURLChange(
                        faviconUrl:ToNSString(icon_urls.front())];
 }
 
+bool TabClientHandler::OnConsoleMessage(CefRefPtr<CefBrowser> browser,
+                                        cef_log_severity_t level,
+                                        const CefString& message,
+                                        const CefString& source,
+                                        int line) {
+  LOG(INFO) << "ConsoleMessage tab=" << tab_id_ << " level=" << level
+            << " source=" << source.ToString() << ":" << line
+            << " message=" << message.ToString();
+  return false;
+}
+
 void TabClientHandler::OnLoadingStateChange(CefRefPtr<CefBrowser> browser,
                                             bool is_loading,
                                             bool can_go_back,
@@ -953,6 +1160,12 @@ bool TabClientHandler::OnShowPermissionPrompt(
     const CefString& requesting_origin,
     uint32_t requested_permissions,
     CefRefPtr<CefPermissionPromptCallback> callback) {
+  LOG(INFO) << "Permission prompt tab=" << tab_id_
+            << " origin=" << requesting_origin.ToString()
+            << " prompt_id=" << prompt_id
+            << " requested_permissions=" << requested_permissions
+            << " flags=" << DescribePermissionRequestTypes(requested_permissions);
+
   if (!callback) {
     return false;
   }
@@ -961,11 +1174,28 @@ bool TabClientHandler::OnShowPermissionPrompt(
     return false;
   }
 
+  if (!IsPointerLockOnlyPermissionRequest(requested_permissions)) {
+    LOG(WARNING) << "Pointer lock prompt included additional permissions tab=" << tab_id_
+                 << " origin=" << requesting_origin.ToString()
+                 << " prompt_id=" << prompt_id
+                 << " flags=" << DescribePermissionRequestTypes(requested_permissions);
+    return false;
+  }
+
   LOG(INFO) << "Allowing pointer lock tab=" << tab_id_
             << " origin=" << requesting_origin.ToString()
-            << " prompt_id=" << prompt_id;
+            << " prompt_id=" << prompt_id
+            << " flags=" << DescribePermissionRequestTypes(requested_permissions);
   callback->Continue(CEF_PERMISSION_RESULT_ACCEPT);
   return true;
+}
+
+void TabClientHandler::OnDismissPermissionPrompt(
+    CefRefPtr<CefBrowser> browser,
+    uint64_t prompt_id,
+    cef_permission_request_result_t result) {
+  LOG(INFO) << "Permission prompt dismissed tab=" << tab_id_
+            << " prompt_id=" << prompt_id << " result=" << result;
 }
 
 bool TabClientHandler::OnBeforeBrowse(CefRefPtr<CefBrowser> browser,
