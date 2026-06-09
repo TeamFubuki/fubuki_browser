@@ -1,61 +1,93 @@
 # Fubuki Browser
 
-Fubuki Browser is a desktop-first browser MVP built with Flutter/Dart and designed around a lightweight desktop webview adapter.
+Fubuki Browser は、Flutter/Dart で作られているデスクトップ向けブラウザです。  
+軽い UI と、差し替えしやすいブラウザエンジン境界を持つ構成で、タブ・履歴・ブックマーク・設定の基本機能をひと通り備えています。
 
-## Status
+## いまの状態
 
-This repository currently contains:
+このリポジトリは、初期スケルトンではなく、次の機能を含む動作中の MVP 実装です。
 
-- A concrete MVP specification
-- A Flutter desktop application skeleton
-- Browser state, tabs, bookmarks, history, settings, and storage layers
-- A `WebEngineAdapter` abstraction with macOS CEF support and a desktop webview window adapter for Windows/Linux
+- デスクトップ対応: macOS / Windows / Linux
+- 複数タブ
+- アドレスバー入力
+- URL と検索語句の自動判定
+- 戻る / 進む / 再読み込み / 停止
+- 新規タブ用の `Fubuki Start` 画面
+- ブックマーク保存
+- 履歴保存
+- 設定保存
+- テーマ切り替え
+- 日本語 / 英語の UI 切り替え
+- 垂直タブ表示
+- ショートカットキーのカスタマイズ
 
-The current engine implementation uses CEF on macOS and `desktop_webview_window` on Windows/Linux, which opens each tab in a native platform webview window.
+## プラットフォームごとの挙動
 
-## MVP Scope
+現在のブラウザエンジン実装は OS によって異なります。
 
-- Desktop only: Windows, macOS, Linux
-- Multi-tab browser window
-- Address bar with URL-or-search resolution
-- Back, forward, reload, stop
-- New tab page with logo and search box
-- Bookmark persistence
-- History persistence
-- Settings persistence
-- Light, dark, and system theme
-- Minimal download and DevTools hooks reserved in the adapter
+- `macOS`: CEF ベースのビューをアプリ内に表示します
+- `Windows / Linux`: `desktop_webview_window` を使い、各タブをネイティブ WebView ウィンドウとして開きます
 
-Out of scope for MVP:
+そのため、見た目は共通でも、Web コンテンツの表示方式は完全には同一ではありません。
 
-- Mobile
-- Extensions
-- Sync
-- Accounts
-- Ad blocking
+## 主な機能
 
-## Architecture
+### ブラウジング
 
-The codebase is split into four top-level layers under `lib/src/`:
+- 入力内容が URL ならそのまま移動
+- URL でない場合は、選択中の検索エンジンで検索
+- 検索エンジンは `Google / DuckDuckGo / Bing / Brave Search` から選択可能
 
-- `ui`: Flutter widgets, theme, and view composition
-- `core`: Browser models, controllers, use cases, and configuration
-- `engine`: Web engine abstraction and desktop webview adapter
-- `storage`: SQLite repositories and local persistence
+### 新規タブ
 
-The UI does not directly embed a browser implementation. All engine interaction goes through `WebEngineAdapter`.
+- `Fubuki Start` を開くモード
+- 任意の Web ページを開くモード
+- ホームページは検索エンジン連動またはカスタム URL を設定可能
 
-## Quick Start
+### 外観
 
-1. Install Flutter with desktop targets enabled.
-2. Run `flutter create . --platforms=windows,macos,linux` if you want Flutter's generated desktop runner files in this repository.
-3. Install dependencies:
+- `System / Light / Gray / Dark`
+- `日本語 / English`
+- UI フォント切り替え
+- 垂直タブの ON / OFF
+
+### 保存データ
+
+- ブックマーク
+- 閲覧履歴
+- アプリ設定
+
+保存には SQLite を利用しています。
+
+## ディレクトリ構成
+
+`lib/src/` は大きく 4 層に分かれています。
+
+- `ui`: 画面、ウィジェット、テーマ、ローカライズ
+- `core`: タブ状態、コントローラ、設定モデル、検索解決
+- `engine`: `WebEngineAdapter` と各 OS 向け実装
+- `storage`: SQLite データベースと各リポジトリ
+
+UI からネイティブ実装を直接触らず、すべて `WebEngineAdapter` 経由で扱う構成です。
+
+## セットアップ
+
+### 1. Flutter を用意する
+
+Flutter の desktop support を有効にしてください。
+
+```bash
+flutter doctor
+flutter config --enable-macos-desktop --enable-windows-desktop --enable-linux-desktop
+```
+
+### 2. 依存関係を取得する
 
 ```bash
 flutter pub get
 ```
 
-5. Run the desktop app:
+### 3. アプリを起動する
 
 ```bash
 flutter run -d macos
@@ -63,51 +95,29 @@ flutter run -d windows
 flutter run -d linux
 ```
 
-## Startup Test
+## 開発時の確認
 
-Use the following sequence to confirm the project still boots cleanly after changes:
-
-1. Refresh dependencies.
-
-```bash
-flutter pub get
-```
-
-2. Run static checks and tests.
+変更後は最低限、次を通しておくと安全です。
 
 ```bash
 flutter analyze
 flutter test
 ```
 
-3. Launch the desktop shell on your target platform.
+## 実行時の補足
 
-```bash
-flutter run -d macos
-```
+- `macOS` は CEF 連携コードを含みます。環境によっては、Flutter だけでなく CEF 側のネイティブ準備が必要です
+- `Windows` は WebView2 Runtime が必要になる場合があります
+- `Linux` は WebKitGTK などのランタイムが必要になる場合があります
 
-Successful startup for the current scaffold means:
+## 主要ファイル
 
-- The app window opens without a Dart exception.
-- The top toolbar and `Settings` section render.
-- Loading a URL opens a native webview surface (CEF on macOS, WebView2/WebKit via `desktop_webview_window` elsewhere).
+- [docs/mvp-spec.md](/Users/yuki319jp/develop/fubuki_browser/docs/mvp-spec.md)
+- [docs/architecture.md](/Users/yuki319jp/develop/fubuki_browser/docs/architecture.md)
+- [lib/main.dart](/Users/yuki319jp/develop/fubuki_browser/lib/main.dart)
+- [lib/src/core/browser_controller.dart](/Users/yuki319jp/develop/fubuki_browser/lib/src/core/browser_controller.dart)
+- [lib/src/engine/web_engine_adapter.dart](/Users/yuki319jp/develop/fubuki_browser/lib/src/engine/web_engine_adapter.dart)
 
-## Desktop Runtime Notes
+## ライセンス
 
-- Windows uses WebView2 and may require the WebView2 Runtime on Windows 10.
-- Linux requires WebKitGTK and libsoup runtime packages.
-- macOS uses WKWebView.
-
-## Key Files
-
-- [docs/mvp-spec.md](/docs/mvp-spec.md)
-- [docs/architecture.md](/docs/architecture.md)
-- [lib/main.dart](/lib/main.dart)
-- [lib/src/core/browser_controller.dart](/lib/src/core/browser_controller.dart)
-- [lib/src/engine/web_engine_adapter.dart](/lib/src/engine/web_engine_adapter.dart)
-
-## OSS Notes
-
-- License: MIT
-- Contributions: PRs and issues are welcome
-- Before publishing, replace placeholder branding, screenshots, and runtime setup details with concrete implementation docs
+MIT License
