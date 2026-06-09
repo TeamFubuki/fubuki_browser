@@ -11,12 +11,14 @@ class BrowserSurface extends StatelessWidget {
     required this.tabs,
     required this.activeTabId,
     required this.settings,
+    required this.onSearch,
     required this.engineViewBuilder,
   });
 
   final List<BrowserTab> tabs;
   final String? activeTabId;
   final AppSettings settings;
+  final ValueChanged<String> onSearch;
   final Widget Function(String tabId) engineViewBuilder;
 
   @override
@@ -29,18 +31,11 @@ class BrowserSurface extends StatelessWidget {
     final activeTab = tabs[activeIndex];
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: colorScheme.surface,
+        color: colorScheme.surface.withValues(alpha: 0.86),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.82),
+          color: colorScheme.outlineVariant.withValues(alpha: 0.5),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: colorScheme.shadow.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(16),
@@ -56,7 +51,7 @@ class BrowserSurface extends StatelessWidget {
                       key: ValueKey<String>('surface-tab-${tab.id}'),
                       tab: tab,
                       settings: settings,
-                      onSearch: (_) {},
+                      onSearch: onSearch,
                       child: engineViewBuilder(tab.id),
                     ),
                 ],

@@ -19,6 +19,7 @@ void main() {
               tabs: [tab],
               activeTabId: tab.id,
               settings: AppSettings.defaults(),
+              onSearch: (_) {},
               engineViewBuilder: (_) => const SizedBox.shrink(),
             ),
           ),
@@ -46,6 +47,7 @@ void main() {
               tabs: [tab],
               activeTabId: tab.id,
               settings: AppSettings.defaults(),
+              onSearch: (_) {},
               engineViewBuilder: (_) => const ColoredBox(
                 color: Colors.white,
                 child: SizedBox.expand(),
@@ -76,6 +78,7 @@ void main() {
               tabs: [tab],
               activeTabId: tab.id,
               settings: AppSettings.defaults(),
+              onSearch: (_) {},
               engineViewBuilder: (_) => const SizedBox.shrink(),
             ),
           ),
@@ -87,6 +90,35 @@ void main() {
       expect(find.text('Not Found'), findsOneWidget);
       expect(find.text('Error 404'), findsOneWidget);
       expect(find.text('https://failed.example'), findsOneWidget);
+    });
+
+    testWidgets('wires the start page search field to onSearch', (
+      WidgetTester tester,
+    ) async {
+      final tab = BrowserTab.create();
+      String? submitted;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: BrowserSurface(
+              tabs: [tab],
+              activeTabId: tab.id,
+              settings: AppSettings.defaults(),
+              onSearch: (value) {
+                submitted = value;
+              },
+              engineViewBuilder: (_) => const SizedBox.shrink(),
+            ),
+          ),
+        ),
+      );
+
+      await tester.enterText(find.byType(TextField), 'fubuki browser');
+      await tester.tap(find.byIcon(Icons.arrow_forward_rounded));
+      await tester.pump();
+
+      expect(submitted, 'fubuki browser');
     });
   });
 }

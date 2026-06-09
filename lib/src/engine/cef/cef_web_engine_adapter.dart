@@ -215,6 +215,13 @@ class CefWebEngineAdapter implements WebEngineAdapter {
             failedUrl: event['failedUrl'] as String?,
           ),
         );
+      case 'popupRequested':
+        _controllers[tabId]?.add(
+          PopupRequestedEvent(
+            targetUrl: event['targetUrl'] as String? ?? '',
+            frameName: event['frameName'] as String?,
+          ),
+        );
     }
   }
 

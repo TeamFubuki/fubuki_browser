@@ -98,6 +98,45 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(controller.activeTab!.faviconUrl, '');
     });
+
+    test('opens popup requests in a new active tab', () async {
+      final previousPathProvider = PathProviderPlatform.instance;
+      final tempDir = await Directory.systemTemp.createTemp(
+        'fubuki_browser_test_',
+      );
+      PathProviderPlatform.instance = _FakePathProviderPlatform(tempDir.path);
+      addTearDown(() {
+        PathProviderPlatform.instance = previousPathProvider;
+        tempDir.deleteSync(recursive: true);
+      });
+
+      final database = await AppDatabase.open();
+      addTearDown(() async {
+        await database.database.close();
+      });
+
+      final engine = _FakeWebEngineAdapter();
+      final controller = BrowserController(
+        bookmarkRepository: BookmarkRepository(database),
+        historyRepository: HistoryRepository(database),
+        settingsRepository: SettingsRepository(database),
+        engineAdapter: engine,
+      );
+      addTearDown(controller.dispose);
+
+      await controller.openNewTab(makeActive: true);
+      final sourceTabId = controller.activeTabId!;
+
+      engine.emit(
+        sourceTabId,
+        const PopupRequestedEvent(targetUrl: 'https://popup.example'),
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(controller.tabs, hasLength(2));
+      expect(controller.activeTab?.url, 'https://popup.example');
+      expect(controller.activeTab?.showNewTabPage, isFalse);
+    });
   });
 }
 

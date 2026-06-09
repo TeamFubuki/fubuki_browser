@@ -243,6 +243,19 @@ class TabClientHandler final : public CefClient,
                       CefRefPtr<CefRequest> request,
                       bool user_gesture,
                       bool is_redirect) override;
+  bool OnBeforePopup(CefRefPtr<CefBrowser> browser,
+                     CefRefPtr<CefFrame> frame,
+                     int popup_id,
+                     const CefString& target_url,
+                     const CefString& target_frame_name,
+                     WindowOpenDisposition target_disposition,
+                     bool user_gesture,
+                     const CefPopupFeatures& popup_features,
+                     CefWindowInfo& window_info,
+                     CefRefPtr<CefClient>& client,
+                     CefBrowserSettings& settings,
+                     CefRefPtr<CefDictionaryValue>& extra_info,
+                     bool* no_javascript_access) override;
   CefRefPtr<CefResourceRequestHandler> GetResourceRequestHandler(
       CefRefPtr<CefBrowser> browser,
       CefRefPtr<CefFrame> frame,
@@ -350,6 +363,9 @@ struct TabEntry {
                        code:(int)code
                   errorText:(NSString*)errorText
                   failedUrl:(NSString*)failedUrl;
+- (void)emitPopupRequestForTab:(const std::string&)tabId
+                     targetUrl:(NSString*)targetUrl
+                     frameName:(NSString*)frameName;
 - (void)browserCreated:(CefRefPtr<CefBrowser>)browser forTab:(const std::string&)tabId;
 - (void)browserClosedForTab:(const std::string&)tabId;
 - (BOOL)shouldBlockRequestUrl:(const std::string&)url isMainFrame:(BOOL)isMainFrame;
@@ -882,6 +898,25 @@ bool TabClientHandler::OnBeforeBrowse(CefRefPtr<CefBrowser> browser,
   return true;
 }
 
+bool TabClientHandler::OnBeforePopup(CefRefPtr<CefBrowser> browser,
+                                     CefRefPtr<CefFrame> frame,
+                                     int popup_id,
+                                     const CefString& target_url,
+                                     const CefString& target_frame_name,
+                                     WindowOpenDisposition target_disposition,
+                                     bool user_gesture,
+                                     const CefPopupFeatures& popup_features,
+                                     CefWindowInfo& window_info,
+                                     CefRefPtr<CefClient>& client,
+                                     CefBrowserSettings& settings,
+                                     CefRefPtr<CefDictionaryValue>& extra_info,
+                                     bool* no_javascript_access) {
+  NSString* targetUrl = ToNSString(target_url);
+  NSString* frameName = ToNSString(target_frame_name);
+  [plugin_ emitPopupRequestForTab:tab_id_ targetUrl:targetUrl frameName:frameName];
+  return true;
+}
+
 CefRefPtr<CefResourceRequestHandler> TabClientHandler::GetResourceRequestHandler(
     CefRefPtr<CefBrowser> browser,
     CefRefPtr<CefFrame> frame,
@@ -1039,6 +1074,23 @@ void TabClientHandler::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
   } mutableCopy];
   if (failedUrl != nil) {
     event[@"failedUrl"] = failedUrl;
+  }
+  self.eventSink(event);
+}
+
+- (void)emitPopupRequestForTab:(const std::string&)tabId
+                     targetUrl:(NSString*)targetUrl
+                     frameName:(NSString*)frameName {
+  if (self.eventSink == nil) {
+    return;
+  }
+  NSMutableDictionary* event = [@{
+    @"tabId" : TabIdString(tabId),
+    @"type" : @"popupRequested",
+    @"targetUrl" : (targetUrl ?: @""),
+  } mutableCopy];
+  if (frameName != nil && frameName.length > 0) {
+    event[@"frameName"] = frameName;
   }
   self.eventSink(event);
 }

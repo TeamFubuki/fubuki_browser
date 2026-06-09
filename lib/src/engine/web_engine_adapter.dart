@@ -50,3 +50,13 @@ class LoadErrorEvent extends WebEngineEvent {
   final String errorText;
   final String? failedUrl;
 }
+
+class PopupRequestedEvent extends WebEngineEvent {
+  const PopupRequestedEvent({
+    required this.targetUrl,
+    this.frameName,
+  });
+
+  final String targetUrl;
+  final String? frameName;
+}

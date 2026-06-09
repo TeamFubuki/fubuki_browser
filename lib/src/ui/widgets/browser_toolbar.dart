@@ -68,10 +68,10 @@ class _BrowserToolbarState extends State<BrowserToolbar> {
     final colorScheme = Theme.of(context).colorScheme;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: colorScheme.surfaceContainer,
+        color: colorScheme.surface.withValues(alpha: 0.72),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.82),
+          color: colorScheme.outlineVariant.withValues(alpha: 0.42),
         ),
       ),
       child: Padding(
@@ -160,21 +160,14 @@ class _ToolbarRow extends StatelessWidget {
             decoration: BoxDecoration(
               color: addressFocused
                   ? colorScheme.surface
-                  : colorScheme.surfaceContainerLow.withValues(alpha: 0.72),
+                  : colorScheme.surfaceContainerLowest.withValues(alpha: 0.74),
               borderRadius: BorderRadius.circular(15),
               border: Border.all(
                 color: addressFocused
                     ? colorScheme.primary
-                    : colorScheme.outlineVariant,
+                    : colorScheme.outlineVariant.withValues(alpha: 0.42),
                 width: addressFocused ? 1.6 : 1,
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: colorScheme.shadow.withValues(alpha: 0.05),
-                  blurRadius: 6,
-                  offset: const Offset(0, 1),
-                ),
-              ],
             ),
             child: Row(
               children: [

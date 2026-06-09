@@ -57,7 +57,9 @@ class BrowserScreen extends StatefulWidget {
 class _BrowserScreenState extends State<BrowserScreen> {
   final TextEditingController _addressController = TextEditingController();
   final FocusNode _addressFocusNode = FocusNode();
+  final FocusNode _chromeFocusNode = FocusNode(debugLabel: 'browser-chrome');
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  String? _lastHandledShortcutSignature;
 
   @override
   void initState() {
@@ -105,11 +107,29 @@ class _BrowserScreenState extends State<BrowserScreen> {
       if (_shouldIgnoreShortcut(action, binding)) {
         return false;
       }
+      final signature = _shortcutSignature(event);
+      if (_lastHandledShortcutSignature == signature) {
+        return true;
+      }
+      _lastHandledShortcutSignature = signature;
       _runShortcutAction(action, controller);
       return true;
     }
 
     return false;
+  }
+
+  String _shortcutSignature(KeyEvent event) {
+    final keyboard = HardwareKeyboard.instance;
+    return [
+      event.runtimeType,
+      event.logicalKey.keyId,
+      event.timeStamp.inMicroseconds,
+      keyboard.isMetaPressed,
+      keyboard.isControlPressed,
+      keyboard.isShiftPressed,
+      keyboard.isAltPressed,
+    ].join(':');
   }
 
   bool _shouldIgnoreShortcut(
@@ -177,19 +197,28 @@ class _BrowserScreenState extends State<BrowserScreen> {
       endDrawer: HistoryBookmarkDrawer(
         onOpenSettings: _openSettings,
       ),
-      body: settings.useVerticalTabs
-          ? _buildVerticalLayout(
-              context,
-              controller: controller,
-              settings: settings,
-              isMacOS: isMacOS,
-            )
-          : _buildHorizontalLayout(
-              context,
-              controller: controller,
-              settings: settings,
-              isMacOS: isMacOS,
-            ),
+      body: Focus(
+        autofocus: true,
+        focusNode: _chromeFocusNode,
+        onKeyEvent: (_, event) {
+          return _handleKeyEvent(event)
+              ? KeyEventResult.handled
+              : KeyEventResult.ignored;
+        },
+        child: settings.useVerticalTabs
+            ? _buildVerticalLayout(
+                context,
+                controller: controller,
+                settings: settings,
+                isMacOS: isMacOS,
+              )
+            : _buildHorizontalLayout(
+                context,
+                controller: controller,
+                settings: settings,
+                isMacOS: isMacOS,
+              ),
+      ),
     );
   }
 
@@ -205,10 +234,12 @@ class _BrowserScreenState extends State<BrowserScreen> {
       children: [
         DecoratedBox(
           decoration: BoxDecoration(
-            color: isMacOS ? colorScheme.surfaceContainer : colorScheme.surface,
+            color:
+                (isMacOS ? colorScheme.surfaceContainer : colorScheme.surface)
+                    .withValues(alpha: 0.74),
             border: Border(
               bottom: BorderSide(
-                color: colorScheme.outlineVariant.withValues(alpha: 0.78),
+                color: colorScheme.outlineVariant.withValues(alpha: 0.42),
               ),
             ),
           ),
@@ -359,11 +390,11 @@ class _BrowserScreenState extends State<BrowserScreen> {
                   Expanded(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: colorScheme.surfaceContainerLow,
+                        color: colorScheme.surface.withValues(alpha: 0.82),
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
                           color: colorScheme.outlineVariant.withValues(
-                            alpha: 0.82,
+                            alpha: 0.46,
                           ),
                         ),
                       ),
@@ -390,6 +421,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
+    _chromeFocusNode.dispose();
     _addressController.dispose();
     _addressFocusNode.dispose();
     super.dispose();
@@ -415,6 +447,7 @@ class _BrowserSurface extends StatelessWidget {
       tabs: tabs,
       activeTabId: activeTabId,
       settings: settings,
+      onSearch: controller.submitAddress,
       engineViewBuilder: controller.buildEngineView,
     );
   }

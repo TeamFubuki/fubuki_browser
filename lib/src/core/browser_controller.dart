@@ -115,8 +115,7 @@ class BrowserController extends ChangeNotifier {
 
     try {
       final wasActiveTab = _activeTabId == tabId;
-      final replacementIndex =
-          tabIndex == 0 ? 0 : tabIndex - 1;
+      final replacementIndex = tabIndex == 0 ? 0 : tabIndex - 1;
       _tabs.removeAt(tabIndex);
 
       if (wasActiveTab) {
@@ -343,6 +342,15 @@ class BrowserController extends ChangeNotifier {
             errorCode: event.code,
           ),
         );
+      case PopupRequestedEvent():
+        if (event.targetUrl.trim().isNotEmpty) {
+          unawaited(
+            openNewTab(
+              makeActive: true,
+              initialUrl: event.targetUrl,
+            ),
+          );
+        }
     }
     notifyListeners();
   }

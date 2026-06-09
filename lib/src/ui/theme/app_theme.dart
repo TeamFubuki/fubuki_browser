@@ -34,29 +34,29 @@ class AppTheme {
 
   static ThemeData get lightTheme => _buildTheme(
         brightness: Brightness.light,
-        seed: const Color(0xFF6A8CA8),
-        scaffold: const Color(0xFFF2F4F6),
-        surface: const Color(0xFFFCFCFD),
-        lowSurface: const Color(0xFFF5F7F8),
-        highSurface: const Color(0xFFE8ECEF),
+        seed: const Color(0xFF4E6477),
+        scaffold: const Color(0xFFEFF2F4),
+        surface: const Color(0xFFF9FBFC),
+        lowSurface: const Color(0xFFF1F4F6),
+        highSurface: const Color(0xFFE1E7EB),
       );
 
   static ThemeData get grayTheme => _buildTheme(
         brightness: Brightness.light,
-        seed: const Color(0xFF7B828B),
-        scaffold: const Color(0xFFE4E7EA),
-        surface: const Color(0xFFF5F6F7),
-        lowSurface: const Color(0xFFEFF1F3),
-        highSurface: const Color(0xFFDCE0E4),
+        seed: const Color(0xFF707781),
+        scaffold: const Color(0xFFE5E8EB),
+        surface: const Color(0xFFF3F5F6),
+        lowSurface: const Color(0xFFECEFF1),
+        highSurface: const Color(0xFFD8DDE1),
       );
 
   static ThemeData get darkTheme => _buildTheme(
         brightness: Brightness.dark,
-        seed: const Color(0xFF8CA6BC),
-        scaffold: const Color(0xFF171B20),
-        surface: const Color(0xFF1D232A),
-        lowSurface: const Color(0xFF242B33),
-        highSurface: const Color(0xFF303844),
+        seed: const Color(0xFF8A9AA8),
+        scaffold: const Color(0xFF15191E),
+        surface: const Color(0xFF1D2328),
+        lowSurface: const Color(0xFF242B31),
+        highSurface: const Color(0xFF313A43),
       );
 
   static ThemeData _buildTheme({
@@ -94,7 +94,7 @@ class AppTheme {
       ),
       cardTheme: CardThemeData(
         color: Color.lerp(surface, lowSurface, 0.32)?.withValues(
-          alpha: brightness == Brightness.dark ? 0.95 : 0.93,
+          alpha: brightness == Brightness.dark ? 0.9 : 0.84,
         ),
         elevation: 0,
         shape: RoundedRectangleBorder(

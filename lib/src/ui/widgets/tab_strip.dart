@@ -29,10 +29,10 @@ class TabStrip extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: colorScheme.surfaceContainer,
+        color: colorScheme.surface.withValues(alpha: 0.68),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.82),
+          color: colorScheme.outlineVariant.withValues(alpha: 0.42),
         ),
       ),
       child: vertical ? _buildVertical(context) : _buildHorizontal(context),
@@ -92,6 +92,12 @@ class TabStrip extends StatelessWidget {
                     label: Text(newTabLabel),
                     style: FilledButton.styleFrom(
                       minimumSize: const Size.fromHeight(38),
+                      elevation: 0,
+                      backgroundColor: Theme.of(context)
+                          .colorScheme
+                          .surfaceContainerLow
+                          .withValues(alpha: 0.9),
+                      foregroundColor: Theme.of(context).colorScheme.onSurface,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -225,16 +231,16 @@ class _TabItemState extends State<_TabItem> {
     final selected = widget.selected;
     final baseSurface = colorScheme.surfaceContainerHigh;
     final backgroundColor = selected
-        ? Color.lerp(colorScheme.surface, baseSurface, 0.18)!
+        ? colorScheme.surface.withValues(alpha: 0.94)
         : (_hovered || _focused
-            ? Color.lerp(baseSurface, colorScheme.surface, 0.38)!
-            : baseSurface.withValues(alpha: 0.78));
+            ? colorScheme.surface.withValues(alpha: 0.72)
+            : baseSurface.withValues(alpha: 0.54));
     final borderColor = _focused
         ? colorScheme.primary
         : selected
-            ? colorScheme.outlineVariant.withValues(alpha: 0.9)
+            ? colorScheme.outlineVariant.withValues(alpha: 0.54)
             : (_hovered
-                ? colorScheme.outlineVariant.withValues(alpha: 0.78)
+                ? colorScheme.outlineVariant.withValues(alpha: 0.42)
                 : Colors.transparent);
 
     return MouseRegion(
@@ -250,15 +256,6 @@ class _TabItemState extends State<_TabItem> {
           color: backgroundColor,
           borderRadius: BorderRadius.circular(11),
           border: Border.all(color: borderColor),
-          boxShadow: selected && !_focused
-              ? [
-                  BoxShadow(
-                    color: colorScheme.shadow.withValues(alpha: 0.04),
-                    blurRadius: 6,
-                    offset: const Offset(0, 1),
-                  ),
-                ]
-              : null,
         ),
         child: Stack(
           fit: StackFit.expand,
