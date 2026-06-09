@@ -10,7 +10,6 @@ import '../../core/models/app_settings.dart';
 import '../../core/models/browser_tab.dart';
 import '../localization/app_localizations.dart';
 import 'settings_screen.dart';
-import 'version_screen.dart';
 import '../widgets/browser_toolbar.dart';
 import '../widgets/browser_surface.dart';
 import '../widgets/history_bookmark_drawer.dart';
@@ -73,13 +72,6 @@ class _BrowserScreenState extends State<BrowserScreen> {
     );
   }
 
-  Future<void> _openVersion() async {
-    _scaffoldKey.currentState?.closeEndDrawer();
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const VersionScreen()),
-    );
-  }
-
   void _focusAddressBar() {
     _addressFocusNode.requestFocus();
     _addressController.selection = TextSelection(
@@ -88,7 +80,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
     );
   }
 
-  void _closeTab(BrowserController controller, String tabId, {required String source}) {
+  void _closeTab(BrowserController controller, String tabId,
+      {required String source}) {
     debugPrint(
       '[BrowserScreen] closeTab source=$source tab=$tabId active=${controller.activeTabId}',
     );
@@ -183,7 +176,6 @@ class _BrowserScreenState extends State<BrowserScreen> {
       backgroundColor: colorScheme.surfaceContainerLowest,
       endDrawer: HistoryBookmarkDrawer(
         onOpenSettings: _openSettings,
-        onOpenVersion: _openVersion,
       ),
       body: settings.useVerticalTabs
           ? _buildVerticalLayout(
@@ -240,7 +232,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
                     controller.openNewTab(makeActive: true);
                   },
                   onCloseTab: (tabId) {
-                    _closeTab(controller, tabId, source: 'horizontal-tab-strip');
+                    _closeTab(controller, tabId,
+                        source: 'horizontal-tab-strip');
                   },
                   onSelectTab: (tabId) {
                     controller.setActiveTab(tabId);
@@ -355,7 +348,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
                       controller.openNewTab(makeActive: true);
                     },
                     onCloseTab: (tabId) {
-                      _closeTab(controller, tabId, source: 'vertical-tab-strip');
+                      _closeTab(controller, tabId,
+                          source: 'vertical-tab-strip');
                     },
                     onSelectTab: (tabId) {
                       controller.setActiveTab(tabId);

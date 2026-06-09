@@ -3,10 +3,10 @@ import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/app_version.dart';
 import '../../core/browser_controller.dart';
 import '../../core/models/app_settings.dart';
 import '../localization/app_localizations.dart';
-import 'version_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -21,6 +21,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   static const double _sectionMinWidth = 320;
   static const double _macHeaderTopInset = 18;
   static const double _macHeaderLeadingInset = 72;
+  static const double _horizontalPadding = 20;
 
   late final TextEditingController _homepageController;
 
@@ -265,26 +266,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
 
-    final adblockCard = _SettingsCard(
-      title: '${l10n.adblock} (${l10n.earlyAccess})',
-      description: l10n.adblockDescription,
-      child: SwitchListTile.adaptive(
-        contentPadding: EdgeInsets.zero,
-        value: settings.adblockEnabled,
-        title: Text(l10n.adblock),
-        subtitle: Text(
-          settings.adblockEnabled
-              ? l10n.adblockStatusOn
-              : l10n.adblockStatusOff,
-        ),
-        onChanged: (value) {
-          controller.updateSettings(
-            settings.copyWith(adblockEnabled: value),
-          );
-        },
-      ),
-    );
-
     final shortcutsCard = _SettingsCard(
       title: l10n.shortcuts,
       description: l10n.shortcutsDescription,
@@ -375,25 +356,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
 
-    final versionCard = _SettingsCard(
-      title: l10n.version,
-      description: l10n.versionDescription,
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: FilledButton.icon(
-          onPressed: () {
-            Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const VersionScreen(),
-              ),
-            );
-          },
-          icon: const Icon(Icons.info_outline_rounded),
-          label: Text(l10n.openVersionScreen),
-        ),
-      ),
-    );
-
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
       appBar: AppBar(
@@ -427,16 +389,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
               builder: (context, constraints) {
                 final spacing = _sectionSpacing;
                 final contentWidth = constraints.maxWidth;
+                final usableWidth =
+                    (contentWidth - (_horizontalPadding * 2)).clamp(
+                  _sectionMinWidth,
+                  double.infinity,
+                );
                 final useTwoColumns =
-                    contentWidth >= (_sectionMinWidth * 2) + spacing;
+                    usableWidth >= (_sectionMinWidth * 2) + spacing;
                 final columnWidth =
-                    useTwoColumns ? (contentWidth - spacing) / 2 : contentWidth;
+                    useTwoColumns ? (usableWidth - spacing) / 2 : usableWidth;
 
                 return ListView(
                   padding: EdgeInsets.fromLTRB(
-                    20,
+                    _horizontalPadding,
                     isMacOS ? 12 : 8,
-                    20,
+                    _horizontalPadding,
                     28,
                   ),
                   children: [
@@ -453,21 +420,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       children: [
                         SizedBox(width: columnWidth, child: browsingCard),
                         SizedBox(width: columnWidth, child: appearanceCard),
-                        SizedBox(width: columnWidth, child: adblockCard),
                         SizedBox(
                           width: columnWidth,
                           child: dataCard,
                         ),
                         SizedBox(
-                          width: columnWidth,
-                          child: versionCard,
-                        ),
-                        SizedBox(
-                          width: useTwoColumns ? contentWidth : columnWidth,
+                          width: useTwoColumns ? usableWidth : columnWidth,
                           child: shortcutsCard,
                         ),
                       ],
                     ),
+                    const SizedBox(height: 28),
+                    const _VersionFooter(),
                   ],
                 );
               },
@@ -510,6 +474,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   String _fontLabel(AppLocalizations l10n, UiFontFamily family) {
+    return _fontValueLabel(l10n, family);
+  }
+
+  String _fontValueLabel(AppLocalizations l10n, UiFontFamily family) {
     return switch (family) {
       UiFontFamily.system => l10n.system,
       UiFontFamily.modern => l10n.isJapanese ? 'モダン' : 'Modern',
@@ -616,6 +584,73 @@ class _SettingsHero extends StatelessWidget {
   }
 }
 
+class _VersionFooter extends StatelessWidget {
+  const _VersionFooter();
+
+  static const String _logoAsset = 'assets/branding/Fubuki Logo.png';
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+
+    return Center(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: isDark
+                ? [
+                    colorScheme.surfaceContainerHigh.withValues(alpha: 0.9),
+                    colorScheme.surfaceContainerLowest.withValues(alpha: 0.8),
+                  ]
+                : [
+                    colorScheme.surfaceContainerLow.withValues(alpha: 0.95),
+                    colorScheme.surfaceContainerHighest.withValues(alpha: 0.65),
+                  ],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.55),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: colorScheme.shadow.withValues(alpha: isDark ? 0.2 : 0.08),
+              blurRadius: 18,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Image.asset(
+                _logoAsset,
+                width: 20,
+                height: 20,
+                fit: BoxFit.contain,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'v${AppVersion.versionName}',
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: colorScheme.onSurface,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.15,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _SettingsCard extends StatelessWidget {
   const _SettingsCard({
     required this.title,
@@ -666,6 +701,100 @@ class _SettingsCard extends StatelessWidget {
             const SizedBox(height: 18),
             child,
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SettingsInfoSection extends StatelessWidget {
+  const _SettingsInfoSection({
+    required this.title,
+    required this.children,
+  });
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerLowest.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.65),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 14),
+            ...children,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SettingsInfoTile extends StatelessWidget {
+  const _SettingsInfoTile({
+    required this.label,
+    required this.value,
+  });
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colorScheme.surfaceContainerHigh.withValues(alpha: 0.45),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 136,
+                child: Text(
+                  label,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  value,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: colorScheme.onSurface,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

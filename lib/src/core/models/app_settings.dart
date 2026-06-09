@@ -303,7 +303,6 @@ class AppSettings {
     required this.localeMode,
     required this.uiFontFamily,
     required this.useVerticalTabs,
-    required this.adblockEnabled,
     required this.shortcutBindings,
   });
 
@@ -315,7 +314,6 @@ class AppSettings {
   final AppLocaleMode localeMode;
   final UiFontFamily uiFontFamily;
   final bool useVerticalTabs;
-  final bool adblockEnabled;
   final Map<BrowserShortcutAction, String> shortcutBindings;
 
   factory AppSettings.defaults() {
@@ -328,7 +326,6 @@ class AppSettings {
       localeMode: AppLocaleMode.system,
       uiFontFamily: UiFontFamily.system,
       useVerticalTabs: false,
-      adblockEnabled: false,
       shortcutBindings: ShortcutCatalog.defaults(),
     );
   }
@@ -342,7 +339,6 @@ class AppSettings {
     AppLocaleMode? localeMode,
     UiFontFamily? uiFontFamily,
     bool? useVerticalTabs,
-    bool? adblockEnabled,
     Map<BrowserShortcutAction, String>? shortcutBindings,
   }) {
     return AppSettings(
@@ -354,7 +350,6 @@ class AppSettings {
       localeMode: localeMode ?? this.localeMode,
       uiFontFamily: uiFontFamily ?? this.uiFontFamily,
       useVerticalTabs: useVerticalTabs ?? this.useVerticalTabs,
-      adblockEnabled: adblockEnabled ?? this.adblockEnabled,
       shortcutBindings: shortcutBindings ??
           Map<BrowserShortcutAction, String>.from(this.shortcutBindings),
     );
@@ -388,7 +383,6 @@ class AppSettings {
       'locale_code': localeMode.name,
       'ui_font_family': uiFontFamily.name,
       'vertical_tabs': useVerticalTabs ? 1 : 0,
-      'adblock_enabled': adblockEnabled ? 1 : 0,
       'shortcut_bindings': jsonEncode(
         {
           for (final entry in shortcutBindings.entries)
@@ -444,8 +438,6 @@ class AppSettings {
       ),
       useVerticalTabs:
           _readBool(map['vertical_tabs']) ?? defaults.useVerticalTabs,
-      adblockEnabled:
-          _readBool(map['adblock_enabled']) ?? defaults.adblockEnabled,
       shortcutBindings: {
         ...defaults.shortcutBindings,
         ...decodedBindings,

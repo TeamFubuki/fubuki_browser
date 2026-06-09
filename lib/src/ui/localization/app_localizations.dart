@@ -46,8 +46,6 @@ class AppLocalizations {
   String get font => isJapanese ? 'UIフォント' : 'UI font';
   String get verticalTabs => isJapanese ? '垂直タブ' : 'Vertical tabs';
   String get grayMode => isJapanese ? 'グレーモード' : 'Gray mode';
-  String get earlyAccess => isJapanese ? 'Early Access' : 'Early Access';
-  String get adblock => isJapanese ? '簡易Adblock' : 'Simple Adblock';
   String get library => isJapanese ? 'ライブラリ' : 'Library';
   String get bookmarks => isJapanese ? 'ブックマーク' : 'Bookmarks';
   String get history => isJapanese ? '履歴' : 'History';
@@ -79,10 +77,6 @@ class AppLocalizations {
   String get clear => isJapanese ? '消去' : 'Clear';
   String get browsingHistoryCleared =>
       isJapanese ? '閲覧履歴を消去しました。' : 'Browsing history cleared.';
-  String get openVersionScreen =>
-      isJapanese ? 'バージョン画面を開く' : 'Open version screen';
-  String get currentBuildAndRuntime =>
-      isJapanese ? '現在のビルドとランタイム情報' : 'Current build and runtime details';
   String get chooseSearchAndHomepage => isJapanese
       ? '検索の解決方法と新しいセッションの開始先を選択します。'
       : 'Choose how searches resolve and where a fresh session begins.';
@@ -92,9 +86,6 @@ class AppLocalizations {
   String get shortcutsDescription => isJapanese
       ? '主要アクションのキー割り当てを変更できます。'
       : 'Customize key bindings for common browser actions.';
-  String get adblockDescription => isJapanese
-      ? '既知の広告要素の非表示と一部の広告遷移を抑制します。既定では無効です。'
-      : 'Hide known ad elements and block some ad navigations. Disabled by default.';
   String get dataDescription => isJapanese
       ? '保存済みブックマークは残したまま、閲覧データを初期化します。'
       : 'Reset local browsing records without affecting saved bookmarks.';
@@ -137,17 +128,13 @@ class AppLocalizations {
       ? '周囲に溶け込むような柔らかいコントラストに調整します。'
       : 'Tune the interface toward softer contrast and a more ambient feel.';
   String get currentBuildConfiguration => isJapanese
-      ? 'Lightweight, fast, open-source browser'
-      : 'rLightweight, fast, open-source browser';
+      ? '軽量で高速なオープンソースブラウザ'
+      : 'Lightweight, fast, open-source browser';
   String get engine => isJapanese ? 'エンジン' : 'Engine';
   String get extensionPolicy => isJapanese ? '拡張機能ポリシー' : 'Extension policy';
   String get extensionDisabled => isJapanese
       ? 'Chrome 拡張機能のインストールは無効'
       : 'Chrome extension installation disabled';
-  String get adblockStatusOn =>
-      isJapanese ? '簡易Adblock: 有効' : 'Adblock: enabled';
-  String get adblockStatusOff =>
-      isJapanese ? '簡易Adblock: 無効' : 'Adblock: disabled';
   String get newTab => isJapanese ? '新しいタブ' : 'New tab';
 
   String tabLabel(int index) =>

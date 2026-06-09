@@ -9,11 +9,9 @@ class HistoryBookmarkDrawer extends StatelessWidget {
   const HistoryBookmarkDrawer({
     super.key,
     required this.onOpenSettings,
-    required this.onOpenVersion,
   });
 
   final Future<void> Function() onOpenSettings;
-  final Future<void> Function() onOpenVersion;
 
   @override
   Widget build(BuildContext context) {
@@ -109,17 +107,6 @@ class HistoryBookmarkDrawer extends StatelessWidget {
               leading: const Icon(Icons.settings_outlined),
               title: Text(l10n.settings),
               onTap: onOpenSettings,
-            ),
-            ListTile(
-              leading: const Icon(Icons.info_outline_rounded),
-              title: Text(l10n.version),
-              subtitle: Text(
-                l10n.currentBuildAndRuntime,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ),
-              onTap: onOpenVersion,
             ),
           ],
         ),
