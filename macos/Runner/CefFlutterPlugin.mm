@@ -19,6 +19,8 @@
 #include "include/cef_client.h"
 #include "include/cef_frame.h"
 #include "include/cef_load_handler.h"
+#include "include/cef_permission_handler.h"
+#include "include/cef_request_context.h"
 #include "include/cef_request_handler.h"
 #include "include/cef_resource_request_handler.h"
 #include "include/wrapper/cef_library_loader.h"
@@ -182,6 +184,22 @@ std::string BlockedByAdblockPageUrl() {
          "</p></div></body></html>";
 }
 
+bool IsPointerLockPermissionRequest(uint32_t requested_permissions) {
+  return requested_permissions == CEF_PERMISSION_TYPE_POINTER_LOCK;
+}
+
+void ConfigureDefaultContentSettings() {
+  CefRefPtr<CefRequestContext> context = CefRequestContext::GetGlobalContext();
+  if (!context) {
+    LOG(WARNING) << "Global request context unavailable; skipping default content settings";
+    return;
+  }
+
+  context->SetContentSetting("", "", CEF_CONTENT_SETTING_TYPE_POINTER_LOCK,
+                             CEF_CONTENT_SETTING_VALUE_ALLOW);
+  LOG(INFO) << "Default pointer lock content setting configured";
+}
+
 void AssignPath(cef_string_t* target, NSString* value) {
   if (target == nullptr) {
     return;
@@ -211,6 +229,7 @@ class TabClientHandler final : public CefClient,
                                public CefDisplayHandler,
                                public CefLifeSpanHandler,
                                public CefLoadHandler,
+                               public CefPermissionHandler,
                                public CefRequestHandler,
                                public CefResourceRequestHandler {
  public:
@@ -220,6 +239,7 @@ class TabClientHandler final : public CefClient,
   CefRefPtr<CefDisplayHandler> GetDisplayHandler() override { return this; }
   CefRefPtr<CefLifeSpanHandler> GetLifeSpanHandler() override { return this; }
   CefRefPtr<CefLoadHandler> GetLoadHandler() override { return this; }
+  CefRefPtr<CefPermissionHandler> GetPermissionHandler() override { return this; }
   CefRefPtr<CefRequestHandler> GetRequestHandler() override { return this; }
 
   void OnAddressChange(CefRefPtr<CefBrowser> browser,
@@ -238,6 +258,11 @@ class TabClientHandler final : public CefClient,
                    ErrorCode error_code,
                    const CefString& error_text,
                    const CefString& failed_url) override;
+  bool OnShowPermissionPrompt(CefRefPtr<CefBrowser> browser,
+                              uint64_t prompt_id,
+                              const CefString& requesting_origin,
+                              uint32_t requested_permissions,
+                              CefRefPtr<CefPermissionPromptCallback> callback) override;
   bool OnBeforeBrowse(CefRefPtr<CefBrowser> browser,
                       CefRefPtr<CefFrame> frame,
                       CefRefPtr<CefRequest> request,
@@ -368,6 +393,7 @@ struct TabEntry {
                      frameName:(NSString*)frameName;
 - (void)browserCreated:(CefRefPtr<CefBrowser>)browser forTab:(const std::string&)tabId;
 - (void)browserClosedForTab:(const std::string&)tabId;
+- (void)setBrowserFocus:(BOOL)focused forTab:(NSString*)tabId;
 - (BOOL)shouldBlockRequestUrl:(const std::string&)url isMainFrame:(BOOL)isMainFrame;
 @end
 
@@ -377,6 +403,34 @@ struct TabEntry {
 @end
 
 @implementation CefContainerView
+
+- (BOOL)acceptsFirstMouse:(NSEvent*)event {
+  return YES;
+}
+
+- (BOOL)canBecomeKeyView {
+  return YES;
+}
+
+- (BOOL)acceptsFirstResponder {
+  return YES;
+}
+
+- (BOOL)becomeFirstResponder {
+  [self.manager setBrowserFocus:YES forTab:self.tabId];
+  return [super becomeFirstResponder];
+}
+
+- (BOOL)resignFirstResponder {
+  [self.manager setBrowserFocus:NO forTab:self.tabId];
+  return [super resignFirstResponder];
+}
+
+- (void)mouseDown:(NSEvent*)event {
+  [[self window] makeFirstResponder:self];
+  [self.manager setBrowserFocus:YES forTab:self.tabId];
+  [super mouseDown:event];
+}
 
 - (void)layout {
   [super layout];
@@ -472,6 +526,7 @@ class CefFlutterPluginImpl {
       return false;
     }
 
+    ConfigureDefaultContentSettings();
     StartMessagePump();
     return true;
   }
@@ -738,6 +793,14 @@ class CefFlutterPluginImpl {
     return false;
   }
 
+  void SetBrowserFocus(NSString* tab_id, bool focused) {
+    auto browser = GetBrowser(tab_id);
+    if (!browser) {
+      return;
+    }
+    browser->GetHost()->SetFocus(focused);
+  }
+
  private:
   CefRefPtr<CefBrowser> GetBrowser(NSString* tab_id) {
     auto it = tabs_.find(ToStdString(tab_id));
@@ -800,6 +863,9 @@ class CefFlutterPluginImpl {
     browser_view.frame = entry.container_view.bounds;
     [browser_view setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
     [entry.container_view addSubview:browser_view];
+    if (entry.container_view.window != nil) {
+      [entry.container_view.window makeFirstResponder:entry.container_view];
+    }
     entry.browser->GetHost()->SetFocus(true);
   }
 
@@ -879,6 +945,27 @@ void TabClientHandler::OnLoadError(CefRefPtr<CefBrowser> browser,
                           code:error_code
                      errorText:ToNSString(error_text)
                      failedUrl:ToNSString(failed_url)];
+}
+
+bool TabClientHandler::OnShowPermissionPrompt(
+    CefRefPtr<CefBrowser> browser,
+    uint64_t prompt_id,
+    const CefString& requesting_origin,
+    uint32_t requested_permissions,
+    CefRefPtr<CefPermissionPromptCallback> callback) {
+  if (!callback) {
+    return false;
+  }
+
+  if (!IsPointerLockPermissionRequest(requested_permissions)) {
+    return false;
+  }
+
+  LOG(INFO) << "Allowing pointer lock tab=" << tab_id_
+            << " origin=" << requesting_origin.ToString()
+            << " prompt_id=" << prompt_id;
+  callback->Continue(CEF_PERMISSION_RESULT_ACCEPT);
+  return true;
 }
 
 bool TabClientHandler::OnBeforeBrowse(CefRefPtr<CefBrowser> browser,
@@ -1101,6 +1188,10 @@ void TabClientHandler::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
 
 - (void)browserClosedForTab:(const std::string&)tabId {
   _impl->BrowserClosed(tabId);
+}
+
+- (void)setBrowserFocus:(BOOL)focused forTab:(NSString*)tabId {
+  _impl->SetBrowserFocus(tabId, focused);
 }
 
 - (BOOL)shouldBlockRequestUrl:(const std::string&)url isMainFrame:(BOOL)isMainFrame {
