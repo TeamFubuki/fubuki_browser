@@ -16,7 +16,7 @@ dependencies:
   path: ^1.9.0
   path_provider: ^2.1.4
   provider: ^6.1.2
-  sqflite_common_ffi: ^2.3.3
+  sqflite_common_ffi: ^2.4.1
   sqlite3_flutter_libs: ^0.6.0+eol
   uuid: ^4.4.2
   webview_flutter: ^4.9.0
