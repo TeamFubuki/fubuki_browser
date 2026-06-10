@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cctype>
 #include <climits>
+#include <optional>
 #include <map>
 #include <memory>
 #include <string>
@@ -376,16 +377,43 @@ std::string DescribePermissionRequestTypes(uint32_t requested_permissions) {
   return description;
 }
 
-void ConfigureDefaultContentSettings() {
-  CefRefPtr<CefRequestContext> context = CefRequestContext::GetGlobalContext();
-  if (!context) {
-    LOG(WARNING) << "Global request context unavailable; skipping default content settings";
-    return;
+bool IsDevelopmentBuild() {
+#if DEBUG
+  return true;
+#else
+  return false;
+#endif
+}
+
+std::string NormalizeOrigin(const std::string& raw_origin) {
+  NSString* origin = [NSString stringWithUTF8String:raw_origin.c_str()] ?: @"";
+  NSURLComponents* components = [NSURLComponents componentsWithString:origin];
+  if (components == nil || components.scheme.length == 0 || components.host.length == 0) {
+    return Lowercase(raw_origin);
   }
 
-  context->SetContentSetting("", "", CEF_CONTENT_SETTING_TYPE_POINTER_LOCK,
-                             CEF_CONTENT_SETTING_VALUE_ALLOW);
-  LOG(INFO) << "Default pointer lock content setting configured";
+  NSString* host = components.host.lowercaseString;
+  if ([host containsString:@":"] && ![host hasPrefix:@"["]) {
+    host = [NSString stringWithFormat:@"[%@]", host];
+  }
+  NSMutableString* normalized =
+      [NSMutableString stringWithFormat:@"%@://%@", components.scheme.lowercaseString, host];
+  if (components.port != nil) {
+    [normalized appendFormat:@":%@", components.port];
+  }
+  return ToStdString(normalized);
+}
+
+bool IsLoopbackOrigin(const std::string& normalized_origin) {
+  NSString* origin = [NSString stringWithUTF8String:normalized_origin.c_str()];
+  NSURLComponents* components = [NSURLComponents componentsWithString:origin];
+  if (components == nil || components.host.length == 0) {
+    return false;
+  }
+
+  NSString* host = components.host.lowercaseString;
+  return [host isEqualToString:@"localhost"] || [host isEqualToString:@"127.0.0.1"] ||
+         [host isEqualToString:@"::1"];
 }
 
 void AssignPath(cef_string_t* target, NSString* value) {
@@ -528,6 +556,14 @@ struct TabEntry {
   CefRefPtr<TabClientHandler> handler;
   std::string pending_url = "about:blank";
   bool closing = false;
+  bool focused = false;
+};
+
+struct PendingPermissionPrompt {
+  std::string tab_id;
+  std::string origin;
+  std::string permission;
+  CefRefPtr<CefPermissionPromptCallback> callback;
 };
 
 }  // namespace
@@ -575,6 +611,11 @@ struct TabEntry {
 - (void)reload:(NSString*)tabId;
 - (void)stop:(NSString*)tabId;
 - (void)openDevTools:(NSString*)tabId;
+- (void)respondToPermissionPrompt:(uint64_t)promptId
+                           forTab:(NSString*)tabId
+                            allow:(BOOL)allow;
+- (void)dismissPermissionPrompt:(uint64_t)promptId forTab:(NSString*)tabId;
+- (void)syncPermissionDecisions:(NSArray<NSDictionary*>*)decisions;
 - (void)emitPageMetadataForTab:(const std::string&)tabId
                          title:(NSString*)title
                            url:(NSString*)url
@@ -587,9 +628,21 @@ struct TabEntry {
 - (void)emitPopupRequestForTab:(const std::string&)tabId
                      targetUrl:(NSString*)targetUrl
                      frameName:(NSString*)frameName;
+- (void)emitPermissionPromptForTab:(const std::string&)tabId
+                          promptId:(uint64_t)promptId
+                            origin:(NSString*)origin
+                        permission:(NSString*)permission;
+- (void)emitEngineFocusChangedForTab:(const std::string&)tabId focused:(BOOL)focused;
 - (void)browserCreated:(CefRefPtr<CefBrowser>)browser forTab:(const std::string&)tabId;
 - (void)browserClosedForTab:(const std::string&)tabId;
 - (void)setBrowserFocus:(BOOL)focused forTab:(NSString*)tabId;
+- (BOOL)handlePermissionPromptForTab:(const std::string&)tabId
+                            promptId:(uint64_t)promptId
+                               origin:(NSString*)origin
+               requestedPermissions:(uint32_t)requestedPermissions
+                            callback:(CefRefPtr<CefPermissionPromptCallback>)callback;
+- (void)dismissPendingPermissionPrompt:(uint64_t)promptId
+                                result:(cef_permission_request_result_t)result;
 - (BOOL)shouldBlockRequestUrl:(const std::string&)url isMainFrame:(BOOL)isMainFrame;
 @end
 
@@ -626,6 +679,18 @@ struct TabEntry {
   [[self window] makeFirstResponder:self];
   [self.manager setBrowserFocus:YES forTab:self.tabId];
   [super mouseDown:event];
+}
+
+- (void)rightMouseDown:(NSEvent*)event {
+  [[self window] makeFirstResponder:self];
+  [self.manager setBrowserFocus:YES forTab:self.tabId];
+  [super rightMouseDown:event];
+}
+
+- (void)otherMouseDown:(NSEvent*)event {
+  [[self window] makeFirstResponder:self];
+  [self.manager setBrowserFocus:YES forTab:self.tabId];
+  [super otherMouseDown:event];
 }
 
 - (void)layout {
@@ -722,7 +787,6 @@ class CefFlutterPluginImpl {
       return false;
     }
 
-    ConfigureDefaultContentSettings();
     StartMessagePump();
     return true;
   }
@@ -734,6 +798,8 @@ class CefFlutterPluginImpl {
 
     [message_pump_timer_ invalidate];
     message_pump_timer_ = nil;
+    pending_permission_prompts_.clear();
+    persisted_permission_decisions_.clear();
     tabs_.clear();
     CefShutdown();
     application_ = nullptr;
@@ -828,6 +894,7 @@ class CefFlutterPluginImpl {
               << " closing=" << it->second->closing;
     if (it->second->browser) {
       it->second->closing = true;
+      DismissPendingPermissionPromptsForTab(key);
       NSView* browser_view =
           (__bridge NSView*)it->second->browser->GetHost()->GetWindowHandle();
       if (browser_view != nil) {
@@ -839,6 +906,7 @@ class CefFlutterPluginImpl {
       it->second->browser->GetHost()->CloseBrowser(true);
       return;
     }
+    DismissPendingPermissionPromptsForTab(key);
     LOG(INFO) << "CloseTab erasing unattached tab=" << key;
     tabs_.erase(it);
   }
@@ -953,6 +1021,71 @@ class CefFlutterPluginImpl {
                                      CefBrowserSettings(), CefPoint());
   }
 
+  void RespondToPermissionPrompt(NSString* tab_id, uint64_t prompt_id, bool allow) {
+    auto it = pending_permission_prompts_.find(prompt_id);
+    if (it == pending_permission_prompts_.end()) {
+      LOG(INFO) << "RespondToPermissionPrompt ignored missing prompt_id=" << prompt_id;
+      return;
+    }
+    if (it->second->tab_id != ToStdString(tab_id)) {
+      LOG(WARNING) << "RespondToPermissionPrompt tab mismatch prompt_id=" << prompt_id
+                   << " expected=" << it->second->tab_id
+                   << " actual=" << ToStdString(tab_id);
+      return;
+    }
+
+    LOG(INFO) << "RespondToPermissionPrompt tab=" << it->second->tab_id
+              << " prompt_id=" << prompt_id << " allow=" << allow
+              << " origin=" << it->second->origin;
+    if (it->second->callback) {
+      it->second->callback->Continue(allow ? CEF_PERMISSION_RESULT_ACCEPT
+                                           : CEF_PERMISSION_RESULT_DENY);
+    }
+    pending_permission_prompts_.erase(it);
+  }
+
+  void DismissPermissionPrompt(NSString* tab_id, uint64_t prompt_id) {
+    auto it = pending_permission_prompts_.find(prompt_id);
+    if (it == pending_permission_prompts_.end()) {
+      return;
+    }
+    if (it->second->tab_id != ToStdString(tab_id)) {
+      return;
+    }
+
+    LOG(INFO) << "DismissPermissionPrompt tab=" << it->second->tab_id
+              << " prompt_id=" << prompt_id << " origin=" << it->second->origin;
+    if (it->second->callback) {
+      it->second->callback->Continue(CEF_PERMISSION_RESULT_DENY);
+    }
+    pending_permission_prompts_.erase(it);
+  }
+
+  void SyncPermissionDecisions(NSArray<NSDictionary*>* decisions) {
+    persisted_permission_decisions_.clear();
+    if (![decisions isKindOfClass:[NSArray class]]) {
+      return;
+    }
+
+    for (id entry in decisions) {
+      if (![entry isKindOfClass:[NSDictionary class]]) {
+        continue;
+      }
+      NSString* origin = [entry[@"origin"] isKindOfClass:[NSString class]] ? entry[@"origin"] : nil;
+      NSString* permission =
+          [entry[@"permission"] isKindOfClass:[NSString class]] ? entry[@"permission"] : nil;
+      NSString* decision =
+          [entry[@"decision"] isKindOfClass:[NSString class]] ? entry[@"decision"] : nil;
+      if (origin == nil || permission == nil || decision == nil) {
+        continue;
+      }
+      persisted_permission_decisions_[NormalizeOrigin(ToStdString(origin))]
+                                     [ToStdString(permission)] = ToStdString(decision);
+    }
+    LOG(INFO) << "Synced persisted permission decisions count="
+              << persisted_permission_decisions_.size();
+  }
+
   void BrowserCreated(const std::string& tab_id, CefRefPtr<CefBrowser> browser) {
     LOG(INFO) << "BrowserCreated tab=" << tab_id;
     auto* entry = GetOrCreateEntry(tab_id);
@@ -962,6 +1095,7 @@ class CefFlutterPluginImpl {
 
   void BrowserClosed(const std::string& tab_id) {
     LOG(INFO) << "BrowserClosed tab=" << tab_id;
+    DismissPendingPermissionPromptsForTab(tab_id);
     auto it = tabs_.find(tab_id);
     if (it == tabs_.end()) {
       LOG(INFO) << "BrowserClosed missing tab=" << tab_id;
@@ -990,14 +1124,103 @@ class CefFlutterPluginImpl {
   }
 
   void SetBrowserFocus(NSString* tab_id, bool focused) {
-    auto browser = GetBrowser(tab_id);
-    if (!browser) {
+    auto it = tabs_.find(ToStdString(tab_id));
+    if (it == tabs_.end() || !it->second->browser) {
       return;
     }
-    browser->GetHost()->SetFocus(focused);
+    it->second->focused = focused;
+    LOG(INFO) << "SetBrowserFocus tab=" << it->second->tab_id << " focused=" << focused;
+    it->second->browser->GetHost()->SetFocus(focused);
+    [manager_ emitEngineFocusChangedForTab:it->second->tab_id focused:focused];
+  }
+
+  bool HandlePermissionPrompt(const std::string& tab_id,
+                              uint64_t prompt_id,
+                              const std::string& raw_origin,
+                              uint32_t requested_permissions,
+                              CefRefPtr<CefPermissionPromptCallback> callback) {
+    const std::string normalized_origin = NormalizeOrigin(raw_origin);
+    LOG(INFO) << "OnShowPermissionPrompt tab=" << tab_id << " origin=" << normalized_origin
+              << " prompt_id=" << prompt_id
+              << " requested_permissions=" << requested_permissions
+              << " flags=" << DescribePermissionRequestTypes(requested_permissions);
+
+    if (!callback || !IsPointerLockPermissionRequest(requested_permissions)) {
+      return false;
+    }
+
+    if (!IsPointerLockOnlyPermissionRequest(requested_permissions)) {
+      LOG(WARNING) << "Pointer lock prompt included additional permissions tab=" << tab_id
+                   << " origin=" << normalized_origin << " prompt_id=" << prompt_id;
+      callback->Continue(CEF_PERMISSION_RESULT_DENY);
+      return true;
+    }
+
+    if (IsDevelopmentBuild() && IsLoopbackOrigin(normalized_origin)) {
+      LOG(INFO) << "Auto-allowing loopback pointer lock tab=" << tab_id
+                << " origin=" << normalized_origin;
+      callback->Continue(CEF_PERMISSION_RESULT_ACCEPT);
+      return true;
+    }
+
+    auto decision_it = persisted_permission_decisions_.find(normalized_origin);
+    if (decision_it != persisted_permission_decisions_.end()) {
+      auto permission_it = decision_it->second.find("pointerLock");
+      if (permission_it != decision_it->second.end()) {
+        const bool allow = permission_it->second == "allow";
+        LOG(INFO) << "Applying persisted pointer lock decision tab=" << tab_id
+                  << " origin=" << normalized_origin << " allow=" << allow;
+        callback->Continue(allow ? CEF_PERMISSION_RESULT_ACCEPT
+                                 : CEF_PERMISSION_RESULT_DENY);
+        return true;
+      }
+    }
+
+    auto prompt = std::make_unique<PendingPermissionPrompt>();
+    prompt->tab_id = tab_id;
+    prompt->origin = normalized_origin;
+    prompt->permission = "pointerLock";
+    prompt->callback = callback;
+    pending_permission_prompts_[prompt_id] = std::move(prompt);
+    LOG(INFO) << "Queued pointer lock permission prompt tab=" << tab_id
+              << " origin=" << normalized_origin << " prompt_id=" << prompt_id;
+    [manager_ emitPermissionPromptForTab:tab_id promptId:prompt_id
+                                  origin:[NSString stringWithUTF8String:normalized_origin.c_str()]
+                              permission:@"pointerLock"];
+    return true;
+  }
+
+  void DismissPendingPermissionPrompt(uint64_t prompt_id,
+                                      cef_permission_request_result_t result) {
+    auto it = pending_permission_prompts_.find(prompt_id);
+    if (it == pending_permission_prompts_.end()) {
+      return;
+    }
+    LOG(INFO) << "Pending permission prompt dismissed tab=" << it->second->tab_id
+              << " prompt_id=" << prompt_id << " result=" << result;
+    pending_permission_prompts_.erase(it);
   }
 
  private:
+  void DismissPendingPermissionPromptsForTab(const std::string& tab_id) {
+    std::vector<uint64_t> prompt_ids;
+    for (const auto& entry : pending_permission_prompts_) {
+      if (entry.second->tab_id == tab_id) {
+        prompt_ids.push_back(entry.first);
+      }
+    }
+    for (uint64_t prompt_id : prompt_ids) {
+      auto it = pending_permission_prompts_.find(prompt_id);
+      if (it == pending_permission_prompts_.end()) {
+        continue;
+      }
+      if (it->second->callback) {
+        it->second->callback->Continue(CEF_PERMISSION_RESULT_DENY);
+      }
+      pending_permission_prompts_.erase(it);
+    }
+  }
+
   CefRefPtr<CefBrowser> GetBrowser(NSString* tab_id) {
     auto it = tabs_.find(ToStdString(tab_id));
     if (it == tabs_.end() || !it->second->browser) {
@@ -1063,6 +1286,8 @@ class CefFlutterPluginImpl {
       [entry.container_view.window makeFirstResponder:entry.container_view];
     }
     entry.browser->GetHost()->SetFocus(true);
+    entry.focused = true;
+    [manager_ emitEngineFocusChangedForTab:entry.tab_id focused:YES];
   }
 
   CefBrowserManager* manager_;
@@ -1075,6 +1300,8 @@ class CefFlutterPluginImpl {
   bool message_pump_reentrancy_detected_ = false;
   bool adblock_enabled_ = false;
   std::vector<AdblockFilterRule> adblock_rules_;
+  std::map<uint64_t, std::unique_ptr<PendingPermissionPrompt>> pending_permission_prompts_;
+  std::map<std::string, std::map<std::string, std::string>> persisted_permission_decisions_;
 };
 
 void FlutterCefApp::OnScheduleMessagePumpWork(int64_t delay_ms) {
@@ -1160,34 +1387,11 @@ bool TabClientHandler::OnShowPermissionPrompt(
     const CefString& requesting_origin,
     uint32_t requested_permissions,
     CefRefPtr<CefPermissionPromptCallback> callback) {
-  LOG(INFO) << "Permission prompt tab=" << tab_id_
-            << " origin=" << requesting_origin.ToString()
-            << " prompt_id=" << prompt_id
-            << " requested_permissions=" << requested_permissions
-            << " flags=" << DescribePermissionRequestTypes(requested_permissions);
-
-  if (!callback) {
-    return false;
-  }
-
-  if (!IsPointerLockPermissionRequest(requested_permissions)) {
-    return false;
-  }
-
-  if (!IsPointerLockOnlyPermissionRequest(requested_permissions)) {
-    LOG(WARNING) << "Pointer lock prompt included additional permissions tab=" << tab_id_
-                 << " origin=" << requesting_origin.ToString()
-                 << " prompt_id=" << prompt_id
-                 << " flags=" << DescribePermissionRequestTypes(requested_permissions);
-    return false;
-  }
-
-  LOG(INFO) << "Allowing pointer lock tab=" << tab_id_
-            << " origin=" << requesting_origin.ToString()
-            << " prompt_id=" << prompt_id
-            << " flags=" << DescribePermissionRequestTypes(requested_permissions);
-  callback->Continue(CEF_PERMISSION_RESULT_ACCEPT);
-  return true;
+  return [plugin_ handlePermissionPromptForTab:tab_id_
+                                      promptId:prompt_id
+                                         origin:ToNSString(requesting_origin)
+                         requestedPermissions:requested_permissions
+                                      callback:callback];
 }
 
 void TabClientHandler::OnDismissPermissionPrompt(
@@ -1196,6 +1400,7 @@ void TabClientHandler::OnDismissPermissionPrompt(
     cef_permission_request_result_t result) {
   LOG(INFO) << "Permission prompt dismissed tab=" << tab_id_
             << " prompt_id=" << prompt_id << " result=" << result;
+  [plugin_ dismissPendingPermissionPrompt:prompt_id result:result];
 }
 
 bool TabClientHandler::OnBeforeBrowse(CefRefPtr<CefBrowser> browser,
@@ -1341,6 +1546,20 @@ void TabClientHandler::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
   _impl->OpenDevTools(tabId);
 }
 
+- (void)respondToPermissionPrompt:(uint64_t)promptId
+                           forTab:(NSString*)tabId
+                            allow:(BOOL)allow {
+  _impl->RespondToPermissionPrompt(tabId, promptId, allow);
+}
+
+- (void)dismissPermissionPrompt:(uint64_t)promptId forTab:(NSString*)tabId {
+  _impl->DismissPermissionPrompt(tabId, promptId);
+}
+
+- (void)syncPermissionDecisions:(NSArray<NSDictionary*>*)decisions {
+  _impl->SyncPermissionDecisions(decisions);
+}
+
 - (void)emitPageMetadataForTab:(const std::string&)tabId
                          title:(NSString*)title
                            url:(NSString*)url
@@ -1412,6 +1631,33 @@ void TabClientHandler::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
   self.eventSink(event);
 }
 
+- (void)emitPermissionPromptForTab:(const std::string&)tabId
+                          promptId:(uint64_t)promptId
+                            origin:(NSString*)origin
+                        permission:(NSString*)permission {
+  if (self.eventSink == nil) {
+    return;
+  }
+  self.eventSink(@{
+    @"tabId" : TabIdString(tabId),
+    @"type" : @"permissionPromptRequested",
+    @"promptId" : @(promptId),
+    @"origin" : origin ?: @"",
+    @"permission" : permission ?: @"",
+  });
+}
+
+- (void)emitEngineFocusChangedForTab:(const std::string&)tabId focused:(BOOL)focused {
+  if (self.eventSink == nil) {
+    return;
+  }
+  self.eventSink(@{
+    @"tabId" : TabIdString(tabId),
+    @"type" : @"engineFocusChanged",
+    @"focused" : @(focused),
+  });
+}
+
 - (void)browserCreated:(CefRefPtr<CefBrowser>)browser forTab:(const std::string&)tabId {
   _impl->BrowserCreated(tabId, browser);
 }
@@ -1422,6 +1668,20 @@ void TabClientHandler::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
 
 - (void)setBrowserFocus:(BOOL)focused forTab:(NSString*)tabId {
   _impl->SetBrowserFocus(tabId, focused);
+}
+
+- (BOOL)handlePermissionPromptForTab:(const std::string&)tabId
+                            promptId:(uint64_t)promptId
+                               origin:(NSString*)origin
+               requestedPermissions:(uint32_t)requestedPermissions
+                            callback:(CefRefPtr<CefPermissionPromptCallback>)callback {
+  return _impl->HandlePermissionPrompt(tabId, promptId, ToStdString(origin),
+                                       requestedPermissions, callback);
+}
+
+- (void)dismissPendingPermissionPrompt:(uint64_t)promptId
+                                result:(cef_permission_request_result_t)result {
+  _impl->DismissPendingPermissionPrompt(promptId, result);
 }
 
 - (BOOL)shouldBlockRequestUrl:(const std::string&)url isMainFrame:(BOOL)isMainFrame {
@@ -1528,6 +1788,39 @@ void TabClientHandler::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
     result(nil);
   } else if ([call.method isEqualToString:@"openDevTools"]) {
     [self.manager openDevTools:tabId];
+    result(nil);
+  } else if ([call.method isEqualToString:@"respondToPermissionPrompt"]) {
+    NSNumber* promptId = [arguments[@"promptId"] isKindOfClass:[NSNumber class]]
+                             ? arguments[@"promptId"]
+                             : nil;
+    NSNumber* allow =
+        [arguments[@"allow"] isKindOfClass:[NSNumber class]] ? arguments[@"allow"] : nil;
+    if (tabId == nil || promptId == nil || allow == nil) {
+      result([FlutterError errorWithCode:@"bad_args"
+                                 message:@"tabId, promptId, and allow are required."
+                                 details:nil]);
+      return;
+    }
+    [self.manager respondToPermissionPrompt:promptId.unsignedLongLongValue
+                                     forTab:tabId
+                                      allow:allow.boolValue];
+    result(nil);
+  } else if ([call.method isEqualToString:@"dismissPermissionPrompt"]) {
+    NSNumber* promptId = [arguments[@"promptId"] isKindOfClass:[NSNumber class]]
+                             ? arguments[@"promptId"]
+                             : nil;
+    if (tabId == nil || promptId == nil) {
+      result([FlutterError errorWithCode:@"bad_args"
+                                 message:@"tabId and promptId are required."
+                                 details:nil]);
+      return;
+    }
+    [self.manager dismissPermissionPrompt:promptId.unsignedLongLongValue forTab:tabId];
+    result(nil);
+  } else if ([call.method isEqualToString:@"syncPermissionDecisions"]) {
+    NSArray<NSDictionary*>* decisions =
+        [arguments[@"decisions"] isKindOfClass:[NSArray class]] ? arguments[@"decisions"] : @[];
+    [self.manager syncPermissionDecisions:decisions];
     result(nil);
   } else {
     result(FlutterMethodNotImplemented);

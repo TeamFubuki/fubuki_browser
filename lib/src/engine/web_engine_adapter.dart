@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../core/models/app_settings.dart';
+import '../core/models/origin_permission_decision.dart';
 
 abstract class WebEngineAdapter {
   Future<void> createTab(String tabId);
@@ -14,6 +15,11 @@ abstract class WebEngineAdapter {
   Future<void> stop(String tabId);
   Future<void> openDevTools(String tabId);
   Future<void> chooseDownloadPath(String tabId);
+  Future<void> respondToPermissionPrompt(
+      String tabId, int promptId, bool allow);
+  Future<void> dismissPermissionPrompt(String tabId, int promptId);
+  Future<void> syncPermissionDecisions(
+      List<OriginPermissionDecision> decisions);
   void updateSettings(AppSettings settings);
   Widget buildView(String tabId);
   Stream<WebEngineEvent> eventsFor(String tabId);
@@ -59,4 +65,22 @@ class PopupRequestedEvent extends WebEngineEvent {
 
   final String targetUrl;
   final String? frameName;
+}
+
+class PermissionPromptRequestedEvent extends WebEngineEvent {
+  const PermissionPromptRequestedEvent({
+    required this.promptId,
+    required this.origin,
+    required this.permission,
+  });
+
+  final int promptId;
+  final String origin;
+  final BrowserPermission permission;
+}
+
+class EngineFocusChangedEvent extends WebEngineEvent {
+  const EngineFocusChangedEvent({required this.focused});
+
+  final bool focused;
 }

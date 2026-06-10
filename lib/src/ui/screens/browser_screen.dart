@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/browser_controller.dart';
 import '../../core/models/app_settings.dart';
+import '../../core/models/origin_permission_decision.dart';
 import '../../core/models/browser_tab.dart';
 import '../localization/app_localizations.dart';
 import 'settings_screen.dart';
@@ -96,6 +97,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
     }
 
     final controller = context.read<BrowserController>();
+    if (controller.isActiveEngineFocused && !_addressFocusNode.hasFocus) {
+      return false;
+    }
     final settings = controller.settings ?? AppSettings.defaults();
     final isMacOS = Platform.isMacOS;
 
@@ -182,6 +186,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
     final colorScheme = Theme.of(context).colorScheme;
     final activeTab = controller.activeTab;
     final settings = controller.settings ?? AppSettings.defaults();
+    final activePermissionPrompt = controller.activePermissionPrompt;
     if (activeTab != null && _addressController.text != activeTab.url) {
       _addressController.text = activeTab.url;
       _addressController.selection = TextSelection.collapsed(
@@ -211,12 +216,14 @@ class _BrowserScreenState extends State<BrowserScreen> {
                 controller: controller,
                 settings: settings,
                 isMacOS: isMacOS,
+                activePermissionPrompt: activePermissionPrompt,
               )
             : _buildHorizontalLayout(
                 context,
                 controller: controller,
                 settings: settings,
                 isMacOS: isMacOS,
+                activePermissionPrompt: activePermissionPrompt,
               ),
       ),
     );
@@ -227,6 +234,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
     required BrowserController controller,
     required AppSettings settings,
     required bool isMacOS,
+    required PendingPermissionPromptView? activePermissionPrompt,
   }) {
     final l10n = AppLocalizations.of(context);
     final colorScheme = Theme.of(context).colorScheme;
@@ -314,6 +322,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
               activeTabId: controller.activeTabId,
               settings: settings,
               controller: controller,
+              permissionPrompt: activePermissionPrompt,
             ),
           ),
         ),
@@ -326,6 +335,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
     required BrowserController controller,
     required AppSettings settings,
     required bool isMacOS,
+    required PendingPermissionPromptView? activePermissionPrompt,
   }) {
     final l10n = AppLocalizations.of(context);
     final colorScheme = Theme.of(context).colorScheme;
@@ -405,6 +415,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
                           activeTabId: controller.activeTabId,
                           settings: settings,
                           controller: controller,
+                          permissionPrompt: activePermissionPrompt,
                         ),
                       ),
                     ),
@@ -434,21 +445,169 @@ class _BrowserSurface extends StatelessWidget {
     required this.activeTabId,
     required this.settings,
     required this.controller,
+    required this.permissionPrompt,
   });
 
   final List<BrowserTab> tabs;
   final String? activeTabId;
   final AppSettings settings;
   final BrowserController controller;
+  final PendingPermissionPromptView? permissionPrompt;
 
   @override
   Widget build(BuildContext context) {
-    return BrowserSurface(
-      tabs: tabs,
-      activeTabId: activeTabId,
-      settings: settings,
-      onSearch: controller.submitAddress,
-      engineViewBuilder: controller.buildEngineView,
+    return Column(
+      children: [
+        if (permissionPrompt != null) ...[
+          _PointerLockPermissionBanner(
+            prompt: permissionPrompt!,
+            onRespond: ({required bool allow, required bool remember}) {
+              return controller.respondToActivePermissionPrompt(
+                allow: allow,
+                remember: remember,
+              );
+            },
+          ),
+          const SizedBox(height: 8),
+        ],
+        Expanded(
+          child: BrowserSurface(
+            tabs: tabs,
+            activeTabId: activeTabId,
+            settings: settings,
+            onSearch: controller.submitAddress,
+            engineViewBuilder: controller.buildEngineView,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PointerLockPermissionBanner extends StatefulWidget {
+  const _PointerLockPermissionBanner({
+    required this.prompt,
+    required this.onRespond,
+  });
+
+  final PendingPermissionPromptView prompt;
+  final Future<void> Function({
+    required bool allow,
+    required bool remember,
+  }) onRespond;
+
+  @override
+  State<_PointerLockPermissionBanner> createState() =>
+      _PointerLockPermissionBannerState();
+}
+
+class _PointerLockPermissionBannerState
+    extends State<_PointerLockPermissionBanner> {
+  bool _rememberDecision = true;
+  bool _submitting = false;
+
+  @override
+  void didUpdateWidget(covariant _PointerLockPermissionBanner oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.prompt.promptId != widget.prompt.promptId) {
+      _rememberDecision = true;
+      _submitting = false;
+    }
+  }
+
+  Future<void> _respond(bool allow) async {
+    if (_submitting) {
+      return;
+    }
+    setState(() {
+      _submitting = true;
+    });
+    await widget.onRespond(allow: allow, remember: _rememberDecision);
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _submitting = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context).textTheme;
+    final label = switch (widget.prompt.permission) {
+      BrowserPermission.pointerLock => 'lock your pointer',
+    };
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.55),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            Icon(
+              Icons.videogame_asset_rounded,
+              color: colorScheme.primary,
+              size: 20,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '${widget.prompt.displayHost} wants to $label.',
+                    style: theme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Checkbox(
+                        value: _rememberDecision,
+                        onChanged: _submitting
+                            ? null
+                            : (value) {
+                                setState(() {
+                                  _rememberDecision = value ?? true;
+                                });
+                              },
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          'Remember this decision for this origin.',
+                          style: theme.bodySmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            TextButton(
+              onPressed: _submitting ? null : () => _respond(false),
+              child: const Text('Block'),
+            ),
+            const SizedBox(width: 8),
+            FilledButton(
+              onPressed: _submitting ? null : () => _respond(true),
+              child: const Text('Allow'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

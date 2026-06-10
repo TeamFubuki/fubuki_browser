@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/models/app_settings.dart';
+import '../../core/models/origin_permission_decision.dart';
 import '../web_engine_adapter.dart';
 
 class CefWebEngineAdapter implements WebEngineAdapter {
@@ -107,6 +108,43 @@ class CefWebEngineAdapter implements WebEngineAdapter {
 
   @override
   Future<void> chooseDownloadPath(String tabId) async {}
+
+  @override
+  Future<void> respondToPermissionPrompt(
+    String tabId,
+    int promptId,
+    bool allow,
+  ) {
+    return _invoke('respondToPermissionPrompt', <String, Object?>{
+      'tabId': tabId,
+      'promptId': promptId,
+      'allow': allow,
+    });
+  }
+
+  @override
+  Future<void> dismissPermissionPrompt(String tabId, int promptId) {
+    return _invoke('dismissPermissionPrompt', <String, Object?>{
+      'tabId': tabId,
+      'promptId': promptId,
+    });
+  }
+
+  @override
+  Future<void> syncPermissionDecisions(
+    List<OriginPermissionDecision> decisions,
+  ) {
+    return _invoke('syncPermissionDecisions', <String, Object?>{
+      'decisions': [
+        for (final decision in decisions)
+          <String, Object?>{
+            'origin': decision.origin,
+            'permission': decision.permission.storageKey,
+            'decision': decision.decision.storageKey,
+          },
+      ],
+    });
+  }
 
   @override
   void updateSettings(AppSettings settings) {
@@ -220,6 +258,27 @@ class CefWebEngineAdapter implements WebEngineAdapter {
           PopupRequestedEvent(
             targetUrl: event['targetUrl'] as String? ?? '',
             frameName: event['frameName'] as String?,
+          ),
+        );
+      case 'permissionPromptRequested':
+        final permission = BrowserPermission.fromStorageKey(
+          event['permission'] as String?,
+        );
+        final promptId = event['promptId'] as int?;
+        final origin = event['origin'] as String?;
+        if (permission != null && promptId != null && origin != null) {
+          _controllers[tabId]?.add(
+            PermissionPromptRequestedEvent(
+              promptId: promptId,
+              origin: origin,
+              permission: permission,
+            ),
+          );
+        }
+      case 'engineFocusChanged':
+        _controllers[tabId]?.add(
+          EngineFocusChangedEvent(
+            focused: event['focused'] as bool? ?? false,
           ),
         );
     }

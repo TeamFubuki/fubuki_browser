@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../core/models/app_settings.dart';
+import '../../core/models/origin_permission_decision.dart';
 import '../web_engine_adapter.dart';
 
 class DesktopWebviewWindowAdapter implements WebEngineAdapter {
@@ -124,6 +125,21 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
 
   @override
   Future<void> chooseDownloadPath(String tabId) async {}
+
+  @override
+  Future<void> respondToPermissionPrompt(
+    String tabId,
+    int promptId,
+    bool allow,
+  ) async {}
+
+  @override
+  Future<void> dismissPermissionPrompt(String tabId, int promptId) async {}
+
+  @override
+  Future<void> syncPermissionDecisions(
+    List<OriginPermissionDecision> decisions,
+  ) async {}
 
   @override
   void updateSettings(AppSettings settings) {}

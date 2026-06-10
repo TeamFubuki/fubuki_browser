@@ -11,6 +11,7 @@ import 'src/engine/desktop/desktop_webview_window_adapter.dart';
 import 'src/storage/app_database.dart';
 import 'src/storage/bookmark_repository.dart';
 import 'src/storage/history_repository.dart';
+import 'src/storage/origin_permission_repository.dart';
 import 'src/storage/settings_repository.dart';
 
 Future<void> main(List<String> args) async {
@@ -23,12 +24,14 @@ Future<void> main(List<String> args) async {
   final bookmarks = BookmarkRepository(database);
   final history = HistoryRepository(database);
   final settings = SettingsRepository(database);
+  final originPermissions = OriginPermissionRepository(database);
   final engine =
       Platform.isMacOS ? CefWebEngineAdapter() : DesktopWebviewWindowAdapter();
 
   final controller = BrowserController(
     bookmarkRepository: bookmarks,
     historyRepository: history,
+    originPermissionRepository: originPermissions,
     settingsRepository: settings,
     engineAdapter: engine,
   );

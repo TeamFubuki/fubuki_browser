@@ -1,30 +1,36 @@
 import 'dart:async';
+import 'dart:collection';
 
 import 'package:flutter/widgets.dart';
 
 import '../engine/web_engine_adapter.dart';
 import '../storage/bookmark_repository.dart';
 import '../storage/history_repository.dart';
+import '../storage/origin_permission_repository.dart';
 import '../storage/settings_repository.dart';
 import 'models/app_settings.dart';
 import 'models/bookmark.dart';
 import 'models/browser_tab.dart';
 import 'models/history_entry.dart';
+import 'models/origin_permission_decision.dart';
 import 'services/search_query_resolver.dart';
 
 class BrowserController extends ChangeNotifier {
   BrowserController({
     required BookmarkRepository bookmarkRepository,
     required HistoryRepository historyRepository,
+    required OriginPermissionRepository originPermissionRepository,
     required SettingsRepository settingsRepository,
     required WebEngineAdapter engineAdapter,
   })  : _bookmarkRepository = bookmarkRepository,
         _historyRepository = historyRepository,
+        _originPermissionRepository = originPermissionRepository,
         _settingsRepository = settingsRepository,
         _engineAdapter = engineAdapter;
 
   final BookmarkRepository _bookmarkRepository;
   final HistoryRepository _historyRepository;
+  final OriginPermissionRepository _originPermissionRepository;
   final SettingsRepository _settingsRepository;
   final WebEngineAdapter _engineAdapter;
 
@@ -34,15 +40,33 @@ class BrowserController extends ChangeNotifier {
   final Map<String, StreamSubscription<WebEngineEvent>> _subscriptions =
       <String, StreamSubscription<WebEngineEvent>>{};
   final Set<String> _closingTabIds = <String>{};
+  final Map<String, Queue<_PendingPermissionPrompt>> _permissionPromptQueues =
+      <String, Queue<_PendingPermissionPrompt>>{};
+  final Map<String, Map<BrowserPermission, PermissionDecision>>
+      _permissionDecisions =
+      <String, Map<BrowserPermission, PermissionDecision>>{};
 
   AppSettings? _settings;
   String? _activeTabId;
+  String? _focusedEngineTabId;
 
   List<BrowserTab> get tabs => List<BrowserTab>.unmodifiable(_tabs);
   List<Bookmark> get bookmarks => List<Bookmark>.unmodifiable(_bookmarks);
   List<HistoryEntry> get history => List<HistoryEntry>.unmodifiable(_history);
   AppSettings? get settings => _settings;
   String? get activeTabId => _activeTabId;
+  bool get isActiveEngineFocused => _focusedEngineTabId == _activeTabId;
+  PendingPermissionPromptView? get activePermissionPrompt {
+    final activeTabId = _activeTabId;
+    if (activeTabId == null) {
+      return null;
+    }
+    final queue = _permissionPromptQueues[activeTabId];
+    if (queue == null || queue.isEmpty) {
+      return null;
+    }
+    return PendingPermissionPromptView.fromPrompt(queue.first);
+  }
 
   BrowserTab? get activeTab {
     for (final tab in _tabs) {
@@ -55,8 +79,12 @@ class BrowserController extends ChangeNotifier {
 
   Future<void> initialize() async {
     _settings = await _settingsRepository.load();
+    final savedPermissionDecisions =
+        await _originPermissionRepository.listAll();
+    _hydratePermissionDecisions(savedPermissionDecisions);
     final effectiveSettings = _settings ?? AppSettings.defaults();
     _engineAdapter.updateSettings(effectiveSettings);
+    await _engineAdapter.syncPermissionDecisions(savedPermissionDecisions);
     _bookmarks
       ..clear()
       ..addAll(await _bookmarkRepository.listAll());
@@ -127,18 +155,67 @@ class BrowserController extends ChangeNotifier {
         'closeTab state updated tab=$tabId nextActive=$_activeTabId count=${_tabs.length}',
       );
 
+      await _dismissPermissionPromptsForTab(tabId);
       await _subscriptions.remove(tabId)?.cancel();
       _debugLog('closeTab subscription cancelled tab=$tabId');
 
       await _engineAdapter.closeTab(tabId);
       _debugLog('closeTab engine close completed tab=$tabId');
     } finally {
+      if (_focusedEngineTabId == tabId) {
+        _focusedEngineTabId = null;
+      }
       _closingTabIds.remove(tabId);
     }
   }
 
   Future<void> setActiveTab(String tabId) async {
     _activeTabId = tabId;
+    notifyListeners();
+  }
+
+  Future<void> respondToActivePermissionPrompt({
+    required bool allow,
+    required bool remember,
+  }) async {
+    final activeTabId = _activeTabId;
+    if (activeTabId == null) {
+      return;
+    }
+    final queue = _permissionPromptQueues[activeTabId];
+    if (queue == null || queue.isEmpty) {
+      return;
+    }
+
+    final prompt = queue.removeFirst();
+    if (remember) {
+      final decision =
+          allow ? PermissionDecision.allow : PermissionDecision.deny;
+      await _originPermissionRepository.setPermissionDecision(
+        prompt.origin,
+        prompt.permission,
+        decision,
+      );
+      _permissionDecisions.putIfAbsent(
+        prompt.origin,
+        () => <BrowserPermission, PermissionDecision>{},
+      )[prompt.permission] = decision;
+      await _engineAdapter.syncPermissionDecisions(
+        _flattenPermissionDecisions(),
+      );
+    }
+
+    _debugLog(
+      'permission prompt responded tab=$activeTabId origin=${prompt.origin} allow=$allow remember=$remember',
+    );
+    await _engineAdapter.respondToPermissionPrompt(
+      activeTabId,
+      prompt.promptId,
+      allow,
+    );
+    if (queue.isEmpty) {
+      _permissionPromptQueues.remove(activeTabId);
+    }
     notifyListeners();
   }
 
@@ -351,6 +428,12 @@ class BrowserController extends ChangeNotifier {
             ),
           );
         }
+      case PermissionPromptRequestedEvent():
+        unawaited(_handlePermissionPromptRequested(tabId, event));
+      case EngineFocusChangedEvent():
+        _focusedEngineTabId = event.focused
+            ? tabId
+            : (_focusedEngineTabId == tabId ? null : _focusedEngineTabId);
     }
     notifyListeners();
   }
@@ -375,4 +458,116 @@ class BrowserController extends ChangeNotifier {
   void _debugLog(String message) {
     debugPrint('[BrowserController] $message');
   }
+
+  Future<void> _handlePermissionPromptRequested(
+    String tabId,
+    PermissionPromptRequestedEvent event,
+  ) async {
+    final persistedDecision =
+        _permissionDecisions[event.origin]?[event.permission];
+    if (persistedDecision != null) {
+      final allow = persistedDecision == PermissionDecision.allow;
+      _debugLog(
+        'permission prompt auto-resolved tab=$tabId origin=${event.origin} allow=$allow',
+      );
+      await _engineAdapter.respondToPermissionPrompt(
+          tabId, event.promptId, allow);
+      return;
+    }
+
+    final queue = _permissionPromptQueues.putIfAbsent(
+      tabId,
+      () => Queue<_PendingPermissionPrompt>(),
+    );
+    queue.add(
+      _PendingPermissionPrompt(
+        promptId: event.promptId,
+        origin: event.origin,
+        permission: event.permission,
+      ),
+    );
+    _debugLog(
+      'permission prompt queued tab=$tabId origin=${event.origin} depth=${queue.length}',
+    );
+    notifyListeners();
+  }
+
+  Future<void> _dismissPermissionPromptsForTab(String tabId) async {
+    final queue = _permissionPromptQueues.remove(tabId);
+    if (queue == null) {
+      return;
+    }
+    while (queue.isNotEmpty) {
+      final prompt = queue.removeFirst();
+      await _engineAdapter.dismissPermissionPrompt(tabId, prompt.promptId);
+    }
+  }
+
+  void _hydratePermissionDecisions(List<OriginPermissionDecision> decisions) {
+    _permissionDecisions.clear();
+    for (final decision in decisions) {
+      _permissionDecisions.putIfAbsent(
+        decision.origin,
+        () => <BrowserPermission, PermissionDecision>{},
+      )[decision.permission] = decision.decision;
+    }
+  }
+
+  List<OriginPermissionDecision> _flattenPermissionDecisions() {
+    final decisions = <OriginPermissionDecision>[];
+    for (final originEntry in _permissionDecisions.entries) {
+      for (final permissionEntry in originEntry.value.entries) {
+        decisions.add(
+          OriginPermissionDecision(
+            origin: originEntry.key,
+            permission: permissionEntry.key,
+            decision: permissionEntry.value,
+            updatedAt: DateTime.now().toUtc(),
+          ),
+        );
+      }
+    }
+    return decisions;
+  }
+}
+
+class PendingPermissionPromptView {
+  const PendingPermissionPromptView({
+    required this.promptId,
+    required this.origin,
+    required this.permission,
+  });
+
+  final int promptId;
+  final String origin;
+  final BrowserPermission permission;
+
+  String get displayHost {
+    final uri = Uri.tryParse(origin);
+    if (uri == null || uri.host.isEmpty) {
+      return origin;
+    }
+    return uri.hasPort ? '${uri.host}:${uri.port}' : uri.host;
+  }
+
+  factory PendingPermissionPromptView.fromPrompt(
+      _PendingPermissionPrompt prompt) {
+    return PendingPermissionPromptView(
+      promptId: prompt.promptId,
+      origin: prompt.origin,
+      permission: prompt.permission,
+    );
+  }
+}
+
+class _PendingPermissionPrompt {
+  const _PendingPermissionPrompt({
+    required this.promptId,
+    required this.origin,
+    required this.permission,
+  });
+
+  final int promptId;
+  final String origin;
+  final BrowserPermission permission;
 }

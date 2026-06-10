@@ -7,10 +7,12 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 
 import 'package:fubuki_browser/src/core/browser_controller.dart';
 import 'package:fubuki_browser/src/core/models/app_settings.dart';
+import 'package:fubuki_browser/src/core/models/origin_permission_decision.dart';
 import 'package:fubuki_browser/src/engine/web_engine_adapter.dart';
 import 'package:fubuki_browser/src/storage/app_database.dart';
 import 'package:fubuki_browser/src/storage/bookmark_repository.dart';
 import 'package:fubuki_browser/src/storage/history_repository.dart';
+import 'package:fubuki_browser/src/storage/origin_permission_repository.dart';
 import 'package:fubuki_browser/src/storage/settings_repository.dart';
 
 void main() {
@@ -38,6 +40,7 @@ void main() {
       final controller = BrowserController(
         bookmarkRepository: BookmarkRepository(database),
         historyRepository: HistoryRepository(database),
+        originPermissionRepository: OriginPermissionRepository(database),
         settingsRepository: SettingsRepository(database),
         engineAdapter: engine,
       );
@@ -119,6 +122,7 @@ void main() {
       final controller = BrowserController(
         bookmarkRepository: BookmarkRepository(database),
         historyRepository: HistoryRepository(database),
+        originPermissionRepository: OriginPermissionRepository(database),
         settingsRepository: SettingsRepository(database),
         engineAdapter: engine,
       );
@@ -228,6 +232,13 @@ class _FakeWebEngineAdapter implements WebEngineAdapter {
   Future<void> openDevTools(String tabId) async {}
 
   @override
+  Future<void> respondToPermissionPrompt(
+    String tabId,
+    int promptId,
+    bool allow,
+  ) async {}
+
+  @override
   Future<void> reload(String tabId) async {}
 
   @override
@@ -235,6 +246,14 @@ class _FakeWebEngineAdapter implements WebEngineAdapter {
 
   @override
   Future<void> chooseDownloadPath(String tabId) async {}
+
+  @override
+  Future<void> dismissPermissionPrompt(String tabId, int promptId) async {}
+
+  @override
+  Future<void> syncPermissionDecisions(
+    List<OriginPermissionDecision> decisions,
+  ) async {}
 
   @override
   void updateSettings(AppSettings settings) {}
