@@ -52,6 +52,8 @@ jobs:
             ninja-build \
             pkg-config \
             libgtk-3-dev \
+            libwebkit2gtk-4.1-dev \
+            libsoup-3.0-dev \
             liblzma-dev \
             libsecret-1-dev \
             libx11-dev \
@@ -133,6 +135,8 @@ jobs:
             ninja-build \
             pkg-config \
             libgtk-3-dev \
+            libwebkit2gtk-4.1-dev \
+            libsoup-3.0-dev \
             liblzma-dev \
             libsecret-1-dev \
             libx11-dev \
@@ -159,6 +163,43 @@ jobs:
         with:
           channel: ${{ env.FLUTTER_CHANNEL }}
           cache: true
+
+      - name: Install macOS CEF runtime
+        if: matrix.platform == 'macos'
+        shell: bash
+        run: |
+          CEF_VERSION='148.0.9+g0d9d52a+chromium-148.0.7778.180'
+          CEF_TARBALL="cef_binary_${CEF_VERSION}_macosarm64_minimal.tar.bz2"
+          CEF_URL="https://cef-builds.spotifycdn.com/${CEF_TARBALL}"
+          CEF_ROOT="third_party/cef/macos_arm64"
+
+          if [ -d "${CEF_ROOT}/Release/Chromium Embedded Framework.framework" ]; then
+            echo "CEF runtime already present."
+            exit 0
+          fi
+
+          temp_dir="$(mktemp -d)"
+          cleanup() {
+            rm -rf "${temp_dir}"
+          }
+          trap cleanup EXIT
+
+          mkdir -p "${temp_dir}" "third_party/cef"
+          curl -L --fail --retry 3 -o "${temp_dir}/${CEF_TARBALL}" "${CEF_URL}"
+          tar -xjf "${temp_dir}/${CEF_TARBALL}" -C "${temp_dir}"
+
+          extracted_dir="${temp_dir}/${CEF_TARBALL%.tar.bz2}"
+          if [ ! -d "${extracted_dir}" ]; then
+            extracted_dir="$(find "${temp_dir}" -mindepth 1 -maxdepth 1 -type d -name 'cef_binary_*_macosarm64' | head -n 1)"
+          fi
+
+          if [ -z "${extracted_dir}" ] || [ ! -d "${extracted_dir}" ]; then
+            echo "::error::Failed to locate the extracted CEF runtime."
+            exit 1
+          fi
+
+          rm -rf "${CEF_ROOT}"
+          mv "${extracted_dir}" "${CEF_ROOT}"
 
       - name: Enable desktop target
         run: flutter config --enable-${{ matrix.platform }}-desktop
