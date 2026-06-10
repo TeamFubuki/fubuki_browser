@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../../core/models/app_settings.dart';
 import '../web_engine_adapter.dart';
 
 class DesktopWebviewWindowAdapter implements WebEngineAdapter {
@@ -14,7 +15,8 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
       <String, StreamController<WebEngineEvent>>{};
   final Map<String, Webview> _sessions = <String, Webview>{};
   final Map<String, _WindowTabState> _tabStates = <String, _WindowTabState>{};
-  final Map<String, VoidCallback> _navigationListeners = <String, VoidCallback>{};
+  final Map<String, VoidCallback> _navigationListeners =
+      <String, VoidCallback>{};
 
   String? _windowsUserDataFolder;
 
@@ -122,6 +124,9 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
 
   @override
   Future<void> chooseDownloadPath(String tabId) async {}
+
+  @override
+  void updateSettings(AppSettings settings) {}
 
   @override
   Widget buildView(String tabId) {

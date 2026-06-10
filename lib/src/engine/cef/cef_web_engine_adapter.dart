@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/models/app_settings.dart';
 import '../web_engine_adapter.dart';
 
 class CefWebEngineAdapter implements WebEngineAdapter {
@@ -25,12 +26,14 @@ class CefWebEngineAdapter implements WebEngineAdapter {
 
   final Map<String, StreamController<WebEngineEvent>> _controllers =
       <String, StreamController<WebEngineEvent>>{};
-  final Map<String, _EngineViewState> _viewStates = <String, _EngineViewState>{};
+  final Map<String, _EngineViewState> _viewStates =
+      <String, _EngineViewState>{};
 
   StreamSubscription<dynamic>? _eventSubscription;
 
   @override
   Future<void> createTab(String tabId) async {
+    debugPrint('[CefWebEngineAdapter] createTab tab=$tabId');
     _controllers.putIfAbsent(
       tabId,
       () => StreamController<WebEngineEvent>.broadcast(),
@@ -51,6 +54,7 @@ class CefWebEngineAdapter implements WebEngineAdapter {
 
   @override
   Future<void> closeTab(String tabId) async {
+    debugPrint('[CefWebEngineAdapter] closeTab requested tab=$tabId');
     if (Platform.isMacOS) {
       await _invoke('closeTab', <String, Object?>{'tabId': tabId});
     }
@@ -58,6 +62,7 @@ class CefWebEngineAdapter implements WebEngineAdapter {
     _viewStates.remove(tabId);
     final controller = _controllers.remove(tabId);
     await controller?.close();
+    debugPrint('[CefWebEngineAdapter] closeTab completed tab=$tabId');
   }
 
   @override
@@ -102,6 +107,13 @@ class CefWebEngineAdapter implements WebEngineAdapter {
 
   @override
   Future<void> chooseDownloadPath(String tabId) async {}
+
+  @override
+  void updateSettings(AppSettings settings) {
+    if (!Platform.isMacOS) {
+      return;
+    }
+  }
 
   @override
   Widget buildView(String tabId) {
@@ -172,6 +184,7 @@ class CefWebEngineAdapter implements WebEngineAdapter {
     if (tabId == null || type == null) {
       return;
     }
+    debugPrint('[CefWebEngineAdapter] nativeEvent type=$type tab=$tabId');
 
     switch (type) {
       case 'pageMetadataChanged':
@@ -179,6 +192,7 @@ class CefWebEngineAdapter implements WebEngineAdapter {
           PageMetadataChangedEvent(
             title: event['title'] as String?,
             url: event['url'] as String?,
+            faviconUrl: event['faviconUrl'] as String?,
           ),
         );
       case 'loadStateChanged':
@@ -199,6 +213,13 @@ class CefWebEngineAdapter implements WebEngineAdapter {
             code: event['code'] as int? ?? -1,
             errorText: event['errorText'] as String? ?? 'Unknown CEF error.',
             failedUrl: event['failedUrl'] as String?,
+          ),
+        );
+      case 'popupRequested':
+        _controllers[tabId]?.add(
+          PopupRequestedEvent(
+            targetUrl: event['targetUrl'] as String? ?? '',
+            frameName: event['frameName'] as String?,
           ),
         );
     }

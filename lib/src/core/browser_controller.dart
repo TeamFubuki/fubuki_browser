@@ -33,6 +33,7 @@ class BrowserController extends ChangeNotifier {
   final List<HistoryEntry> _history = <HistoryEntry>[];
   final Map<String, StreamSubscription<WebEngineEvent>> _subscriptions =
       <String, StreamSubscription<WebEngineEvent>>{};
+  final Set<String> _closingTabIds = <String>{};
 
   AppSettings? _settings;
   String? _activeTabId;
@@ -55,6 +56,7 @@ class BrowserController extends ChangeNotifier {
   Future<void> initialize() async {
     _settings = await _settingsRepository.load();
     final effectiveSettings = _settings ?? AppSettings.defaults();
+    _engineAdapter.updateSettings(effectiveSettings);
     _bookmarks
       ..clear()
       ..addAll(await _bookmarkRepository.listAll());
@@ -65,7 +67,9 @@ class BrowserController extends ChangeNotifier {
     if (_tabs.isEmpty) {
       await openNewTab(
         makeActive: true,
-        initialUrl: effectiveSettings.homepage,
+        initialUrl: effectiveSettings.usesFubukiStart
+            ? null
+            : effectiveSettings.resolvedHomepageUrl,
       );
     } else {
       notifyListeners();
@@ -73,7 +77,10 @@ class BrowserController extends ChangeNotifier {
   }
 
   Future<void> openNewTab({bool makeActive = true, String? initialUrl}) async {
-    final tab = BrowserTab.create();
+    final settings = _settings ?? AppSettings.defaults();
+    final resolvedInitialUrl = initialUrl ??
+        (settings.usesFubukiStart ? null : settings.resolvedHomepageUrl);
+    final tab = BrowserTab.create(homepage: resolvedInitialUrl);
     _tabs.add(tab);
     await _engineAdapter.createTab(tab.id);
     _subscriptions[tab.id] = _engineAdapter.eventsFor(tab.id).listen(
@@ -83,22 +90,51 @@ class BrowserController extends ChangeNotifier {
       _activeTabId = tab.id;
     }
     notifyListeners();
-    if (initialUrl != null && initialUrl.isNotEmpty) {
-      await loadInTab(tab.id, initialUrl);
+    if (resolvedInitialUrl != null && resolvedInitialUrl.isNotEmpty) {
+      await loadInTab(tab.id, resolvedInitialUrl);
     }
   }
 
   Future<void> closeTab(String tabId) async {
+    _debugLog(
+      'closeTab requested tab=$tabId active=$_activeTabId count=${_tabs.length}',
+    );
     if (_tabs.length == 1) {
+      _debugLog('closeTab ignored because this is the last tab');
       return;
     }
-    _tabs.removeWhere((tab) => tab.id == tabId);
-    await _subscriptions.remove(tabId)?.cancel();
-    await _engineAdapter.closeTab(tabId);
-    if (_activeTabId == tabId) {
-      _activeTabId = _tabs.isEmpty ? null : _tabs.last.id;
+    final tabIndex = _tabs.indexWhere((tab) => tab.id == tabId);
+    if (tabIndex == -1) {
+      _debugLog('closeTab ignored because tab was not found');
+      return;
     }
-    notifyListeners();
+    if (!_closingTabIds.add(tabId)) {
+      _debugLog('closeTab ignored because tab is already closing');
+      return;
+    }
+
+    try {
+      final wasActiveTab = _activeTabId == tabId;
+      final replacementIndex = tabIndex == 0 ? 0 : tabIndex - 1;
+      _tabs.removeAt(tabIndex);
+
+      if (wasActiveTab) {
+        _activeTabId = _tabs[replacementIndex].id;
+      }
+
+      notifyListeners();
+      _debugLog(
+        'closeTab state updated tab=$tabId nextActive=$_activeTabId count=${_tabs.length}',
+      );
+
+      await _subscriptions.remove(tabId)?.cancel();
+      _debugLog('closeTab subscription cancelled tab=$tabId');
+
+      await _engineAdapter.closeTab(tabId);
+      _debugLog('closeTab engine close completed tab=$tabId');
+    } finally {
+      _closingTabIds.remove(tabId);
+    }
   }
 
   Future<void> setActiveTab(String tabId) async {
@@ -124,9 +160,13 @@ class BrowserController extends ChangeNotifier {
       tabId,
       (tab) => tab.copyWith(
         url: url,
+        faviconUrl: '',
         isLoading: true,
         progress: 0,
         showNewTabPage: false,
+        errorText: null,
+        failedUrl: null,
+        errorCode: null,
       ),
     );
     await _engineAdapter.loadUrl(tabId, url);
@@ -181,6 +221,61 @@ class BrowserController extends ChangeNotifier {
   Future<void> updateSettings(AppSettings next) async {
     _settings = next;
     await _settingsRepository.save(next);
+    _engineAdapter.updateSettings(next);
+    notifyListeners();
+  }
+
+  Future<void> openSettingsHome() async {
+    final settings = _settings ?? AppSettings.defaults();
+    if (settings.usesFubukiStart) {
+      final active = activeTab;
+      if (active == null) {
+        await openNewTab(makeActive: true);
+        return;
+      }
+      _updateTab(
+        active.id,
+        (tab) => tab.copyWith(
+          url: '',
+          faviconUrl: '',
+          isLoading: false,
+          progress: 0,
+          showNewTabPage: true,
+          title: 'New Tab',
+        ),
+      );
+      notifyListeners();
+      return;
+    }
+    final homepageUrl = settings.resolvedHomepageUrl;
+    final active = activeTab;
+    if (active != null && active.url == homepageUrl) {
+      return;
+    }
+    if (active == null) {
+      await openNewTab(makeActive: true, initialUrl: homepageUrl);
+      return;
+    }
+    await loadInTab(active.id, homepageUrl);
+  }
+
+  Future<void> activateAdjacentTab({required bool forward}) async {
+    if (_tabs.isEmpty || _activeTabId == null) {
+      return;
+    }
+    final currentIndex = _tabs.indexWhere((tab) => tab.id == _activeTabId);
+    if (currentIndex == -1) {
+      return;
+    }
+    final offset = forward ? 1 : -1;
+    final nextIndex = (currentIndex + offset) % _tabs.length;
+    _activeTabId = _tabs[nextIndex < 0 ? _tabs.length - 1 : nextIndex].id;
+    notifyListeners();
+  }
+
+  Future<void> clearHistory() async {
+    await _historyRepository.clear();
+    _history.clear();
     notifyListeners();
   }
 
@@ -209,10 +304,16 @@ class BrowserController extends ChangeNotifier {
       case PageMetadataChangedEvent():
         _updateTab(
           tabId,
-          (tab) => tab.copyWith(
-            title: event.title ?? tab.title,
-            url: event.url ?? tab.url,
-          ),
+          (tab) {
+            final urlChanged = event.url != null && event.url != tab.url;
+
+            return tab.copyWith(
+              title: event.title ?? tab.title,
+              url: event.url ?? tab.url,
+              faviconUrl:
+                  event.faviconUrl ?? (urlChanged ? '' : tab.faviconUrl),
+            );
+          },
         );
       case LoadStateChangedEvent():
         _updateTab(
@@ -230,7 +331,26 @@ class BrowserController extends ChangeNotifier {
           }
         }
       case LoadErrorEvent():
-        return;
+        _updateTab(
+          tabId,
+          (tab) => tab.copyWith(
+            isLoading: false,
+            progress: 0,
+            showNewTabPage: false,
+            errorText: event.errorText,
+            failedUrl: event.failedUrl ?? tab.url,
+            errorCode: event.code,
+          ),
+        );
+      case PopupRequestedEvent():
+        if (event.targetUrl.trim().isNotEmpty) {
+          unawaited(
+            openNewTab(
+              makeActive: true,
+              initialUrl: event.targetUrl,
+            ),
+          );
+        }
     }
     notifyListeners();
   }
@@ -250,5 +370,9 @@ class BrowserController extends ChangeNotifier {
     }
     _engineAdapter.dispose();
     super.dispose();
+  }
+
+  void _debugLog(String message) {
+    debugPrint('[BrowserController] $message');
   }
 }

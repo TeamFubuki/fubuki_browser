@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
+import '../core/models/app_settings.dart';
+
 abstract class WebEngineAdapter {
   Future<void> createTab(String tabId);
   Future<void> closeTab(String tabId);
@@ -12,6 +14,7 @@ abstract class WebEngineAdapter {
   Future<void> stop(String tabId);
   Future<void> openDevTools(String tabId);
   Future<void> chooseDownloadPath(String tabId);
+  void updateSettings(AppSettings settings);
   Widget buildView(String tabId);
   Stream<WebEngineEvent> eventsFor(String tabId);
   void dispose();
@@ -22,10 +25,11 @@ sealed class WebEngineEvent {
 }
 
 class PageMetadataChangedEvent extends WebEngineEvent {
-  const PageMetadataChangedEvent({this.title, this.url});
+  const PageMetadataChangedEvent({this.title, this.url, this.faviconUrl});
 
   final String? title;
   final String? url;
+  final String? faviconUrl;
 }
 
 class LoadStateChangedEvent extends WebEngineEvent {
@@ -45,4 +49,14 @@ class LoadErrorEvent extends WebEngineEvent {
   final int code;
   final String errorText;
   final String? failedUrl;
+}
+
+class PopupRequestedEvent extends WebEngineEvent {
+  const PopupRequestedEvent({
+    required this.targetUrl,
+    this.frameName,
+  });
+
+  final String targetUrl;
+  final String? frameName;
 }

@@ -8,64 +8,129 @@ class TabStrip extends StatelessWidget {
     required this.tabs,
     required this.activeTabId,
     required this.leadingInset,
+    required this.vertical,
+    required this.newTabLabel,
     required this.onAddTab,
     required this.onCloseTab,
     required this.onSelectTab,
-    required this.onOpenMenu,
   });
 
   final List<BrowserTab> tabs;
   final String? activeTabId;
   final double leadingInset;
+  final bool vertical;
+  final String newTabLabel;
   final VoidCallback onAddTab;
   final ValueChanged<String> onCloseTab;
   final ValueChanged<String> onSelectTab;
-  final VoidCallback onOpenMenu;
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: const Color(0xFFDCE4EE),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFD6DDE7)),
-      ),
-      child: SizedBox(
-        height: 50,
-        child: Row(
-          children: [
-            SizedBox(width: leadingInset),
-            Expanded(
-              child: ListView.separated(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                scrollDirection: Axis.horizontal,
-                itemCount: tabs.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 6),
-                itemBuilder: (context, index) {
-                  final tab = tabs[index];
-                  return _TabItem(
-                    tab: tab,
-                    index: index,
-                    selected: tab.id == activeTabId,
-                    onTap: () => onSelectTab(tab.id),
-                    onClose: () => onCloseTab(tab.id),
-                    label: _tabLabel(tab, index),
-                  );
-                },
-              ),
-            ),
-            _ChromeTopButton(
-              icon: Icons.add_rounded,
-              onPressed: onAddTab,
-            ),
-            _ChromeTopButton(
-              icon: Icons.menu_rounded,
-              onPressed: onOpenMenu,
-            ),
-            const SizedBox(width: 10),
-          ],
+        color: colorScheme.surface.withValues(alpha: 0.68),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.42),
         ),
+      ),
+      child: vertical ? _buildVertical(context) : _buildHorizontal(context),
+    );
+  }
+
+  Widget _buildHorizontal(BuildContext context) {
+    return SizedBox(
+      height: 50,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          SizedBox(width: leadingInset),
+          Expanded(
+            child: ListView.separated(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              scrollDirection: Axis.horizontal,
+              itemCount: tabs.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 4),
+              itemBuilder: (context, index) {
+                final tab = tabs[index];
+                return _TabItem(
+                  tab: tab,
+                  selected: tab.id == activeTabId,
+                  vertical: false,
+                  onTap: () => onSelectTab(tab.id),
+                  onClose: () => onCloseTab(tab.id),
+                  label: _tabLabel(tab, index),
+                );
+              },
+            ),
+          ),
+          _ChromeTopButton(
+            icon: Icons.add_rounded,
+            tooltip: newTabLabel,
+            onPressed: onAddTab,
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildVertical(BuildContext context) {
+    return SizedBox(
+      width: 236,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 10, 10, 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: onAddTab,
+                    icon: const Icon(Icons.add_rounded, size: 16),
+                    label: Text(newTabLabel),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(38),
+                      elevation: 0,
+                      backgroundColor: Theme.of(context)
+                          .colorScheme
+                          .surfaceContainerLow
+                          .withValues(alpha: 0.9),
+                      foregroundColor: Theme.of(context).colorScheme.onSurface,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      textStyle: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: ListView.separated(
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
+              itemCount: tabs.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 4),
+              itemBuilder: (context, index) {
+                final tab = tabs[index];
+                return _TabItem(
+                  tab: tab,
+                  selected: tab.id == activeTabId,
+                  vertical: true,
+                  onTap: () => onSelectTab(tab.id),
+                  onClose: () => onCloseTab(tab.id),
+                  label: _tabLabel(tab, index),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -73,7 +138,7 @@ class TabStrip extends StatelessWidget {
   String _tabLabel(BrowserTab tab, int index) {
     final title = tab.title.trim();
     if (title.isEmpty || title == 'New Tab') {
-      return 'Tab ${index + 1}';
+      return '${newTabLabel.isEmpty ? 'Tab' : newTabLabel} ${index + 1}';
     }
     return title;
   }
@@ -82,39 +147,54 @@ class TabStrip extends StatelessWidget {
 class _ChromeTopButton extends StatelessWidget {
   const _ChromeTopButton({
     required this.icon,
+    required this.tooltip,
     required this.onPressed,
   });
 
   final IconData icon;
+  final String tooltip;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return IconButton(
       onPressed: onPressed,
-      icon: Icon(icon, size: 20),
+      tooltip: tooltip,
+      visualDensity: VisualDensity.compact,
+      padding: EdgeInsets.zero,
+      icon: Icon(icon, size: 18),
       style: ButtonStyle(
-        minimumSize: WidgetStateProperty.all(const Size(38, 38)),
+        minimumSize: WidgetStateProperty.all(const Size(34, 34)),
+        maximumSize: WidgetStateProperty.all(const Size(34, 34)),
         shape: WidgetStateProperty.all(
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(19)),
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         ),
         foregroundColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.pressed)) {
-            return const Color(0xFF0F172A);
+            return colorScheme.onSurface;
           }
-          return const Color(0xFF526071);
+          return colorScheme.onSurfaceVariant;
         }),
         backgroundColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.pressed)) {
-            return const Color(0xFFD5DDE8);
+            return colorScheme.surfaceContainerHighest.withValues(alpha: 0.92);
           }
           if (states.contains(WidgetState.hovered) ||
               states.contains(WidgetState.focused)) {
-            return const Color(0xFFF8FAFC);
+            return colorScheme.surface.withValues(alpha: 0.92);
           }
           return Colors.transparent;
         }),
-        overlayColor: WidgetStateProperty.all(const Color(0x140F172A)),
+        side: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.focused)) {
+            return BorderSide(color: colorScheme.primary, width: 1.1);
+          }
+          return BorderSide.none;
+        }),
+        overlayColor: WidgetStateProperty.all(
+          colorScheme.shadow.withValues(alpha: 0.06),
+        ),
       ),
     );
   }
@@ -123,16 +203,16 @@ class _ChromeTopButton extends StatelessWidget {
 class _TabItem extends StatefulWidget {
   const _TabItem({
     required this.tab,
-    required this.index,
     required this.selected,
+    required this.vertical,
     required this.onTap,
     required this.onClose,
     required this.label,
   });
 
   final BrowserTab tab;
-  final int index;
   final bool selected;
+  final bool vertical;
   final VoidCallback onTap;
   final VoidCallback onClose;
   final String label;
@@ -143,16 +223,25 @@ class _TabItem extends StatefulWidget {
 
 class _TabItemState extends State<_TabItem> {
   bool _hovered = false;
+  bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     final selected = widget.selected;
+    final baseSurface = colorScheme.surfaceContainerHigh;
     final backgroundColor = selected
-        ? const Color(0xFFFFFFFF)
-        : (_hovered ? const Color(0xFFE9EEF5) : const Color(0xD7D6DDE7));
-    final borderColor = selected
-        ? const Color(0xFFC8D4E5)
-        : (_hovered ? const Color(0xFFD3DCE8) : Colors.transparent);
+        ? colorScheme.surface.withValues(alpha: 0.94)
+        : (_hovered || _focused
+            ? colorScheme.surface.withValues(alpha: 0.72)
+            : baseSurface.withValues(alpha: 0.54));
+    final borderColor = _focused
+        ? colorScheme.primary
+        : selected
+            ? colorScheme.outlineVariant.withValues(alpha: 0.54)
+            : (_hovered
+                ? colorScheme.outlineVariant.withValues(alpha: 0.42)
+                : Colors.transparent);
 
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
@@ -160,100 +249,141 @@ class _TabItemState extends State<_TabItem> {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
         curve: Curves.easeOut,
-        width: 236,
+        width: widget.vertical ? double.infinity : 220,
+        height: widget.vertical ? 50 : double.infinity,
         margin: const EdgeInsets.symmetric(vertical: 1),
         decoration: BoxDecoration(
           color: backgroundColor,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(11),
           border: Border.all(color: borderColor),
-          boxShadow: selected
-              ? const [
-                  BoxShadow(
-                    color: Color(0x160F172A),
-                    blurRadius: 10,
-                    offset: Offset(0, 3),
-                  ),
-                ]
-              : null,
         ),
         child: Stack(
+          fit: StackFit.expand,
           children: [
             Material(
               color: Colors.transparent,
               child: InkWell(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(11),
                 onTap: widget.onTap,
+                onFocusChange: (focused) {
+                  if (_focused != focused) {
+                    setState(() => _focused = focused);
+                  }
+                },
                 child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 1),
-                  child: Row(
-                    children: [
-                      if (widget.tab.isLoading)
-                        const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Color(0xFF526071),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Align(
+                    alignment: Alignment.center,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        if (widget.tab.isLoading)
+                          const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Color(0xFF526071),
+                            ),
+                          )
+                        else
+                          _TabFavicon(
+                            faviconUrl: widget.tab.faviconUrl,
+                            selected: selected,
                           ),
-                        )
-                      else
-                        Icon(
-                          Icons.public,
-                          size: 16,
-                          color: selected
-                              ? const Color(0xFF2563EB)
-                              : const Color(0xFF526071),
-                        ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          widget.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontWeight:
-                                selected ? FontWeight.w600 : FontWeight.w500,
-                            color: const Color(0xFF172033),
-                            fontSize: 13,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      InkWell(
-                        borderRadius: BorderRadius.circular(999),
-                        onTap: widget.onClose,
-                        child: Padding(
-                          padding: const EdgeInsets.all(4),
-                          child: Icon(
-                            Icons.close_rounded,
-                            size: 16,
-                            color: _hovered || selected
-                                ? const Color(0xFF3B4758)
-                                : const Color(0xFF6B7280),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            widget.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.left,
+                            strutStyle: const StrutStyle(
+                              fontSize: 13,
+                              height: 1.1,
+                              leading: 0,
+                              forceStrutHeight: true,
+                            ),
+                            style: TextStyle(
+                              fontWeight:
+                                  selected ? FontWeight.w600 : FontWeight.w500,
+                              color: colorScheme.onSurface,
+                              fontSize: 13,
+                              height: 1.15,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 4),
+                        InkWell(
+                          borderRadius: BorderRadius.circular(999),
+                          onTap: widget.onClose,
+                          child: Padding(
+                            padding: const EdgeInsets.all(5),
+                            child: Icon(
+                              Icons.close_rounded,
+                              size: 16,
+                              color: _hovered || selected
+                                  ? colorScheme.onSurface
+                                  : colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-            if (selected)
+            if (selected && widget.vertical)
               Positioned(
-                left: 12,
-                right: 12,
-                bottom: 0,
+                left: 0,
+                top: 9,
+                bottom: 9,
                 child: Container(
-                  height: 3,
+                  width: 3,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF2563EB),
+                    color: colorScheme.primary,
                     borderRadius: BorderRadius.circular(999),
                   ),
                 ),
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _TabFavicon extends StatelessWidget {
+  const _TabFavicon({
+    required this.faviconUrl,
+    required this.selected,
+  });
+
+  final String faviconUrl;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final fallback = Icon(
+      Icons.public,
+      size: 16,
+      color: selected ? colorScheme.onSurface : colorScheme.onSurfaceVariant,
+    );
+    final uri = Uri.tryParse(faviconUrl);
+    if (uri == null || !uri.hasScheme || faviconUrl.isEmpty) {
+      return fallback;
+    }
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(4),
+      child: Image.network(
+        faviconUrl,
+        width: 16,
+        height: 16,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => fallback,
       ),
     );
   }

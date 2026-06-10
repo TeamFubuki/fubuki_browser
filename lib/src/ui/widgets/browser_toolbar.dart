@@ -1,136 +1,271 @@
 import 'package:flutter/material.dart';
 
+import '../localization/app_localizations.dart';
+
 class BrowserToolbar extends StatefulWidget {
   const BrowserToolbar({
     super.key,
     required this.addressController,
+    required this.addressFocusNode,
     required this.onSubmit,
     required this.onBack,
     required this.onForward,
     required this.onReload,
+    required this.onOpenMenu,
   });
 
   final TextEditingController addressController;
+  final FocusNode addressFocusNode;
   final ValueChanged<String> onSubmit;
   final VoidCallback onBack;
   final VoidCallback onForward;
   final VoidCallback onReload;
+  final VoidCallback onOpenMenu;
 
   @override
   State<BrowserToolbar> createState() => _BrowserToolbarState();
 }
 
 class _BrowserToolbarState extends State<BrowserToolbar> {
-  late final FocusNode _addressFocusNode;
-
   @override
   void initState() {
     super.initState();
-    _addressFocusNode = FocusNode()
-      ..addListener(() {
-        setState(() {});
-      });
+    widget.addressController.addListener(_handleAddressChanged);
+    widget.addressFocusNode.addListener(_handleFocusChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant BrowserToolbar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.addressController != widget.addressController) {
+      oldWidget.addressController.removeListener(_handleAddressChanged);
+      widget.addressController.addListener(_handleAddressChanged);
+    }
+    if (oldWidget.addressFocusNode != widget.addressFocusNode) {
+      oldWidget.addressFocusNode.removeListener(_handleFocusChanged);
+      widget.addressFocusNode.addListener(_handleFocusChanged);
+    }
   }
 
   @override
   void dispose() {
-    _addressFocusNode.dispose();
+    widget.addressController.removeListener(_handleAddressChanged);
+    widget.addressFocusNode.removeListener(_handleFocusChanged);
     super.dispose();
+  }
+
+  void _handleAddressChanged() {
+    setState(() {});
+  }
+
+  void _handleFocusChanged() {
+    setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
-    final addressFocused = _addressFocusNode.hasFocus;
+    final l10n = AppLocalizations.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: const Color(0xFFEAF0F6),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFD6DDE7)),
+        color: colorScheme.surface.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.42),
+        ),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Row(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        child: _ToolbarRow(
+          addressController: widget.addressController,
+          addressFocusNode: widget.addressFocusNode,
+          onSubmit: widget.onSubmit,
+          onBack: widget.onBack,
+          onForward: widget.onForward,
+          onReload: widget.onReload,
+          onOpenMenu: widget.onOpenMenu,
+          searchOrEnterAddress: l10n.searchOrEnterAddress,
+          backTooltip: l10n.back,
+          forwardTooltip: l10n.forward,
+          reloadTooltip: l10n.reload,
+          menuTooltip: l10n.menu,
+        ),
+      ),
+    );
+  }
+}
+
+class _ToolbarRow extends StatelessWidget {
+  const _ToolbarRow({
+    required this.addressController,
+    required this.addressFocusNode,
+    required this.onSubmit,
+    required this.onBack,
+    required this.onForward,
+    required this.onReload,
+    required this.onOpenMenu,
+    required this.searchOrEnterAddress,
+    required this.backTooltip,
+    required this.forwardTooltip,
+    required this.reloadTooltip,
+    required this.menuTooltip,
+  });
+
+  final TextEditingController addressController;
+  final FocusNode addressFocusNode;
+  final ValueChanged<String> onSubmit;
+  final VoidCallback onBack;
+  final VoidCallback onForward;
+  final VoidCallback onReload;
+  final VoidCallback onOpenMenu;
+  final String searchOrEnterAddress;
+  final String backTooltip;
+  final String forwardTooltip;
+  final String reloadTooltip;
+  final String menuTooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final addressFocused = addressFocusNode.hasFocus;
+    final colorScheme = Theme.of(context).colorScheme;
+    final iconColor =
+        addressFocused ? colorScheme.primary : colorScheme.onSurfaceVariant;
+    return Row(
+      children: [
+        _ToolbarButtonGroup(
           children: [
             _ToolbarButton(
               icon: Icons.arrow_back_rounded,
-              onPressed: widget.onBack,
+              tooltip: backTooltip,
+              onPressed: onBack,
             ),
             _ToolbarButton(
               icon: Icons.arrow_forward_rounded,
-              onPressed: widget.onForward,
+              tooltip: forwardTooltip,
+              onPressed: onForward,
             ),
             _ToolbarButton(
               icon: Icons.refresh_rounded,
-              onPressed: widget.onReload,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 140),
-                curve: Curves.easeOut,
-                decoration: BoxDecoration(
-                  color: addressFocused
-                      ? const Color(0xFFFFFFFF)
-                      : const Color(0xFFFDFEFF),
-                  borderRadius: BorderRadius.circular(9999),
-                  border: Border.all(
-                    color: addressFocused
-                        ? const Color(0xFF93C5FD)
-                        : const Color(0xFFD9E1EC),
-                    width: addressFocused ? 1.6 : 1,
-                  ),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x120F172A),
-                      blurRadius: 8,
-                      offset: Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: TextField(
-                  controller: widget.addressController,
-                  focusNode: _addressFocusNode,
-                  onSubmitted: widget.onSubmit,
-                  decoration: InputDecoration(
-                    hintText: 'Search or enter address',
-                    isDense: true,
-                    prefixIcon: const Icon(
-                      Icons.search_rounded,
-                      size: 18,
-                      color: Color(0xFF5F6368),
-                    ),
-                    filled: true,
-                    fillColor: Colors.transparent,
-                    hintStyle: const TextStyle(
-                      color: Color(0xFF64748B),
-                      fontWeight: FontWeight.w400,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(9999),
-                      borderSide: BorderSide.none,
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(9999),
-                      borderSide: BorderSide.none,
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(9999),
-                      borderSide: BorderSide.none,
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
-                    ),
-                  ),
-                  style: const TextStyle(
-                    color: Color(0xFF202124),
-                    fontSize: 14,
-                    fontWeight: FontWeight.w400,
-                  ),
-                ),
-              ),
+              tooltip: reloadTooltip,
+              onPressed: onReload,
             ),
           ],
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 140),
+            curve: Curves.easeOut,
+            height: 44,
+            decoration: BoxDecoration(
+              color: addressFocused
+                  ? colorScheme.surface
+                  : colorScheme.surfaceContainerLowest.withValues(alpha: 0.74),
+              borderRadius: BorderRadius.circular(15),
+              border: Border.all(
+                color: addressFocused
+                    ? colorScheme.primary
+                    : colorScheme.outlineVariant.withValues(alpha: 0.42),
+                width: addressFocused ? 1.6 : 1,
+              ),
+            ),
+            child: Row(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(left: 12, right: 8),
+                  child: Icon(
+                    _addressLeadingIcon(addressController.text),
+                    size: 16,
+                    color: iconColor,
+                  ),
+                ),
+                Expanded(
+                  child: TextField(
+                    controller: addressController,
+                    focusNode: addressFocusNode,
+                    onSubmitted: onSubmit,
+                    decoration: InputDecoration(
+                      hintText: searchOrEnterAddress,
+                      isDense: true,
+                      filled: true,
+                      fillColor: Colors.transparent,
+                      hintStyle: TextStyle(
+                        color: colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w400,
+                      ),
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 0,
+                        vertical: 12,
+                      ),
+                    ),
+                    style: TextStyle(
+                      color: colorScheme.onSurface,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w400,
+                      height: 1.2,
+                    ),
+                  ),
+                ),
+                Container(
+                  width: 1,
+                  height: 18,
+                  color: colorScheme.outlineVariant.withValues(alpha: 0.9),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: _ToolbarButton(
+                    icon: Icons.menu_rounded,
+                    tooltip: menuTooltip,
+                    onPressed: onOpenMenu,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  IconData _addressLeadingIcon(String value) {
+    final trimmed = value.trim().toLowerCase();
+    if (trimmed.isEmpty) {
+      return Icons.search_rounded;
+    }
+    if (trimmed.startsWith('https://')) {
+      return Icons.lock_outline_rounded;
+    }
+    if (trimmed.startsWith('http://') || trimmed.contains('.')) {
+      return Icons.language_rounded;
+    }
+    return Icons.search_rounded;
+  }
+}
+
+class _ToolbarButtonGroup extends StatelessWidget {
+  const _ToolbarButtonGroup({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerLow.withValues(alpha: 0.56),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.72),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: children,
         ),
       ),
     );
@@ -140,49 +275,64 @@ class _BrowserToolbarState extends State<BrowserToolbar> {
 class _ToolbarButton extends StatelessWidget {
   const _ToolbarButton({
     required this.icon,
+    required this.tooltip,
     required this.onPressed,
   });
 
   final IconData icon;
+  final String tooltip;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return IconButton(
       onPressed: onPressed,
-      icon: Icon(icon, size: 21),
+      tooltip: tooltip,
+      visualDensity: VisualDensity.standard,
+      padding: EdgeInsets.zero,
+      icon: Icon(icon, size: 20),
       style: ButtonStyle(
-        minimumSize: WidgetStateProperty.all(const Size(38, 38)),
+        minimumSize: WidgetStateProperty.all(const Size(40, 40)),
+        maximumSize: WidgetStateProperty.all(const Size(40, 40)),
         shape: WidgetStateProperty.all(
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(19)),
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
         foregroundColor: WidgetStateProperty.resolveWith((states) {
           if (onPressed == null) {
-            return const Color(0xFFB6C0CC);
+            return colorScheme.outline;
           }
           if (states.contains(WidgetState.pressed)) {
-            return const Color(0xFF0F172A);
+            return colorScheme.onSurface;
           }
           if (states.contains(WidgetState.hovered) ||
               states.contains(WidgetState.focused)) {
-            return const Color(0xFF334155);
+            return colorScheme.onSurfaceVariant;
           }
-          return const Color(0xFF526071);
+          return colorScheme.onSurfaceVariant;
         }),
         backgroundColor: WidgetStateProperty.resolveWith((states) {
           if (onPressed == null) {
             return Colors.transparent;
           }
           if (states.contains(WidgetState.pressed)) {
-            return const Color(0xFFD8E0EB);
+            return colorScheme.surfaceContainerHighest.withValues(alpha: 0.9);
           }
           if (states.contains(WidgetState.hovered) ||
               states.contains(WidgetState.focused)) {
-            return const Color(0xFFF8FAFC);
+            return colorScheme.surface.withValues(alpha: 0.92);
           }
           return Colors.transparent;
         }),
-        overlayColor: WidgetStateProperty.all(const Color(0x120F172A)),
+        side: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.focused)) {
+            return BorderSide(color: colorScheme.primary, width: 1.1);
+          }
+          return BorderSide.none;
+        }),
+        overlayColor: WidgetStateProperty.all(
+          colorScheme.shadow.withValues(alpha: 0.06),
+        ),
       ),
     );
   }

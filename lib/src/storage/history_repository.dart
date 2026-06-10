@@ -18,4 +18,8 @@ class HistoryRepository {
     );
     return rows.map(HistoryEntry.fromMap).toList();
   }
+
+  Future<void> clear() async {
+    await _database.database.delete('history_entries');
+  }
 }

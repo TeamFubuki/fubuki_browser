@@ -3,10 +3,13 @@
 #import <Cocoa/Cocoa.h>
 #import <objc/runtime.h>
 
+#include <algorithm>
+#include <cctype>
 #include <climits>
 #include <map>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "include/cef_application_mac.h"
 #include "include/base/cef_logging.h"
@@ -16,6 +19,8 @@
 #include "include/cef_client.h"
 #include "include/cef_frame.h"
 #include "include/cef_load_handler.h"
+#include "include/cef_request_handler.h"
+#include "include/cef_resource_request_handler.h"
 #include "include/wrapper/cef_library_loader.h"
 
 @class CefBrowserManager;
@@ -42,6 +47,139 @@ NSString* ToNSString(const CefString& value) {
 
 NSString* TabIdString(const std::string& value) {
   return [NSString stringWithUTF8String:value.c_str()] ?: @"";
+}
+
+std::string Lowercase(std::string value) {
+  std::transform(value.begin(), value.end(), value.begin(), [](unsigned char character) {
+    return static_cast<char>(std::tolower(character));
+  });
+  return value;
+}
+
+struct AdblockFilterRule {
+  enum class Kind {
+    kHostAnchored,
+    kHostContains,
+    kUrlWildcard,
+  };
+
+  Kind kind;
+  std::string pattern;
+};
+
+std::string ExtractHost(const std::string& raw_url) {
+  const std::string lower = Lowercase(raw_url);
+  const std::size_t scheme_end = lower.find("://");
+  const std::size_t host_start = scheme_end == std::string::npos ? 0 : scheme_end + 3;
+  if (host_start >= lower.size()) {
+    return std::string();
+  }
+  const std::size_t host_end = lower.find_first_of("/?:#", host_start);
+  if (host_end == std::string::npos) {
+    return lower.substr(host_start);
+  }
+  return lower.substr(host_start, host_end - host_start);
+}
+
+bool MatchWildcard(const std::string& value, const std::string& pattern) {
+  std::size_t cursor = 0;
+  std::size_t start = 0;
+  while (start <= pattern.size()) {
+    const std::size_t end = pattern.find('*', start);
+    const std::string segment =
+        pattern.substr(start, end == std::string::npos ? std::string::npos : end - start);
+    if (!segment.empty()) {
+      const std::size_t index = value.find(segment, cursor);
+      if (index == std::string::npos) {
+        return false;
+      }
+      cursor = index + segment.size();
+    }
+    if (end == std::string::npos) {
+      break;
+    }
+    start = end + 1;
+  }
+  return true;
+}
+
+bool MatchesAdblockRule(const std::string& raw_url, const AdblockFilterRule& rule) {
+  const std::string lower_url = Lowercase(raw_url);
+  const std::string host = ExtractHost(lower_url);
+  switch (rule.kind) {
+    case AdblockFilterRule::Kind::kHostAnchored:
+      return host == rule.pattern ||
+             (host.size() > rule.pattern.size() &&
+              host.rfind("." + rule.pattern) == host.size() - rule.pattern.size() - 1);
+    case AdblockFilterRule::Kind::kHostContains:
+      return !host.empty() && host.find(rule.pattern) != std::string::npos;
+    case AdblockFilterRule::Kind::kUrlWildcard:
+      return MatchWildcard(lower_url, rule.pattern);
+  }
+}
+
+std::vector<AdblockFilterRule> ParseAdblockFilters(NSArray<NSString*>* raw_filters) {
+  std::vector<AdblockFilterRule> rules;
+  if (![raw_filters isKindOfClass:[NSArray class]]) {
+    return rules;
+  }
+
+  for (id entry in raw_filters) {
+    if (![entry isKindOfClass:[NSString class]]) {
+      continue;
+    }
+    const std::string raw = Lowercase(ToStdString((NSString*)entry));
+    if (raw.empty()) {
+      continue;
+    }
+    if (raw.rfind("||", 0) == 0 && raw.size() > 3 && raw.back() == '^') {
+      rules.push_back({AdblockFilterRule::Kind::kHostAnchored,
+                       raw.substr(2, raw.size() - 3)});
+      continue;
+    }
+    if (raw.find('*') != std::string::npos) {
+      rules.push_back({AdblockFilterRule::Kind::kUrlWildcard, raw});
+      continue;
+    }
+    rules.push_back({AdblockFilterRule::Kind::kHostContains, raw});
+  }
+  return rules;
+}
+
+bool LooksLikeBlockedExtensionUrl(const std::string& raw_url) {
+  const std::string url = Lowercase(raw_url);
+  const bool is_crx = url.size() >= 4 && url.compare(url.size() - 4, 4, ".crx") == 0;
+  return url.rfind("chrome-extension://", 0) == 0 ||
+         url.rfind("chrome://extensions", 0) == 0 ||
+         url.find("chrome.google.com/webstore") != std::string::npos ||
+         url.find("chromewebstore.google.com") != std::string::npos ||
+         is_crx;
+}
+
+std::string BlockedExtensionPageUrl() {
+  return "data:text/html,"
+         "<html><body style='margin:0;font-family:-apple-system,BlinkMacSystemFont,sans-serif;"
+         "background:#0f172a;color:#e2e8f0;display:flex;align-items:center;justify-content:center;'>"
+         "<div style='max-width:560px;padding:32px;text-align:left;'>"
+         "<div style='display:inline-block;padding:6px 12px;border-radius:999px;background:#1e293b;"
+         "color:#93c5fd;font-weight:700;font-size:12px;'>SECURITY POLICY</div>"
+         "<h1 style='font-size:28px;line-height:1.2;margin:16px 0 12px;'>Chrome extensions are disabled</h1>"
+         "<p style='font-size:15px;line-height:1.6;color:#cbd5e1;'>"
+         "This desktop build blocks Chrome Web Store, chrome-extension URLs, and CRX installs."
+         "</p></div></body></html>";
+}
+
+std::string BlockedByAdblockPageUrl() {
+  return "data:text/html,"
+         "<html><body style='margin:0;font-family:-apple-system,BlinkMacSystemFont,sans-serif;"
+         "background:#111827;color:#e5e7eb;display:flex;align-items:center;justify-content:center;'>"
+         "<div style='max-width:560px;padding:32px;text-align:left;'>"
+         "<div style='display:inline-block;padding:6px 12px;border-radius:999px;background:#1f2937;"
+         "color:#fbbf24;font-weight:700;font-size:12px;'>SIMPLE ADBLOCK</div>"
+         "<h1 style='font-size:28px;line-height:1.2;margin:16px 0 12px;'>Request blocked</h1>"
+         "<p style='font-size:15px;line-height:1.6;color:#d1d5db;'>"
+         "This page navigation matched an enabled adblock filter."
+         "</p></div></body></html>";
 }
 
 void AssignPath(cef_string_t* target, NSString* value) {
@@ -72,7 +210,9 @@ void AssignPath(cef_string_t* target, NSString* value) {
 class TabClientHandler final : public CefClient,
                                public CefDisplayHandler,
                                public CefLifeSpanHandler,
-                               public CefLoadHandler {
+                               public CefLoadHandler,
+                               public CefRequestHandler,
+                               public CefResourceRequestHandler {
  public:
   TabClientHandler(CefBrowserManager* plugin, std::string tab_id)
       : plugin_(plugin), tab_id_(std::move(tab_id)) {}
@@ -80,12 +220,15 @@ class TabClientHandler final : public CefClient,
   CefRefPtr<CefDisplayHandler> GetDisplayHandler() override { return this; }
   CefRefPtr<CefLifeSpanHandler> GetLifeSpanHandler() override { return this; }
   CefRefPtr<CefLoadHandler> GetLoadHandler() override { return this; }
+  CefRefPtr<CefRequestHandler> GetRequestHandler() override { return this; }
 
   void OnAddressChange(CefRefPtr<CefBrowser> browser,
                        CefRefPtr<CefFrame> frame,
                        const CefString& url) override;
   void OnTitleChange(CefRefPtr<CefBrowser> browser,
                      const CefString& title) override;
+  void OnFaviconURLChange(CefRefPtr<CefBrowser> browser,
+                          const std::vector<CefString>& icon_urls) override;
   void OnLoadingStateChange(CefRefPtr<CefBrowser> browser,
                             bool is_loading,
                             bool can_go_back,
@@ -95,6 +238,36 @@ class TabClientHandler final : public CefClient,
                    ErrorCode error_code,
                    const CefString& error_text,
                    const CefString& failed_url) override;
+  bool OnBeforeBrowse(CefRefPtr<CefBrowser> browser,
+                      CefRefPtr<CefFrame> frame,
+                      CefRefPtr<CefRequest> request,
+                      bool user_gesture,
+                      bool is_redirect) override;
+  bool OnBeforePopup(CefRefPtr<CefBrowser> browser,
+                     CefRefPtr<CefFrame> frame,
+                     int popup_id,
+                     const CefString& target_url,
+                     const CefString& target_frame_name,
+                     WindowOpenDisposition target_disposition,
+                     bool user_gesture,
+                     const CefPopupFeatures& popup_features,
+                     CefWindowInfo& window_info,
+                     CefRefPtr<CefClient>& client,
+                     CefBrowserSettings& settings,
+                     CefRefPtr<CefDictionaryValue>& extra_info,
+                     bool* no_javascript_access) override;
+  CefRefPtr<CefResourceRequestHandler> GetResourceRequestHandler(
+      CefRefPtr<CefBrowser> browser,
+      CefRefPtr<CefFrame> frame,
+      CefRefPtr<CefRequest> request,
+      bool is_navigation,
+      bool is_download,
+      const CefString& request_initiator,
+      bool& disable_default_handling) override;
+  cef_return_value_t OnBeforeResourceLoad(CefRefPtr<CefBrowser> browser,
+                                          CefRefPtr<CefFrame> frame,
+                                          CefRefPtr<CefRequest> request,
+                                          CefRefPtr<CefCallback> callback) override;
   void OnAfterCreated(CefRefPtr<CefBrowser> browser) override;
   void OnBeforeClose(CefRefPtr<CefBrowser> browser) override;
 
@@ -111,6 +284,12 @@ class FlutterCefApp final : public CefApp, public CefBrowserProcessHandler {
 
   CefRefPtr<CefBrowserProcessHandler> GetBrowserProcessHandler() override {
     return this;
+  }
+
+  void OnBeforeCommandLineProcessing(const CefString& process_type,
+                                     CefRefPtr<CefCommandLine> command_line) override {
+    // Avoid the recurring macOS keychain prompt for Chromium Safe Storage.
+    command_line->AppendSwitch("use-mock-keychain");
   }
 
   void OnScheduleMessagePumpWork(int64_t delay_ms) override;
@@ -169,6 +348,7 @@ struct TabEntry {
 - (void)detachTab:(NSString*)tabId fromContainer:(NSView*)containerView;
 - (void)resizeTab:(NSString*)tabId;
 - (void)loadUrl:(NSString*)url forTab:(NSString*)tabId;
+- (void)updateSettings:(NSDictionary*)settings;
 - (void)goBack:(NSString*)tabId;
 - (void)goForward:(NSString*)tabId;
 - (void)reload:(NSString*)tabId;
@@ -176,14 +356,19 @@ struct TabEntry {
 - (void)openDevTools:(NSString*)tabId;
 - (void)emitPageMetadataForTab:(const std::string&)tabId
                          title:(NSString*)title
-                           url:(NSString*)url;
+                           url:(NSString*)url
+                    faviconUrl:(NSString*)faviconUrl;
 - (void)emitLoadStateForTab:(const std::string&)tabId isLoading:(BOOL)isLoading;
 - (void)emitLoadErrorForTab:(const std::string&)tabId
                        code:(int)code
                   errorText:(NSString*)errorText
                   failedUrl:(NSString*)failedUrl;
+- (void)emitPopupRequestForTab:(const std::string&)tabId
+                     targetUrl:(NSString*)targetUrl
+                     frameName:(NSString*)frameName;
 - (void)browserCreated:(CefRefPtr<CefBrowser>)browser forTab:(const std::string&)tabId;
 - (void)browserClosedForTab:(const std::string&)tabId;
+- (BOOL)shouldBlockRequestUrl:(const std::string&)url isMainFrame:(BOOL)isMainFrame;
 @end
 
 @interface CefContainerView : NSView
@@ -199,6 +384,8 @@ struct TabEntry {
 }
 
 - (void)dealloc {
+  LOG(INFO) << "CefContainerView dealloc tab=" << ToStdString(self.tabId)
+            << " view=" << (__bridge void*)self;
   [self.manager detachTab:self.tabId fromContainer:self];
 }
 
@@ -380,15 +567,28 @@ class CefFlutterPluginImpl {
     const std::string key = ToStdString(tab_id);
     auto it = tabs_.find(key);
     if (it == tabs_.end()) {
+      LOG(INFO) << "CloseTab ignored missing tab=" << key;
       return;
     }
 
+    LOG(INFO) << "CloseTab requested tab=" << key
+              << " has_browser=" << static_cast<bool>(it->second->browser)
+              << " container=" << (it->second->container_view != nil)
+              << " closing=" << it->second->closing;
     if (it->second->browser) {
       it->second->closing = true;
+      NSView* browser_view =
+          (__bridge NSView*)it->second->browser->GetHost()->GetWindowHandle();
+      if (browser_view != nil) {
+        LOG(INFO) << "CloseTab removing browser view tab=" << key
+                  << " browser_view=" << (__bridge void*)browser_view;
+        [browser_view removeFromSuperview];
+      }
       it->second->container_view = nil;
       it->second->browser->GetHost()->CloseBrowser(true);
       return;
     }
+    LOG(INFO) << "CloseTab erasing unattached tab=" << key;
     tabs_.erase(it);
   }
 
@@ -396,8 +596,13 @@ class CefFlutterPluginImpl {
     const std::string key = ToStdString(tab_id);
     auto* entry = GetOrCreateEntry(key);
     if (entry->closing) {
+      LOG(INFO) << "AttachTab skipped closing tab=" << key
+                << " container=" << (__bridge void*)container_view;
       return;
     }
+    LOG(INFO) << "AttachTab tab=" << key
+              << " container=" << (__bridge void*)container_view
+              << " has_browser=" << static_cast<bool>(entry->browser);
     entry->container_view = container_view;
     if (entry->browser) {
       AttachExistingBrowserView(*entry);
@@ -409,8 +614,13 @@ class CefFlutterPluginImpl {
   void DetachTab(NSString* tab_id, NSView* container_view) {
     auto it = tabs_.find(ToStdString(tab_id));
     if (it == tabs_.end()) {
+      LOG(INFO) << "DetachTab ignored missing tab=" << ToStdString(tab_id);
       return;
     }
+    LOG(INFO) << "DetachTab tab=" << it->second->tab_id
+              << " container=" << (__bridge void*)container_view
+              << " matches=" << (it->second->container_view == container_view)
+              << " closing=" << it->second->closing;
     if (it->second->container_view == container_view) {
       it->second->container_view = nil;
     }
@@ -438,10 +648,23 @@ class CefFlutterPluginImpl {
     if (entry->closing) {
       return;
     }
-    entry->pending_url = ToStdString(url);
+    entry->pending_url = LooksLikeBlockedExtensionUrl(ToStdString(url))
+                             ? BlockedExtensionPageUrl()
+                             : ToStdString(url);
     if (entry->browser) {
       entry->browser->GetMainFrame()->LoadURL(entry->pending_url);
     }
+  }
+
+  void UpdateSettings(NSDictionary* settings) {
+    if (![settings isKindOfClass:[NSDictionary class]]) {
+      return;
+    }
+
+    id enabled_value = settings[@"adblockEnabled"];
+    adblock_enabled_ = [enabled_value respondsToSelector:@selector(boolValue)] &&
+                       [enabled_value boolValue];
+    adblock_rules_ = ParseAdblockFilters(settings[@"adblockFilters"]);
   }
 
   void GoBack(NSString* tab_id) {
@@ -480,20 +703,39 @@ class CefFlutterPluginImpl {
   }
 
   void BrowserCreated(const std::string& tab_id, CefRefPtr<CefBrowser> browser) {
+    LOG(INFO) << "BrowserCreated tab=" << tab_id;
     auto* entry = GetOrCreateEntry(tab_id);
     entry->browser = browser;
     AttachExistingBrowserView(*entry);
   }
 
   void BrowserClosed(const std::string& tab_id) {
+    LOG(INFO) << "BrowserClosed tab=" << tab_id;
     auto it = tabs_.find(tab_id);
     if (it == tabs_.end()) {
+      LOG(INFO) << "BrowserClosed missing tab=" << tab_id;
       return;
     }
     it->second->browser = nullptr;
     if (it->second->closing) {
+      LOG(INFO) << "BrowserClosed erasing tab=" << tab_id;
       tabs_.erase(it);
     }
+  }
+
+  bool ShouldBlockRequestUrl(const std::string& url, bool is_main_frame) const {
+    if (LooksLikeBlockedExtensionUrl(url)) {
+      return true;
+    }
+    if (!adblock_enabled_) {
+      return false;
+    }
+    for (const AdblockFilterRule& rule : adblock_rules_) {
+      if (MatchesAdblockRule(url, rule)) {
+        return true;
+      }
+    }
+    return false;
   }
 
  private:
@@ -569,6 +811,8 @@ class CefFlutterPluginImpl {
   bool initialized_ = false;
   bool message_pump_active_ = false;
   bool message_pump_reentrancy_detected_ = false;
+  bool adblock_enabled_ = false;
+  std::vector<AdblockFilterRule> adblock_rules_;
 };
 
 void FlutterCefApp::OnScheduleMessagePumpWork(int64_t delay_ms) {
@@ -587,12 +831,30 @@ void TabClientHandler::OnAddressChange(CefRefPtr<CefBrowser> browser,
   if (!frame->IsMain()) {
     return;
   }
-  [plugin_ emitPageMetadataForTab:tab_id_ title:nil url:ToNSString(url)];
+  [plugin_ emitPageMetadataForTab:tab_id_
+                            title:nil
+                              url:ToNSString(url)
+                       faviconUrl:nil];
 }
 
 void TabClientHandler::OnTitleChange(CefRefPtr<CefBrowser> browser,
                                      const CefString& title) {
-  [plugin_ emitPageMetadataForTab:tab_id_ title:ToNSString(title) url:nil];
+  [plugin_ emitPageMetadataForTab:tab_id_
+                            title:ToNSString(title)
+                              url:nil
+                       faviconUrl:nil];
+}
+
+void TabClientHandler::OnFaviconURLChange(
+    CefRefPtr<CefBrowser> browser,
+    const std::vector<CefString>& icon_urls) {
+  if (icon_urls.empty()) {
+    return;
+  }
+  [plugin_ emitPageMetadataForTab:tab_id_
+                            title:nil
+                              url:nil
+                       faviconUrl:ToNSString(icon_urls.front())];
 }
 
 void TabClientHandler::OnLoadingStateChange(CefRefPtr<CefBrowser> browser,
@@ -617,6 +879,67 @@ void TabClientHandler::OnLoadError(CefRefPtr<CefBrowser> browser,
                           code:error_code
                      errorText:ToNSString(error_text)
                      failedUrl:ToNSString(failed_url)];
+}
+
+bool TabClientHandler::OnBeforeBrowse(CefRefPtr<CefBrowser> browser,
+                                      CefRefPtr<CefFrame> frame,
+                                      CefRefPtr<CefRequest> request,
+                                      bool user_gesture,
+                                      bool is_redirect) {
+  const std::string target_url = request ? request->GetURL().ToString() : std::string();
+  if (![plugin_ shouldBlockRequestUrl:target_url isMainFrame:frame && frame->IsMain()]) {
+    return false;
+  }
+
+  if (frame && frame->IsMain()) {
+    frame->LoadURL(LooksLikeBlockedExtensionUrl(target_url) ? BlockedExtensionPageUrl()
+                                                            : BlockedByAdblockPageUrl());
+  }
+  return true;
+}
+
+bool TabClientHandler::OnBeforePopup(CefRefPtr<CefBrowser> browser,
+                                     CefRefPtr<CefFrame> frame,
+                                     int popup_id,
+                                     const CefString& target_url,
+                                     const CefString& target_frame_name,
+                                     WindowOpenDisposition target_disposition,
+                                     bool user_gesture,
+                                     const CefPopupFeatures& popup_features,
+                                     CefWindowInfo& window_info,
+                                     CefRefPtr<CefClient>& client,
+                                     CefBrowserSettings& settings,
+                                     CefRefPtr<CefDictionaryValue>& extra_info,
+                                     bool* no_javascript_access) {
+  NSString* targetUrl = ToNSString(target_url);
+  NSString* frameName = ToNSString(target_frame_name);
+  [plugin_ emitPopupRequestForTab:tab_id_ targetUrl:targetUrl frameName:frameName];
+  return true;
+}
+
+CefRefPtr<CefResourceRequestHandler> TabClientHandler::GetResourceRequestHandler(
+    CefRefPtr<CefBrowser> browser,
+    CefRefPtr<CefFrame> frame,
+    CefRefPtr<CefRequest> request,
+    bool is_navigation,
+    bool is_download,
+    const CefString& request_initiator,
+    bool& disable_default_handling) {
+  return this;
+}
+
+cef_return_value_t TabClientHandler::OnBeforeResourceLoad(CefRefPtr<CefBrowser> browser,
+                                                          CefRefPtr<CefFrame> frame,
+                                                          CefRefPtr<CefRequest> request,
+                                                          CefRefPtr<CefCallback> callback) {
+  if (frame && frame->IsMain()) {
+    return RV_CONTINUE;
+  }
+  const std::string target_url = request ? request->GetURL().ToString() : std::string();
+  if (![plugin_ shouldBlockRequestUrl:target_url isMainFrame:frame && frame->IsMain()]) {
+    return RV_CONTINUE;
+  }
+  return RV_CANCEL;
 }
 
 void TabClientHandler::OnAfterCreated(CefRefPtr<CefBrowser> browser) {
@@ -677,6 +1000,10 @@ void TabClientHandler::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
   _impl->LoadUrl(tabId, url);
 }
 
+- (void)updateSettings:(NSDictionary*)settings {
+  _impl->UpdateSettings(settings);
+}
+
 - (void)goBack:(NSString*)tabId {
   _impl->GoBack(tabId);
 }
@@ -699,7 +1026,8 @@ void TabClientHandler::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
 
 - (void)emitPageMetadataForTab:(const std::string&)tabId
                          title:(NSString*)title
-                           url:(NSString*)url {
+                           url:(NSString*)url
+                    faviconUrl:(NSString*)faviconUrl {
   if (self.eventSink == nil) {
     return;
   }
@@ -712,6 +1040,9 @@ void TabClientHandler::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
   }
   if (url != nil) {
     event[@"url"] = url;
+  }
+  if (faviconUrl != nil) {
+    event[@"faviconUrl"] = faviconUrl;
   }
   self.eventSink(event);
 }
@@ -747,12 +1078,33 @@ void TabClientHandler::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
   self.eventSink(event);
 }
 
+- (void)emitPopupRequestForTab:(const std::string&)tabId
+                     targetUrl:(NSString*)targetUrl
+                     frameName:(NSString*)frameName {
+  if (self.eventSink == nil) {
+    return;
+  }
+  NSMutableDictionary* event = [@{
+    @"tabId" : TabIdString(tabId),
+    @"type" : @"popupRequested",
+    @"targetUrl" : (targetUrl ?: @""),
+  } mutableCopy];
+  if (frameName != nil && frameName.length > 0) {
+    event[@"frameName"] = frameName;
+  }
+  self.eventSink(event);
+}
+
 - (void)browserCreated:(CefRefPtr<CefBrowser>)browser forTab:(const std::string&)tabId {
   _impl->BrowserCreated(tabId, browser);
 }
 
 - (void)browserClosedForTab:(const std::string&)tabId {
   _impl->BrowserClosed(tabId);
+}
+
+- (BOOL)shouldBlockRequestUrl:(const std::string&)url isMainFrame:(BOOL)isMainFrame {
+  return _impl->ShouldBlockRequestUrl(url, isMainFrame);
 }
 
 @end
@@ -837,6 +1189,9 @@ void TabClientHandler::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
       return;
     }
     [self.manager loadUrl:url forTab:tabId];
+    result(nil);
+  } else if ([call.method isEqualToString:@"updateSettings"]) {
+    [self.manager updateSettings:arguments];
     result(nil);
   } else if ([call.method isEqualToString:@"goBack"]) {
     [self.manager goBack:tabId];

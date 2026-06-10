@@ -3,10 +3,16 @@ import FlutterMacOS
 
 class MainFlutterWindow: NSWindow {
   override func awakeFromNib() {
+    styleMask.insert(.fullSizeContentView)
     titleVisibility = .hidden
     titlebarAppearsTransparent = true
     isMovableByWindowBackground = true
-    styleMask.insert(.fullSizeContentView)
+    backgroundColor = .windowBackgroundColor
+
+    if #available(macOS 11.0, *) {
+      toolbarStyle = .unifiedCompact
+      titlebarSeparatorStyle = .none
+    }
 
     let flutterViewController = FlutterViewController()
     let windowFrame = self.frame

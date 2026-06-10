@@ -10,7 +10,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  cupertino_icons: ^1.0.8
+  flutter_localizations:
+    sdk: flutter
   desktop_webview_window: ^0.3.0
   intl: ^0.20.2
   path: ^1.9.0
@@ -19,13 +20,16 @@ dependencies:
   sqflite_common_ffi: ^2.3.3
   sqlite3_flutter_libs: ^0.6.0+eol
   uuid: ^4.4.2
-  webview_flutter: ^4.9.0
-  webview_flutter_wkwebview: ^3.25.1
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  path_provider_platform_interface: ^2.1.2
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/branding/Fubuki Browser Black.png
+    - assets/branding/Fubuki Browser White.png
+    - assets/branding/Fubuki Logo.png
