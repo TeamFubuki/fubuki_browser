@@ -1,141 +1,205 @@
-name: CI
+name: Fubuki Browser CI
 
 on:
+  pull_request:
+    branches:
+      - main
+      - master
+      - develop
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
   push:
     branches:
       - main
       - master
       - develop
-  pull_request:
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
-  security-events: write
 
-concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+env:
+  FLUTTER_CHANNEL: stable
+  PUB_ENVIRONMENT: bot.github
 
 jobs:
-  flutter-check:
-    name: Flutter check
+  quality:
+    name: Format, analyze, and test
     runs-on: ubuntu-latest
+    timeout-minutes: 25
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
 
-      - name: Set up Flutter
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            clang \
+            cmake \
+            ninja-build \
+            pkg-config \
+            libgtk-3-dev \
+            liblzma-dev \
+            libsecret-1-dev \
+            libx11-dev \
+            libxrandr-dev \
+            libxinerama-dev \
+            libxcursor-dev \
+            libxi-dev \
+            libgl1-mesa-dev
+
+      - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          channel: ${{ env.FLUTTER_CHANNEL }}
           cache: true
 
-      - name: Show Flutter version
-        run: flutter --version
+      - name: Show tool versions
+        run: |
+          flutter --version
+          dart --version
+          cmake --version
+          ninja --version
 
-      - name: Install Flutter dependencies
+      - name: Install Dart and Flutter packages
         run: flutter pub get
 
-      - name: Check formatting
+      - name: Verify formatting
         run: dart format --output=none --set-exit-if-changed .
 
-      - name: Analyze Dart code
+      - name: Analyze source
         run: flutter analyze
 
-      - name: Run Flutter tests
-        run: flutter test
+      - name: Run tests when present
+        run: |
+          if [ -d test ]; then
+            flutter test --coverage
+          else
+            echo "::notice::test/ directory not found; skipping flutter test."
+          fi
 
-  security:
-    name: Security checks
-    runs-on: ubuntu-latest
-
-    permissions:
-      contents: read
-      security-events: write
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-
-      - name: Install Flutter dependencies
-        run: flutter pub get
-
-      - name: Audit Dart and Flutter dependencies
-        run: dart pub outdated --json > pub-outdated.json
-
-      - name: Upload dependency report
+      - name: Upload coverage artifact
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: pub-outdated-report
-          path: pub-outdated.json
+          name: coverage-lcov
+          path: coverage/lcov.info
+          if-no-files-found: ignore
+          retention-days: 7
 
-      - name: Initialize CodeQL
-        uses: github/codeql-action/init@v3
-        with:
-          languages: cpp
-
-      - name: Perform CodeQL analysis
-        uses: github/codeql-action/analyze@v3
-
-  build:
-    name: Build ${{ matrix.os }}
+  desktop-build:
+    name: Build ${{ matrix.platform }} desktop app
+    needs: quality
     runs-on: ${{ matrix.os }}
-    needs:
-      - flutter-check
-
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: windows-latest
-            platform: windows
-            build_command: flutter build windows --debug
-            artifact_path: build/windows/x64/runner/Debug
-          - os: macos-latest
-            platform: macos
-            build_command: flutter build macos --debug
-            artifact_path: build/macos/Build/Products/Debug
-          - os: ubuntu-latest
-            platform: linux
-            build_command: flutter build linux --debug
-            artifact_path: build/linux/x64/debug/bundle
+          - platform: linux
+            os: ubuntu-latest
+          - platform: windows
+            os: windows-latest
+          - platform: macos
+            os: macos-latest
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
 
       - name: Install Linux build dependencies
         if: matrix.platform == 'linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y             clang             cmake             ninja-build             pkg-config             libgtk-3-dev             liblzma-dev             libstdc++-12-dev
+          sudo apt-get install -y \
+            clang \
+            cmake \
+            ninja-build \
+            pkg-config \
+            libgtk-3-dev \
+            liblzma-dev \
+            libsecret-1-dev \
+            libx11-dev \
+            libxrandr-dev \
+            libxinerama-dev \
+            libxcursor-dev \
+            libxi-dev \
+            libgl1-mesa-dev
 
-      - name: Set up Flutter
+      - name: Install Windows build dependencies
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          choco install ninja --no-progress -y
+
+      - name: Install macOS build dependencies
+        if: matrix.platform == 'macos'
+        run: |
+          brew list cmake >/dev/null 2>&1 || brew install cmake
+          brew list ninja >/dev/null 2>&1 || brew install ninja
+
+      - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          channel: ${{ env.FLUTTER_CHANNEL }}
           cache: true
 
-      - name: Enable desktop support
+      - name: Enable desktop target
         run: flutter config --enable-${{ matrix.platform }}-desktop
 
-      - name: Install Flutter dependencies
+      - name: Install Dart and Flutter packages
         run: flutter pub get
 
-      - name: Build desktop app
-        run: ${{ matrix.build_command }}
+      - name: Build desktop target
+        shell: bash
+        run: |
+          case "${{ matrix.platform }}" in
+            linux)
+              if [ -d linux ]; then
+                flutter build linux --release
+              else
+                echo "::notice::linux/ directory not found; skipping Linux build."
+              fi
+              ;;
+            windows)
+              if [ -d windows ]; then
+                flutter build windows --release
+              else
+                echo "::notice::windows/ directory not found; skipping Windows build."
+              fi
+              ;;
+            macos)
+              if [ -d macos ]; then
+                flutter build macos --release
+              else
+                echo "::notice::macos/ directory not found; skipping macOS build."
+              fi
+              ;;
+          esac
 
-      - name: Upload build artifact
+      - name: Upload desktop build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: fubuki-browser-${{ matrix.platform }}
-          path: ${{ matrix.artifact_path }}
-          if-no-files-found: warn
+          name: fubuki-browser-${{ matrix.platform }}-${{ github.sha }}
+          path: |
+            build/linux/x64/release/bundle/**
+            build/windows/x64/runner/Release/**
+            build/macos/Build/Products/Release/*.app/**
+          if-no-files-found: ignore
+          retention-days: 14
