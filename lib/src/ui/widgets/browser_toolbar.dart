@@ -11,7 +11,9 @@ class BrowserToolbar extends StatefulWidget {
     required this.onBack,
     required this.onForward,
     required this.onReload,
+    required this.onToggleBookmark,
     required this.onOpenMenu,
+    required this.isBookmarked,
   });
 
   final TextEditingController addressController;
@@ -20,7 +22,9 @@ class BrowserToolbar extends StatefulWidget {
   final VoidCallback onBack;
   final VoidCallback onForward;
   final VoidCallback onReload;
+  final VoidCallback? onToggleBookmark;
   final VoidCallback onOpenMenu;
+  final bool isBookmarked;
 
   @override
   State<BrowserToolbar> createState() => _BrowserToolbarState();
@@ -83,11 +87,15 @@ class _BrowserToolbarState extends State<BrowserToolbar> {
           onBack: widget.onBack,
           onForward: widget.onForward,
           onReload: widget.onReload,
+          onToggleBookmark: widget.onToggleBookmark,
           onOpenMenu: widget.onOpenMenu,
+          isBookmarked: widget.isBookmarked,
           searchOrEnterAddress: l10n.searchOrEnterAddress,
           backTooltip: l10n.back,
           forwardTooltip: l10n.forward,
           reloadTooltip: l10n.reload,
+          addBookmarkTooltip: l10n.addBookmark,
+          removeBookmarkTooltip: l10n.removeBookmark,
           menuTooltip: l10n.menu,
         ),
       ),
@@ -103,11 +111,15 @@ class _ToolbarRow extends StatelessWidget {
     required this.onBack,
     required this.onForward,
     required this.onReload,
+    required this.onToggleBookmark,
     required this.onOpenMenu,
+    required this.isBookmarked,
     required this.searchOrEnterAddress,
     required this.backTooltip,
     required this.forwardTooltip,
     required this.reloadTooltip,
+    required this.addBookmarkTooltip,
+    required this.removeBookmarkTooltip,
     required this.menuTooltip,
   });
 
@@ -117,11 +129,15 @@ class _ToolbarRow extends StatelessWidget {
   final VoidCallback onBack;
   final VoidCallback onForward;
   final VoidCallback onReload;
+  final VoidCallback? onToggleBookmark;
   final VoidCallback onOpenMenu;
+  final bool isBookmarked;
   final String searchOrEnterAddress;
   final String backTooltip;
   final String forwardTooltip;
   final String reloadTooltip;
+  final String addBookmarkTooltip;
+  final String removeBookmarkTooltip;
   final String menuTooltip;
 
   @override
@@ -148,6 +164,14 @@ class _ToolbarRow extends StatelessWidget {
               icon: Icons.refresh_rounded,
               tooltip: reloadTooltip,
               onPressed: onReload,
+            ),
+            _ToolbarButton(
+              icon: isBookmarked
+                  ? Icons.bookmark_rounded
+                  : Icons.bookmark_outline_rounded,
+              tooltip:
+                  isBookmarked ? removeBookmarkTooltip : addBookmarkTooltip,
+              onPressed: onToggleBookmark,
             ),
           ],
         ),

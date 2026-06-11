@@ -413,10 +413,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               builder: (context, constraints) {
                 final spacing = _sectionSpacing;
                 final contentWidth = constraints.maxWidth;
-                final usableWidth =
-                    contentWidth - (_horizontalPadding * 2);
-                final safeUsableWidth =
-                    usableWidth < 0 ? 0.0 : usableWidth;
+                final usableWidth = contentWidth - (_horizontalPadding * 2);
+                final safeUsableWidth = usableWidth < 0 ? 0.0 : usableWidth;
 
                 final useTwoColumns =
                     safeUsableWidth >= (_sectionMinWidth * 2) + spacing;
@@ -557,6 +555,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         l10n.isJapanese ? '現在のタブを閉じる' : 'Close current tab',
       BrowserShortcutAction.focusAddressBar =>
         l10n.isJapanese ? 'アドレスバーにフォーカス' : 'Focus address bar',
+      BrowserShortcutAction.toggleBookmark =>
+        l10n.isJapanese ? 'ブックマークを切り替え' : 'Toggle bookmark',
       BrowserShortcutAction.reloadPage =>
         l10n.isJapanese ? 'ページを再読み込み' : 'Reload page',
       BrowserShortcutAction.nextTab =>

@@ -71,6 +71,7 @@ enum BrowserShortcutAction {
   newTab,
   closeTab,
   focusAddressBar,
+  toggleBookmark,
   reloadPage,
   nextTab,
   previousTab,
@@ -189,6 +190,11 @@ class ShortcutCatalog {
     key: LogicalKeyboardKey.keyL,
     useCommandOrControl: true,
   );
+  static const cmdD = ShortcutBinding(
+    id: 'cmd_or_ctrl+d',
+    key: LogicalKeyboardKey.keyD,
+    useCommandOrControl: true,
+  );
   static const slash = ShortcutBinding(
     id: 'slash',
     key: LogicalKeyboardKey.slash,
@@ -251,6 +257,7 @@ class ShortcutCatalog {
     'cmd_or_ctrl+w': cmdW,
     'alt+w': altW,
     'cmd_or_ctrl+l': cmdL,
+    'cmd_or_ctrl+d': cmdD,
     'slash': slash,
     'cmd_or_ctrl+r': cmdR,
     'f5': f5,
@@ -268,6 +275,7 @@ class ShortcutCatalog {
     BrowserShortcutAction.newTab: [cmdT, cmdN, altT],
     BrowserShortcutAction.closeTab: [cmdW, altW],
     BrowserShortcutAction.focusAddressBar: [cmdL, slash],
+    BrowserShortcutAction.toggleBookmark: [cmdD],
     BrowserShortcutAction.reloadPage: [cmdR, f5],
     BrowserShortcutAction.nextTab: [cmdTab, cmdBracketRight, altRight],
     BrowserShortcutAction.previousTab: [cmdShiftTab, cmdBracketLeft, altLeft],

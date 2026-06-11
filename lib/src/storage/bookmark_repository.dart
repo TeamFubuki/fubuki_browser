@@ -1,5 +1,3 @@
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-
 import '../core/models/bookmark.dart';
 import 'app_database.dart';
 
@@ -16,11 +14,25 @@ class BookmarkRepository {
     return rows.map(Bookmark.fromMap).toList();
   }
 
-  Future<void> upsert(Bookmark bookmark) async {
-    await _database.database.insert(
+  Future<void> save(Bookmark bookmark) async {
+    await _database.database.transaction((txn) async {
+      await txn.delete(
+        'bookmarks',
+        where: 'url = ?',
+        whereArgs: [bookmark.url],
+      );
+      await txn.insert(
+        'bookmarks',
+        bookmark.toMap(),
+      );
+    });
+  }
+
+  Future<void> deleteByUrl(String url) async {
+    await _database.database.delete(
       'bookmarks',
-      bookmark.toMap(),
-      conflictAlgorithm: ConflictAlgorithm.replace,
+      where: 'url = ?',
+      whereArgs: [url],
     );
   }
 }

@@ -49,6 +49,12 @@ class AppLocalizations {
   String get library => isJapanese ? 'ライブラリ' : 'Library';
   String get bookmarks => isJapanese ? 'ブックマーク' : 'Bookmarks';
   String get history => isJapanese ? '履歴' : 'History';
+  String get bookmarkSaved => isJapanese ? 'ブックマークに保存しました。' : 'Bookmark saved.';
+  String get bookmarkRemoved =>
+      isJapanese ? 'ブックマークを削除しました。' : 'Bookmark removed.';
+  String get addBookmark => isJapanese ? 'ブックマークに追加' : 'Add bookmark';
+  String get removeBookmark => isJapanese ? 'ブックマークを削除' : 'Remove bookmark';
+  String get delete => isJapanese ? '削除' : 'Delete';
   String get searchTheWeb => isJapanese ? 'Web を検索' : 'Search the web';
   String get searchOrEnterAddress =>
       isJapanese ? '検索またはアドレスを入力' : 'Search or enter address';
