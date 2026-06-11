@@ -8,10 +8,12 @@ import 'package:provider/provider.dart';
 import '../../core/browser_controller.dart';
 import '../../core/models/app_settings.dart';
 import '../../core/models/browser_tab.dart';
+import '../../core/services/search_query_resolver.dart';
 import '../localization/app_localizations.dart';
 import 'settings_screen.dart';
 import '../widgets/browser_toolbar.dart';
 import '../widgets/browser_surface.dart';
+import '../widgets/command_bar.dart';
 import '../widgets/history_bookmark_drawer.dart';
 import '../widgets/tab_strip.dart';
 
@@ -60,6 +62,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
   final FocusNode _chromeFocusNode = FocusNode(debugLabel: 'browser-chrome');
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   String? _lastHandledShortcutSignature;
+  bool _isCommandBarOpen = false;
 
   @override
   void initState() {
@@ -99,6 +102,23 @@ class _BrowserScreenState extends State<BrowserScreen> {
       baseOffset: 0,
       extentOffset: _addressController.text.length,
     );
+  }
+
+  void _openCommandBar() {
+    _scaffoldKey.currentState?.closeEndDrawer();
+    setState(() {
+      _isCommandBarOpen = true;
+    });
+  }
+
+  void _closeCommandBar() {
+    if (!_isCommandBarOpen) {
+      return;
+    }
+    setState(() {
+      _isCommandBarOpen = false;
+    });
+    _chromeFocusNode.requestFocus();
   }
 
   void _closeTab(BrowserController controller, String tabId,
@@ -168,6 +188,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
     BrowserController controller,
   ) {
     switch (action) {
+      case BrowserShortcutAction.openCommandBar:
+        _openCommandBar();
+        return;
       case BrowserShortcutAction.newTab:
         controller.openNewTab(makeActive: true);
         return;
@@ -202,6 +225,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
   Widget build(BuildContext context) {
     final controller = context.watch<BrowserController>();
     final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context);
     final activeTab = controller.activeTab;
     final settings = controller.settings ?? AppSettings.defaults();
     if (activeTab != null && _addressController.text != activeTab.url) {
@@ -213,35 +237,352 @@ class _BrowserScreenState extends State<BrowserScreen> {
 
     final isMacOS = Platform.isMacOS;
 
+    final body = Focus(
+      autofocus: true,
+      focusNode: _chromeFocusNode,
+      onKeyEvent: (_, event) {
+        return _handleKeyEvent(event)
+            ? KeyEventResult.handled
+            : KeyEventResult.ignored;
+      },
+      child: settings.useVerticalTabs
+          ? _buildVerticalLayout(
+              context,
+              controller: controller,
+              settings: settings,
+              isMacOS: isMacOS,
+            )
+          : _buildHorizontalLayout(
+              context,
+              controller: controller,
+              settings: settings,
+              isMacOS: isMacOS,
+            ),
+    );
+
     return Scaffold(
       key: _scaffoldKey,
       backgroundColor: colorScheme.surfaceContainerLowest,
       endDrawer: HistoryBookmarkDrawer(
         onOpenSettings: _openSettings,
       ),
-      body: Focus(
-        autofocus: true,
-        focusNode: _chromeFocusNode,
-        onKeyEvent: (_, event) {
-          return _handleKeyEvent(event)
-              ? KeyEventResult.handled
-              : KeyEventResult.ignored;
-        },
-        child: settings.useVerticalTabs
-            ? _buildVerticalLayout(
-                context,
-                controller: controller,
-                settings: settings,
-                isMacOS: isMacOS,
-              )
-            : _buildHorizontalLayout(
-                context,
-                controller: controller,
-                settings: settings,
-                isMacOS: isMacOS,
+      body: Stack(
+        children: [
+          body,
+          if (_isCommandBarOpen)
+            Positioned.fill(
+              child: ColoredBox(
+                color: Colors.black.withValues(alpha: 0.18),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _closeCommandBar,
+                  child: SafeArea(
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          18,
+                          isMacOS ? 38 : 18,
+                          18,
+                          18,
+                        ),
+                        child: GestureDetector(
+                          onTap: () {},
+                          child: FubukiCommandBar(
+                            title: l10n.commandBar,
+                            hintText: l10n.commandBarHint,
+                            emptyText: l10n.commandBarEmpty,
+                            entriesBuilder: (query) {
+                              return _buildCommandBarEntries(
+                                controller,
+                                settings,
+                                l10n,
+                                query,
+                              );
+                            },
+                            entryTypeLabelBuilder: (type) {
+                              return _commandBarTypeLabel(l10n, type);
+                            },
+                            onExecute: (entry) async {
+                              await _executeCommandBarEntry(
+                                controller,
+                                entry,
+                                l10n,
+                              );
+                              if (mounted) {
+                                _closeCommandBar();
+                              }
+                            },
+                            onClose: _closeCommandBar,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
+            ),
+        ],
       ),
     );
+  }
+
+  List<FubukiCommandBarEntry> _buildCommandBarEntries(
+    BrowserController controller,
+    AppSettings settings,
+    AppLocalizations l10n,
+    String query,
+  ) {
+    final normalizedQuery = query.trim().toLowerCase();
+    final entries = <FubukiCommandBarEntry>[];
+
+    for (final command in _commandDefinitions(l10n)) {
+      if (_matchesCommandQuery(command, normalizedQuery)) {
+        entries.add(
+          FubukiCommandBarEntry(
+            id: 'command:${command.id}',
+            title: command.title,
+            subtitle: command.subtitle,
+            type: FubukiCommandBarEntryType.command,
+            icon: command.icon,
+          ),
+        );
+      }
+    }
+
+    for (final tab in controller.tabs) {
+      if (_matchesQuery(normalizedQuery, [tab.title, tab.url])) {
+        entries.add(
+          FubukiCommandBarEntry(
+            id: 'tab:${tab.id}',
+            title: tab.title,
+            subtitle: tab.url,
+            type: FubukiCommandBarEntryType.tab,
+            icon: Icons.tab_rounded,
+          ),
+        );
+      }
+    }
+
+    for (final bookmark in controller.bookmarks) {
+      if (_matchesQuery(normalizedQuery, [bookmark.title, bookmark.url])) {
+        entries.add(
+          FubukiCommandBarEntry(
+            id: 'bookmark:${bookmark.url}',
+            title: bookmark.title,
+            subtitle: bookmark.url,
+            type: FubukiCommandBarEntryType.bookmark,
+            icon: Icons.bookmark_rounded,
+          ),
+        );
+      }
+    }
+
+    for (final item in controller.history) {
+      if (_matchesQuery(normalizedQuery, [item.title, item.url])) {
+        entries.add(
+          FubukiCommandBarEntry(
+            id: 'history:${item.url}',
+            title: item.title,
+            subtitle: item.url,
+            type: FubukiCommandBarEntryType.history,
+            icon: Icons.history_rounded,
+          ),
+        );
+      }
+    }
+
+    final trimmedQuery = query.trim();
+    if (trimmedQuery.isNotEmpty) {
+      if (SearchQueryResolver.looksLikeUrl(trimmedQuery)) {
+        entries.add(
+          FubukiCommandBarEntry(
+            id: 'open:$trimmedQuery',
+            title: l10n.commandBarOpenUrl,
+            subtitle: trimmedQuery,
+            type: FubukiCommandBarEntryType.open,
+            icon: Icons.north_east_rounded,
+          ),
+        );
+      } else {
+        entries.add(
+          FubukiCommandBarEntry(
+            id: 'search:$trimmedQuery',
+            title: l10n.commandBarSearchQuery,
+            subtitle: trimmedQuery,
+            type: FubukiCommandBarEntryType.search,
+            icon: Icons.search_rounded,
+          ),
+        );
+      }
+    }
+
+    return entries.take(18).toList();
+  }
+
+  List<_CommandBarCommandDefinition> _commandDefinitions(
+    AppLocalizations l10n,
+  ) {
+    return [
+      _CommandBarCommandDefinition(
+        id: 'new_tab',
+        title: l10n.openNewTabAction,
+        subtitle: 'Cmd/Ctrl+T',
+        icon: Icons.add_box_rounded,
+        keywords: ['new tab', 'open tab', '新しいタブ'],
+      ),
+      _CommandBarCommandDefinition(
+        id: 'close_tab',
+        title: l10n.closeCurrentTabAction,
+        subtitle: 'Cmd/Ctrl+W',
+        icon: Icons.close_rounded,
+        keywords: ['close tab', '閉じる', 'タブを閉じる'],
+      ),
+      _CommandBarCommandDefinition(
+        id: 'reload',
+        title: l10n.reload,
+        subtitle: 'Cmd/Ctrl+R',
+        icon: Icons.refresh_rounded,
+        keywords: ['reload', 'refresh', '再読み込み'],
+      ),
+      _CommandBarCommandDefinition(
+        id: 'back',
+        title: l10n.back,
+        icon: Icons.arrow_back_rounded,
+        keywords: ['back', '戻る'],
+      ),
+      _CommandBarCommandDefinition(
+        id: 'forward',
+        title: l10n.forward,
+        icon: Icons.arrow_forward_rounded,
+        keywords: ['forward', '進む'],
+      ),
+      _CommandBarCommandDefinition(
+        id: 'settings',
+        title: l10n.openSettingsAction,
+        subtitle: 'Cmd/Ctrl+,',
+        icon: Icons.settings_rounded,
+        keywords: ['settings', 'preferences', '設定'],
+      ),
+      _CommandBarCommandDefinition(
+        id: 'fubuki_start',
+        title: l10n.openFubukiStartAction,
+        icon: Icons.home_rounded,
+        keywords: ['fubuki start', 'home', 'start', 'ホーム'],
+      ),
+      _CommandBarCommandDefinition(
+        id: 'clear_history',
+        title: l10n.clearHistory,
+        icon: Icons.delete_sweep_rounded,
+        keywords: ['clear history', 'delete history', '履歴', '消去'],
+      ),
+    ];
+  }
+
+  bool _matchesCommandQuery(
+    _CommandBarCommandDefinition command,
+    String normalizedQuery,
+  ) {
+    return _matchesQuery(
+      normalizedQuery,
+      [
+        command.title,
+        if (command.subtitle != null) command.subtitle!,
+        ...command.keywords,
+      ],
+    );
+  }
+
+  bool _matchesQuery(String normalizedQuery, Iterable<String> values) {
+    if (normalizedQuery.isEmpty) {
+      return true;
+    }
+    return values.any(
+      (value) => value.toLowerCase().contains(normalizedQuery),
+    );
+  }
+
+  String _commandBarTypeLabel(
+    AppLocalizations l10n,
+    FubukiCommandBarEntryType type,
+  ) {
+    return switch (type) {
+      FubukiCommandBarEntryType.command => l10n.commandTypeCommand,
+      FubukiCommandBarEntryType.tab => l10n.commandTypeTab,
+      FubukiCommandBarEntryType.bookmark => l10n.commandTypeBookmark,
+      FubukiCommandBarEntryType.history => l10n.commandTypeHistory,
+      FubukiCommandBarEntryType.open => l10n.commandTypeOpen,
+      FubukiCommandBarEntryType.search => l10n.commandTypeSearch,
+    };
+  }
+
+  Future<void> _executeCommandBarEntry(
+    BrowserController controller,
+    FubukiCommandBarEntry entry,
+    AppLocalizations l10n,
+  ) async {
+    if (entry.id.startsWith('command:')) {
+      final commandId = entry.id.substring('command:'.length);
+      switch (commandId) {
+        case 'new_tab':
+          await controller.openNewTab(makeActive: true);
+          return;
+        case 'close_tab':
+          final activeId = controller.activeTabId;
+          if (activeId != null) {
+            _closeTab(controller, activeId, source: 'command-bar');
+          }
+          return;
+        case 'reload':
+          await controller.reload();
+          return;
+        case 'back':
+          await controller.goBack();
+          return;
+        case 'forward':
+          await controller.goForward();
+          return;
+        case 'settings':
+          await _openSettings();
+          return;
+        case 'fubuki_start':
+          await controller.openSettingsHome();
+          return;
+        case 'clear_history':
+          await controller.clearHistory();
+          if (!mounted) {
+            return;
+          }
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(l10n.browsingHistoryCleared)),
+          );
+          return;
+      }
+    }
+
+    if (entry.id.startsWith('tab:')) {
+      await controller.setActiveTab(entry.id.substring('tab:'.length));
+      return;
+    }
+
+    if (entry.id.startsWith('bookmark:')) {
+      await controller.submitAddress(entry.id.substring('bookmark:'.length));
+      return;
+    }
+
+    if (entry.id.startsWith('history:')) {
+      await controller.submitAddress(entry.id.substring('history:'.length));
+      return;
+    }
+
+    if (entry.id.startsWith('open:')) {
+      await controller.submitAddress(entry.id.substring('open:'.length));
+      return;
+    }
+
+    if (entry.id.startsWith('search:')) {
+      await controller.submitAddress(entry.id.substring('search:'.length));
+    }
   }
 
   Widget _buildHorizontalLayout(
@@ -462,6 +803,22 @@ class _BrowserScreenState extends State<BrowserScreen> {
     _addressFocusNode.dispose();
     super.dispose();
   }
+}
+
+class _CommandBarCommandDefinition {
+  const _CommandBarCommandDefinition({
+    required this.id,
+    required this.title,
+    required this.icon,
+    required this.keywords,
+    this.subtitle,
+  });
+
+  final String id;
+  final String title;
+  final String? subtitle;
+  final IconData icon;
+  final List<String> keywords;
 }
 
 class _BrowserSurface extends StatelessWidget {

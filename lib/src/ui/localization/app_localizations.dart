@@ -52,6 +52,21 @@ class AppLocalizations {
   String get bookmarkSaved => isJapanese ? 'ブックマークに保存しました。' : 'Bookmark saved.';
   String get bookmarkRemoved =>
       isJapanese ? 'ブックマークを削除しました。' : 'Bookmark removed.';
+  String get commandBar => isJapanese ? 'Command Bar' : 'Command Bar';
+  String get commandBarHint => isJapanese
+      ? 'コマンド、タブ、履歴、ブックマークを検索'
+      : 'Search commands, tabs, history, and bookmarks';
+  String get commandBarEmpty =>
+      isJapanese ? '一致する候補がありません。' : 'No matching results.';
+  String get commandBarOpenUrl => isJapanese ? 'この URL を開く' : 'Open this URL';
+  String get commandBarSearchQuery =>
+      isJapanese ? '現在の検索エンジンで検索' : 'Search with current engine';
+  String get commandTypeCommand => isJapanese ? 'Command' : 'Command';
+  String get commandTypeTab => isJapanese ? 'Tab' : 'Tab';
+  String get commandTypeBookmark => isJapanese ? 'Bookmark' : 'Bookmark';
+  String get commandTypeHistory => isJapanese ? 'History' : 'History';
+  String get commandTypeOpen => isJapanese ? 'Open' : 'Open';
+  String get commandTypeSearch => isJapanese ? 'Search' : 'Search';
   String get addBookmark => isJapanese ? 'ブックマークに追加' : 'Add bookmark';
   String get removeBookmark => isJapanese ? 'ブックマークを削除' : 'Remove bookmark';
   String get delete => isJapanese ? '削除' : 'Delete';
@@ -68,6 +83,13 @@ class AppLocalizations {
       ? 'アドレスを確認して再読み込みしてください'
       : 'Check the address and try reloading.';
   String get openNewTabAction => isJapanese ? '新しいタブを開く' : 'Open new tab';
+  String get closeCurrentTabAction =>
+      isJapanese ? '現在のタブを閉じる' : 'Close current tab';
+  String get openCommandBarAction =>
+      isJapanese ? 'Command Bar を開く' : 'Open command bar';
+  String get openSettingsAction => isJapanese ? '設定を開く' : 'Open settings';
+  String get openFubukiStartAction =>
+      isJapanese ? 'Fubuki Start を開く' : 'Open Fubuki Start';
   String get save => isJapanese ? '保存' : 'Save';
   String get saveHomepage => isJapanese ? 'ホームページを保存' : 'Save homepage';
   String get homepageUrl => isJapanese ? 'ホームページ URL' : 'Homepage URL';

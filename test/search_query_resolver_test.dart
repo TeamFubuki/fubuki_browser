@@ -22,6 +22,11 @@ void main() {
       );
     });
 
+    test('detects URL-like input without a scheme', () {
+      expect(SearchQueryResolver.looksLikeUrl('example.com/docs'), isTrue);
+      expect(SearchQueryResolver.looksLikeUrl('fubuki browser'), isFalse);
+    });
+
     test('converts plain text into search URL', () {
       expect(
         SearchQueryResolver.resolve('fubuki browser', SearchEngine.duckDuckGo),
