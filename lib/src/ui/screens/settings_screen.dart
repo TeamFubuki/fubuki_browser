@@ -20,22 +20,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
   static const double _sectionSpacing = 18;
   static const double _sectionMinWidth = 320;
   static const double _macHeaderTopInset = 18;
-  static const double _macHeaderLeadingInset = 72;
   static const double _horizontalPadding = 20;
 
   late final TextEditingController _homepageController;
+  late final FocusNode _homepageFocusNode;
+
+  String? _lastSyncedHomepage;
 
   @override
   void initState() {
     super.initState();
+
     final settings =
         context.read<BrowserController>().settings ?? AppSettings.defaults();
+
+    _lastSyncedHomepage = settings.homepage;
     _homepageController = TextEditingController(text: settings.homepage);
+    _homepageFocusNode = FocusNode();
   }
 
   @override
   void dispose() {
     _homepageController.dispose();
+    _homepageFocusNode.dispose();
     super.dispose();
   }
 
@@ -46,7 +53,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final l10n = AppLocalizations.of(context);
     final isMacOS = Platform.isMacOS;
 
-    if (_homepageController.text != settings.homepage) {
+    if (!_homepageFocusNode.hasFocus &&
+        _lastSyncedHomepage != settings.homepage) {
+      _lastSyncedHomepage = settings.homepage;
       _homepageController.value = TextEditingValue(
         text: settings.homepage,
         selection: TextSelection.collapsed(offset: settings.homepage.length),
@@ -61,11 +70,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
         children: [
           DropdownButtonFormField<SearchEngine>(
             initialValue: settings.searchEngine,
+            isExpanded: true,
             borderRadius: BorderRadius.circular(18),
             decoration: _fieldDecoration(l10n.defaultSearchEngine),
             items: SearchEngine.values
                 .map(
-                  (engine) => DropdownMenuItem(
+                  (engine) => DropdownMenuItem<SearchEngine>(
                     value: engine,
                     child: Text(engine.label),
                   ),
@@ -75,12 +85,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
               if (value == null) {
                 return;
               }
+
               controller.updateSettings(
                 settings.copyWith(searchEngine: value),
               );
             },
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 18),
           Text(
             l10n.newTabExperience,
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -88,25 +99,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
           ),
           const SizedBox(height: 10),
-          SegmentedButton<NewTabContentMode>(
-            segments: [
-              ButtonSegment(
-                value: NewTabContentMode.fubukiStart,
-                label: Text(l10n.fubukiStart),
-              ),
-              ButtonSegment(
-                value: NewTabContentMode.webPage,
-                label: Text(l10n.webPage),
-              ),
-            ],
-            selected: {settings.newTabContentMode},
-            onSelectionChanged: (selection) {
-              controller.updateSettings(
-                settings.copyWith(
-                  newTabContentMode: selection.first,
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<NewTabContentMode>(
+              showSelectedIcon: false,
+              segments: [
+                ButtonSegment<NewTabContentMode>(
+                  value: NewTabContentMode.fubukiStart,
+                  label: Text(l10n.fubukiStart),
                 ),
-              );
-            },
+                ButtonSegment<NewTabContentMode>(
+                  value: NewTabContentMode.webPage,
+                  label: Text(l10n.webPage),
+                ),
+              ],
+              selected: {settings.newTabContentMode},
+              onSelectionChanged: (selection) {
+                controller.updateSettings(
+                  settings.copyWith(
+                    newTabContentMode: selection.first,
+                  ),
+                );
+              },
+            ),
           ),
           const SizedBox(height: 10),
           Text(
@@ -121,11 +136,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(height: 18),
             DropdownButtonFormField<HomepagePreset>(
               initialValue: settings.homepagePreset,
+              isExpanded: true,
               borderRadius: BorderRadius.circular(18),
               decoration: _fieldDecoration(l10n.homepageSource),
               items: HomepagePreset.values
                   .map(
-                    (preset) => DropdownMenuItem(
+                    (preset) => DropdownMenuItem<HomepagePreset>(
                       value: preset,
                       child: Text(_homepagePresetLabel(l10n, preset)),
                     ),
@@ -135,6 +151,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 if (value == null) {
                   return;
                 }
+
                 controller.updateSettings(
                   settings.copyWith(homepagePreset: value),
                 );
@@ -143,6 +160,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(height: 14),
             TextFormField(
               controller: _homepageController,
+              focusNode: _homepageFocusNode,
               decoration: _fieldDecoration(
                 settings.homepagePreset == HomepagePreset.custom
                     ? l10n.homepageUrl
@@ -150,8 +168,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               enabled: settings.homepagePreset == HomepagePreset.custom,
               onFieldSubmitted: (value) {
+                final trimmedValue = value.trim();
+                _lastSyncedHomepage = trimmedValue;
+
                 controller.updateSettings(
-                  settings.copyWith(homepage: value.trim()),
+                  settings.copyWith(homepage: trimmedValue),
                 );
               },
             ),
@@ -161,10 +182,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: FilledButton(
                 onPressed: settings.homepagePreset == HomepagePreset.custom
                     ? () {
+                        final trimmedValue = _homepageController.text.trim();
+                        _lastSyncedHomepage = trimmedValue;
+
                         controller.updateSettings(
-                          settings.copyWith(
-                            homepage: _homepageController.text.trim(),
-                          ),
+                          settings.copyWith(homepage: trimmedValue),
                         );
                       }
                     : null,
@@ -205,11 +227,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 18),
           DropdownButtonFormField<AppLocaleMode>(
             initialValue: settings.localeMode,
+            isExpanded: true,
             borderRadius: BorderRadius.circular(18),
             decoration: _fieldDecoration(l10n.language),
             items: AppLocaleMode.values
                 .map(
-                  (localeMode) => DropdownMenuItem(
+                  (localeMode) => DropdownMenuItem<AppLocaleMode>(
                     value: localeMode,
                     child: Text(l10n.localeLabel(localeMode)),
                   ),
@@ -219,6 +242,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               if (value == null) {
                 return;
               }
+
               controller.updateSettings(
                 settings.copyWith(localeMode: value),
               );
@@ -227,11 +251,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 14),
           DropdownButtonFormField<UiFontFamily>(
             initialValue: settings.uiFontFamily,
+            isExpanded: true,
             borderRadius: BorderRadius.circular(18),
             decoration: _fieldDecoration(l10n.font),
             items: UiFontFamily.values
                 .map(
-                  (family) => DropdownMenuItem(
+                  (family) => DropdownMenuItem<UiFontFamily>(
                     value: family,
                     child: Text(_fontLabel(l10n, family)),
                   ),
@@ -241,6 +266,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               if (value == null) {
                 return;
               }
+
               controller.updateSettings(
                 settings.copyWith(uiFontFamily: value),
               );
@@ -273,39 +299,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
         children: BrowserShortcutAction.values.map((action) {
           final binding = settings.bindingFor(action);
           final options = ShortcutCatalog.options[action]!;
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: DropdownButtonFormField<String>(
-              initialValue: binding.id,
-              borderRadius: BorderRadius.circular(18),
-              decoration: _fieldDecoration(_shortcutActionLabel(l10n, action)),
-              items: options
-                  .map(
-                    (option) => DropdownMenuItem(
-                      value: option.id,
-                      child: Text(
-                        option.label(
-                          l10n,
-                          isMacOS: Platform.isMacOS,
-                        ),
-                      ),
-                    ),
-                  )
-                  .toList(),
-              onChanged: (value) {
-                if (value == null) {
-                  return;
-                }
-                controller.updateSettings(
-                  settings.copyWith(
-                    shortcutBindings: {
-                      ...settings.shortcutBindings,
-                      action: value,
-                    },
-                  ),
-                );
-              },
-            ),
+
+          return _ShortcutSettingRow(
+            label: _shortcutActionLabel(l10n, action),
+            value: binding.id,
+            items: options.map<DropdownMenuItem<String>>((option) {
+              final shortcutOption = option as dynamic;
+
+              return DropdownMenuItem<String>(
+                value: shortcutOption.id as String,
+                child: Text(
+                  shortcutOption.label(
+                    l10n,
+                    isMacOS: isMacOS,
+                  ) as String,
+                ),
+              );
+            }).toList(),
+            onChanged: (value) {
+              controller.updateSettings(
+                settings.copyWith(
+                  shortcutBindings: {
+                    ...settings.shortcutBindings,
+                    action: value,
+                  },
+                ),
+              );
+            },
           );
         }).toList(),
       ),
@@ -339,11 +359,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ],
               ),
             );
+
             if (shouldDelete != true || !context.mounted) {
               return;
             }
+
             final messenger = ScaffoldMessenger.of(context);
             await controller.clearHistory();
+
             messenger.showSnackBar(
               SnackBar(
                 content: Text(l10n.browsingHistoryCleared),
@@ -369,9 +392,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   left: isMacOS ? 16 : 4,
                   top: isMacOS ? _macHeaderTopInset : 0,
                 ),
-                child: Align(
+                child: const Align(
                   alignment: Alignment.topLeft,
-                  child: const BackButton(),
+                  child: BackButton(),
                 ),
               )
             : null,
@@ -383,21 +406,58 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints:
-                const BoxConstraints(maxWidth: _desktopContentMaxWidth),
+            constraints: const BoxConstraints(
+              maxWidth: _desktopContentMaxWidth,
+            ),
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final spacing = _sectionSpacing;
                 final contentWidth = constraints.maxWidth;
                 final usableWidth =
-                    (contentWidth - (_horizontalPadding * 2)).clamp(
-                  _sectionMinWidth,
-                  double.infinity,
-                );
+                    contentWidth - (_horizontalPadding * 2);
+                final safeUsableWidth =
+                    usableWidth < 0 ? 0.0 : usableWidth;
+
                 final useTwoColumns =
-                    usableWidth >= (_sectionMinWidth * 2) + spacing;
-                final columnWidth =
-                    useTwoColumns ? (usableWidth - spacing) / 2 : usableWidth;
+                    safeUsableWidth >= (_sectionMinWidth * 2) + spacing;
+
+                Widget spacedColumn(List<Widget> children) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = 0; i < children.length; i++) ...[
+                        if (i > 0) SizedBox(height: spacing),
+                        children[i],
+                      ],
+                    ],
+                  );
+                }
+
+                final content = useTwoColumns
+                    ? Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: spacedColumn([
+                              browsingCard,
+                              dataCard,
+                            ]),
+                          ),
+                          SizedBox(width: spacing),
+                          Expanded(
+                            child: spacedColumn([
+                              appearanceCard,
+                              shortcutsCard,
+                            ]),
+                          ),
+                        ],
+                      )
+                    : spacedColumn([
+                        browsingCard,
+                        appearanceCard,
+                        dataCard,
+                        shortcutsCard,
+                      ]);
 
                 return ListView(
                   padding: EdgeInsets.fromLTRB(
@@ -407,29 +467,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     28,
                   ),
                   children: [
-                    Padding(
-                      padding: EdgeInsets.only(
-                        left: isMacOS ? _macHeaderLeadingInset : 0,
-                      ),
-                      child: const _SettingsHero(),
-                    ),
+                    const _SettingsHero(),
                     const SizedBox(height: _sectionSpacing),
-                    Wrap(
-                      spacing: spacing,
-                      runSpacing: spacing,
-                      children: [
-                        SizedBox(width: columnWidth, child: browsingCard),
-                        SizedBox(width: columnWidth, child: appearanceCard),
-                        SizedBox(
-                          width: columnWidth,
-                          child: dataCard,
-                        ),
-                        SizedBox(
-                          width: useTwoColumns ? usableWidth : columnWidth,
-                          child: shortcutsCard,
-                        ),
-                      ],
-                    ),
+                    content,
                     const SizedBox(height: 28),
                     const _VersionFooter(),
                   ],
@@ -444,6 +484,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   InputDecoration _fieldDecoration(String label) {
     final colorScheme = Theme.of(context).colorScheme;
+
     return InputDecoration(
       labelText: label,
       filled: true,
@@ -455,11 +496,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(18),
         borderSide: BorderSide(
-            color: colorScheme.outlineVariant.withValues(alpha: 0.6)),
+          color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+        ),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(18),
-        borderSide: BorderSide(color: colorScheme.primary, width: 1.4),
+        borderSide: BorderSide(
+          color: colorScheme.primary,
+          width: 1.4,
+        ),
       ),
     );
   }
@@ -538,6 +583,7 @@ class _SettingsHero extends StatelessWidget {
     final colorScheme = theme.colorScheme;
     final brightness = theme.brightness;
     final l10n = AppLocalizations.of(context);
+
     final logoAsset =
         brightness == Brightness.dark ? _whiteLogoAsset : _blackLogoAsset;
 
@@ -546,7 +592,8 @@ class _SettingsHero extends StatelessWidget {
         color: colorScheme.surfaceContainerLow.withValues(alpha: 0.92),
         borderRadius: BorderRadius.circular(28),
         border: Border.all(
-            color: colorScheme.outlineVariant.withValues(alpha: 0.7)),
+          color: colorScheme.outlineVariant.withValues(alpha: 0.7),
+        ),
       ),
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -666,6 +713,7 @@ class _SettingsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(26),
       side: BorderSide(
@@ -702,6 +750,107 @@ class _SettingsCard extends StatelessWidget {
             child,
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _ShortcutSettingRow extends StatelessWidget {
+  const _ShortcutSettingRow({
+    required this.label,
+    required this.value,
+    required this.items,
+    required this.onChanged,
+  });
+
+  final String label;
+  final String value;
+  final List<DropdownMenuItem<String>> items;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final useHorizontalLayout = constraints.maxWidth >= 480;
+
+          final labelWidget = Text(
+            label,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: colorScheme.onSurface,
+            ),
+          );
+
+          final dropdown = DropdownButtonFormField<String>(
+            initialValue: value,
+            isExpanded: true,
+            borderRadius: BorderRadius.circular(16),
+            decoration: InputDecoration(
+              filled: true,
+              fillColor:
+                  colorScheme.surfaceContainerLow.withValues(alpha: 0.75),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 12,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide.none,
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(
+                  color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+                ),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(
+                  color: colorScheme.primary,
+                  width: 1.4,
+                ),
+              ),
+            ),
+            items: items,
+            onChanged: (newValue) {
+              if (newValue == null) {
+                return;
+              }
+
+              onChanged(newValue);
+            },
+          );
+
+          if (!useHorizontalLayout) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                labelWidget,
+                const SizedBox(height: 8),
+                dropdown,
+              ],
+            );
+          }
+
+          return Row(
+            children: [
+              Expanded(
+                child: labelWidget,
+              ),
+              const SizedBox(width: 16),
+              SizedBox(
+                width: 220,
+                child: dropdown,
+              ),
+            ],
+          );
+        },
       ),
     );
   }
