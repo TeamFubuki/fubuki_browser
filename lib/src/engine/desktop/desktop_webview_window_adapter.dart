@@ -10,6 +10,20 @@ import 'package:path_provider/path_provider.dart';
 import '../../core/models/app_settings.dart';
 import '../web_engine_adapter.dart';
 
+bool isAllowedDesktopWebviewNavigationUrl(String url) {
+  final uri = Uri.tryParse(url.trim());
+  if (uri == null) {
+    return false;
+  }
+
+  final scheme = uri.scheme.toLowerCase();
+  if (scheme == 'http' || scheme == 'https') {
+    return uri.host.isNotEmpty;
+  }
+
+  return scheme == 'about' && uri.path == 'blank';
+}
+
 class DesktopWebviewWindowAdapter implements WebEngineAdapter {
   final Map<String, StreamController<WebEngineEvent>> _controllers =
       <String, StreamController<WebEngineEvent>>{};
@@ -43,6 +57,11 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
 
   @override
   Future<void> loadUrl(String tabId, String url) async {
+    if (!isAllowedDesktopWebviewNavigationUrl(url)) {
+      _blockNavigation(tabId, url);
+      return;
+    }
+
     final session = await _ensureSession(tabId);
     if (session == null) {
       return;
@@ -291,8 +310,33 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
     }
   }
 
+  void _blockNavigation(String tabId, String url) {
+    _updateState(
+      tabId,
+      headline: 'Blocked unsafe navigation.',
+      detail: 'Fubuki only allows http and https pages in this webview.',
+      currentUrl: _tabStates[tabId]?.currentUrl ?? '',
+      isLoading: false,
+      isError: true,
+    );
+    _emit(
+      tabId,
+      LoadErrorEvent(
+        code: -1,
+        errorText: 'Blocked unsafe navigation scheme.',
+        failedUrl: url,
+      ),
+    );
+    _emit(tabId, const LoadStateChangedEvent(isLoading: false, progress: 1));
+  }
+
   void _attachListeners(String tabId, Webview webview) {
     webview.setOnUrlRequestCallback((url) {
+      if (!isAllowedDesktopWebviewNavigationUrl(url)) {
+        _blockNavigation(tabId, url);
+        return false;
+      }
+
       _updateState(
         tabId,
         headline: 'Loading page.',
