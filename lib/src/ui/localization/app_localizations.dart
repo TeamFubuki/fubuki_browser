@@ -58,6 +58,8 @@ class AppLocalizations {
       : 'Search commands, tabs, history, and bookmarks';
   String get commandBarEmpty =>
       isJapanese ? '一致する候補がありません。' : 'No matching results.';
+  String get commandBarExecutionError =>
+      isJapanese ? 'この操作は実行できませんでした。' : 'This action could not be completed.';
   String get commandBarOpenUrl => isJapanese ? 'この URL を開く' : 'Open this URL';
   String get commandBarSearchQuery =>
       isJapanese ? '現在の検索エンジンで検索' : 'Search with current engine';
@@ -65,7 +67,7 @@ class AppLocalizations {
   String get commandTypeTab => isJapanese ? 'Tab' : 'Tab';
   String get commandTypeBookmark => isJapanese ? 'Bookmark' : 'Bookmark';
   String get commandTypeHistory => isJapanese ? 'History' : 'History';
-  String get commandTypeOpen => isJapanese ? 'Open' : 'Open';
+  String get commandTypeUrl => isJapanese ? 'URL' : 'URL';
   String get commandTypeSearch => isJapanese ? 'Search' : 'Search';
   String get addBookmark => isJapanese ? 'ブックマークに追加' : 'Add bookmark';
   String get removeBookmark => isJapanese ? 'ブックマークを削除' : 'Remove bookmark';

@@ -24,6 +24,9 @@ void main() {
 
     test('detects URL-like input without a scheme', () {
       expect(SearchQueryResolver.looksLikeUrl('example.com/docs'), isTrue);
+      expect(SearchQueryResolver.looksLikeUrl('localhost:3000'), isTrue);
+      expect(SearchQueryResolver.looksLikeUrl('127.0.0.1:8080/app'), isTrue);
+      expect(SearchQueryResolver.looksLikeUrl('file:///tmp/test.html'), isTrue);
       expect(SearchQueryResolver.looksLikeUrl('fubuki browser'), isFalse);
     });
 

@@ -8,7 +8,7 @@ enum FubukiCommandBarEntryType {
   tab,
   bookmark,
   history,
-  open,
+  url,
   search,
 }
 
@@ -34,6 +34,7 @@ class FubukiCommandBar extends StatefulWidget {
     required this.title,
     required this.hintText,
     required this.emptyText,
+    required this.executionErrorText,
     required this.entriesBuilder,
     required this.entryTypeLabelBuilder,
     required this.onExecute,
@@ -43,6 +44,7 @@ class FubukiCommandBar extends StatefulWidget {
   final String title;
   final String hintText;
   final String emptyText;
+  final String executionErrorText;
   final List<FubukiCommandBarEntry> Function(String query) entriesBuilder;
   final String Function(FubukiCommandBarEntryType type) entryTypeLabelBuilder;
   final Future<void> Function(FubukiCommandBarEntry entry) onExecute;
@@ -55,11 +57,21 @@ class FubukiCommandBar extends StatefulWidget {
 class _FubukiCommandBarState extends State<FubukiCommandBar> {
   final TextEditingController _queryController = TextEditingController();
   final FocusNode _queryFocusNode = FocusNode(debugLabel: 'command-bar-query');
+  final ScrollController _resultsScrollController = ScrollController();
+  final Map<String, GlobalKey> _entryKeys = <String, GlobalKey>{};
+  bool _isExecuting = false;
+  String? _errorText;
 
   @override
   void initState() {
     super.initState();
     _queryController.addListener(_handleQueryChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      _queryFocusNode.requestFocus();
+    });
   }
 
   @override
@@ -67,6 +79,7 @@ class _FubukiCommandBarState extends State<FubukiCommandBar> {
     _queryController.removeListener(_handleQueryChanged);
     _queryController.dispose();
     _queryFocusNode.dispose();
+    _resultsScrollController.dispose();
     super.dispose();
   }
 
@@ -75,6 +88,72 @@ class _FubukiCommandBarState extends State<FubukiCommandBar> {
   void _handleQueryChanged() {
     setState(() {
       _selectedIndex = 0;
+      _errorText = null;
+    });
+    _scheduleEnsureSelectedVisible();
+  }
+
+  bool get _isComposing {
+    final composing = _queryController.value.composing;
+    return composing.isValid && !composing.isCollapsed;
+  }
+
+  Future<void> _executeEntry(FubukiCommandBarEntry entry) async {
+    if (_isExecuting) {
+      return;
+    }
+    setState(() {
+      _isExecuting = true;
+      _errorText = null;
+    });
+    try {
+      await widget.onExecute(entry);
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _errorText = widget.executionErrorText;
+      });
+    } finally {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _isExecuting = false;
+      });
+    }
+  }
+
+  void _updateSelectedIndex(int nextIndex) {
+    setState(() {
+      _selectedIndex = nextIndex;
+    });
+    _scheduleEnsureSelectedVisible();
+  }
+
+  void _scheduleEnsureSelectedVisible() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      final entries = widget.entriesBuilder(_queryController.text.trim());
+      if (entries.isEmpty ||
+          _selectedIndex < 0 ||
+          _selectedIndex >= entries.length) {
+        return;
+      }
+      final key = _entryKeys[entries[_selectedIndex].id];
+      final context = key?.currentContext;
+      if (context == null) {
+        return;
+      }
+      Scrollable.ensureVisible(
+        context,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        duration: const Duration(milliseconds: 120),
+        curve: Curves.easeOut,
+      );
     });
   }
 
@@ -95,9 +174,7 @@ class _FubukiCommandBarState extends State<FubukiCommandBar> {
       if (entries.isEmpty) {
         return KeyEventResult.handled;
       }
-      setState(() {
-        _selectedIndex = (_selectedIndex + 1) % entries.length;
-      });
+      _updateSelectedIndex((_selectedIndex + 1) % entries.length);
       return KeyEventResult.handled;
     }
 
@@ -105,18 +182,17 @@ class _FubukiCommandBarState extends State<FubukiCommandBar> {
       if (entries.isEmpty) {
         return KeyEventResult.handled;
       }
-      setState(() {
-        _selectedIndex = (_selectedIndex - 1 + entries.length) % entries.length;
-      });
+      _updateSelectedIndex(
+          (_selectedIndex - 1 + entries.length) % entries.length);
       return KeyEventResult.handled;
     }
 
     if (event.logicalKey == LogicalKeyboardKey.enter ||
         event.logicalKey == LogicalKeyboardKey.numpadEnter) {
-      if (entries.isEmpty) {
+      if (entries.isEmpty || _isComposing) {
         return KeyEventResult.handled;
       }
-      unawaited(widget.onExecute(entries[_selectedIndex]));
+      unawaited(_executeEntry(entries[_selectedIndex]));
       return KeyEventResult.handled;
     }
 
@@ -194,13 +270,39 @@ class _FubukiCommandBarState extends State<FubukiCommandBar> {
                       decoration: InputDecoration(
                         hintText: widget.hintText,
                         border: InputBorder.none,
+                        suffixIcon: _isExecuting
+                            ? Padding(
+                                padding: const EdgeInsets.all(14),
+                                child: SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: colorScheme.primary,
+                                  ),
+                                ),
+                              )
+                            : null,
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 16,
-                          vertical: 15,
+                          vertical: 18,
                         ),
                       ),
                     ),
                   ),
+                  if (_errorText != null) ...[
+                    const SizedBox(height: 10),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        _errorText!,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.error,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxHeight: 360),
@@ -217,20 +319,25 @@ class _FubukiCommandBarState extends State<FubukiCommandBar> {
                             ),
                           )
                         : ListView.builder(
+                            controller: _resultsScrollController,
                             padding: EdgeInsets.zero,
                             shrinkWrap: true,
                             itemCount: entries.length,
                             itemBuilder: (context, index) {
                               final entry = entries[index];
                               final selected = index == _selectedIndex;
+                              final entryKey = _entryKeys.putIfAbsent(
+                                entry.id,
+                                GlobalKey.new,
+                              );
                               return _CommandBarListTile(
+                                key: entryKey,
                                 entry: entry,
                                 selected: selected,
                                 typeLabel:
                                     widget.entryTypeLabelBuilder(entry.type),
-                                onTap: () {
-                                  unawaited(widget.onExecute(entry));
-                                },
+                                onHover: () => _updateSelectedIndex(index),
+                                onTap: () => unawaited(_executeEntry(entry)),
                               );
                             },
                           ),
@@ -247,15 +354,18 @@ class _FubukiCommandBarState extends State<FubukiCommandBar> {
 
 class _CommandBarListTile extends StatelessWidget {
   const _CommandBarListTile({
+    super.key,
     required this.entry,
     required this.selected,
     required this.typeLabel,
+    required this.onHover,
     required this.onTap,
   });
 
   final FubukiCommandBarEntry entry;
   final bool selected;
   final String typeLabel;
+  final VoidCallback onHover;
   final VoidCallback onTap;
 
   @override
@@ -265,95 +375,99 @@ class _CommandBarListTile extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
-          curve: Curves.easeOut,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            color: selected
-                ? colorScheme.primaryContainer.withValues(alpha: 0.88)
-                : colorScheme.surfaceContainerLow.withValues(alpha: 0.38),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => onHover(),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 120),
+            curve: Curves.easeOut,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
               color: selected
-                  ? colorScheme.primary.withValues(alpha: 0.34)
-                  : colorScheme.outlineVariant.withValues(alpha: 0.36),
-            ),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: selected
-                      ? colorScheme.primary.withValues(alpha: 0.12)
-                      : colorScheme.surface,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  entry.icon,
-                  size: 18,
-                  color: selected
-                      ? colorScheme.primary
-                      : colorScheme.onSurfaceVariant,
-                ),
+                  ? colorScheme.primaryContainer.withValues(alpha: 0.88)
+                  : colorScheme.surfaceContainerLow.withValues(alpha: 0.38),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: selected
+                    ? colorScheme.primary.withValues(alpha: 0.34)
+                    : colorScheme.outlineVariant.withValues(alpha: 0.36),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      entry.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyLarge?.copyWith(
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? colorScheme.primary.withValues(alpha: 0.12)
+                        : colorScheme.surface,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    entry.icon,
+                    size: 18,
+                    color: selected
+                        ? colorScheme.primary
+                        : colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        entry.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if (entry.subtitle != null && entry.subtitle!.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(
+                            entry.subtitle!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? colorScheme.surface.withValues(alpha: 0.84)
+                        : colorScheme.surfaceContainerHighest.withValues(
+                            alpha: 0.78,
+                          ),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    child: Text(
+                      typeLabel,
+                      style: theme.textTheme.labelSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    if (entry.subtitle != null && entry.subtitle!.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(
-                          entry.subtitle!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: selected
-                      ? colorScheme.surface.withValues(alpha: 0.84)
-                      : colorScheme.surfaceContainerHighest.withValues(
-                          alpha: 0.78,
-                        ),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  child: Text(
-                    typeLabel,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

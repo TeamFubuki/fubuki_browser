@@ -292,10 +292,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
                             title: l10n.commandBar,
                             hintText: l10n.commandBarHint,
                             emptyText: l10n.commandBarEmpty,
+                            executionErrorText: l10n.commandBarExecutionError,
                             entriesBuilder: (query) {
                               return _buildCommandBarEntries(
                                 controller,
-                                settings,
                                 l10n,
                                 query,
                               );
@@ -329,64 +329,90 @@ class _BrowserScreenState extends State<BrowserScreen> {
 
   List<FubukiCommandBarEntry> _buildCommandBarEntries(
     BrowserController controller,
-    AppSettings settings,
     AppLocalizations l10n,
     String query,
   ) {
     final normalizedQuery = query.trim().toLowerCase();
-    final entries = <FubukiCommandBarEntry>[];
+    final scoredEntries = <_ScoredCommandBarEntry>[];
 
     for (final command in _commandDefinitions(l10n)) {
-      if (_matchesCommandQuery(command, normalizedQuery)) {
-        entries.add(
-          FubukiCommandBarEntry(
-            id: 'command:${command.id}',
-            title: command.title,
-            subtitle: command.subtitle,
-            type: FubukiCommandBarEntryType.command,
-            icon: command.icon,
+      final score = _matchScore(
+        normalizedQuery,
+        [
+          command.title,
+          if (command.subtitle != null) command.subtitle!,
+          ...command.keywords,
+        ],
+      );
+      if (score != null) {
+        scoredEntries.add(
+          _ScoredCommandBarEntry(
+            score: score + 1200,
+            entry: FubukiCommandBarEntry(
+              id: 'command:${command.id}',
+              title: command.title,
+              subtitle: command.subtitle,
+              type: FubukiCommandBarEntryType.command,
+              icon: command.icon,
+            ),
           ),
         );
       }
     }
 
-    for (final tab in controller.tabs) {
-      if (_matchesQuery(normalizedQuery, [tab.title, tab.url])) {
-        entries.add(
-          FubukiCommandBarEntry(
-            id: 'tab:${tab.id}',
-            title: tab.title,
-            subtitle: tab.url,
-            type: FubukiCommandBarEntryType.tab,
-            icon: Icons.tab_rounded,
+    for (var index = 0; index < controller.tabs.length; index++) {
+      final tab = controller.tabs[index];
+      final score = _matchScore(normalizedQuery, [tab.title, tab.url]);
+      if (score != null) {
+        scoredEntries.add(
+          _ScoredCommandBarEntry(
+            score: score + 900 - index,
+            entry: FubukiCommandBarEntry(
+              id: 'tab:${tab.id}',
+              title: tab.title,
+              subtitle: tab.url,
+              type: FubukiCommandBarEntryType.tab,
+              icon: Icons.tab_rounded,
+            ),
           ),
         );
       }
     }
 
-    for (final bookmark in controller.bookmarks) {
-      if (_matchesQuery(normalizedQuery, [bookmark.title, bookmark.url])) {
-        entries.add(
-          FubukiCommandBarEntry(
-            id: 'bookmark:${bookmark.url}',
-            title: bookmark.title,
-            subtitle: bookmark.url,
-            type: FubukiCommandBarEntryType.bookmark,
-            icon: Icons.bookmark_rounded,
+    for (var index = 0; index < controller.bookmarks.length; index++) {
+      final bookmark = controller.bookmarks[index];
+      final score =
+          _matchScore(normalizedQuery, [bookmark.title, bookmark.url]);
+      if (score != null) {
+        scoredEntries.add(
+          _ScoredCommandBarEntry(
+            score: score + 700 - index,
+            entry: FubukiCommandBarEntry(
+              id: 'bookmark:${bookmark.url}',
+              title: bookmark.title,
+              subtitle: bookmark.url,
+              type: FubukiCommandBarEntryType.bookmark,
+              icon: Icons.bookmark_rounded,
+            ),
           ),
         );
       }
     }
 
-    for (final item in controller.history) {
-      if (_matchesQuery(normalizedQuery, [item.title, item.url])) {
-        entries.add(
-          FubukiCommandBarEntry(
-            id: 'history:${item.url}',
-            title: item.title,
-            subtitle: item.url,
-            type: FubukiCommandBarEntryType.history,
-            icon: Icons.history_rounded,
+    for (var index = 0; index < controller.history.length; index++) {
+      final item = controller.history[index];
+      final score = _matchScore(normalizedQuery, [item.title, item.url]);
+      if (score != null) {
+        scoredEntries.add(
+          _ScoredCommandBarEntry(
+            score: score + 500 - index,
+            entry: FubukiCommandBarEntry(
+              id: 'history:${item.url}',
+              title: item.title,
+              subtitle: item.url,
+              type: FubukiCommandBarEntryType.history,
+              icon: Icons.history_rounded,
+            ),
           ),
         );
       }
@@ -395,29 +421,42 @@ class _BrowserScreenState extends State<BrowserScreen> {
     final trimmedQuery = query.trim();
     if (trimmedQuery.isNotEmpty) {
       if (SearchQueryResolver.looksLikeUrl(trimmedQuery)) {
-        entries.add(
-          FubukiCommandBarEntry(
-            id: 'open:$trimmedQuery',
-            title: l10n.commandBarOpenUrl,
-            subtitle: trimmedQuery,
-            type: FubukiCommandBarEntryType.open,
-            icon: Icons.north_east_rounded,
+        scoredEntries.add(
+          _ScoredCommandBarEntry(
+            score: 1000,
+            entry: FubukiCommandBarEntry(
+              id: 'url:$trimmedQuery',
+              title: l10n.commandBarOpenUrl,
+              subtitle: trimmedQuery,
+              type: FubukiCommandBarEntryType.url,
+              icon: Icons.north_east_rounded,
+            ),
           ),
         );
       } else {
-        entries.add(
-          FubukiCommandBarEntry(
-            id: 'search:$trimmedQuery',
-            title: l10n.commandBarSearchQuery,
-            subtitle: trimmedQuery,
-            type: FubukiCommandBarEntryType.search,
-            icon: Icons.search_rounded,
+        scoredEntries.add(
+          _ScoredCommandBarEntry(
+            score: 820,
+            entry: FubukiCommandBarEntry(
+              id: 'search:$trimmedQuery',
+              title: l10n.commandBarSearchQuery,
+              subtitle: trimmedQuery,
+              type: FubukiCommandBarEntryType.search,
+              icon: Icons.search_rounded,
+            ),
           ),
         );
       }
     }
 
-    return entries.take(18).toList();
+    scoredEntries.sort((a, b) {
+      final scoreCompare = b.score.compareTo(a.score);
+      if (scoreCompare != 0) {
+        return scoreCompare;
+      }
+      return a.entry.title.toLowerCase().compareTo(b.entry.title.toLowerCase());
+    });
+    return scoredEntries.take(18).map((item) => item.entry).toList();
   }
 
   List<_CommandBarCommandDefinition> _commandDefinitions(
@@ -479,27 +518,28 @@ class _BrowserScreenState extends State<BrowserScreen> {
     ];
   }
 
-  bool _matchesCommandQuery(
-    _CommandBarCommandDefinition command,
-    String normalizedQuery,
-  ) {
-    return _matchesQuery(
-      normalizedQuery,
-      [
-        command.title,
-        if (command.subtitle != null) command.subtitle!,
-        ...command.keywords,
-      ],
-    );
-  }
-
-  bool _matchesQuery(String normalizedQuery, Iterable<String> values) {
+  int? _matchScore(String normalizedQuery, Iterable<String> values) {
     if (normalizedQuery.isEmpty) {
-      return true;
+      return 1;
     }
-    return values.any(
-      (value) => value.toLowerCase().contains(normalizedQuery),
-    );
+    var bestScore = -1;
+    for (final rawValue in values) {
+      final value = rawValue.toLowerCase();
+      if (value == normalizedQuery) {
+        bestScore = bestScore < 1000 ? 1000 : bestScore;
+        continue;
+      }
+      if (value.startsWith(normalizedQuery)) {
+        bestScore = bestScore < 800 ? 800 : bestScore;
+        continue;
+      }
+      final index = value.indexOf(normalizedQuery);
+      if (index != -1) {
+        final partialScore = 600 - index.clamp(0, 400);
+        bestScore = bestScore < partialScore ? partialScore : bestScore;
+      }
+    }
+    return bestScore == -1 ? null : bestScore;
   }
 
   String _commandBarTypeLabel(
@@ -511,7 +551,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
       FubukiCommandBarEntryType.tab => l10n.commandTypeTab,
       FubukiCommandBarEntryType.bookmark => l10n.commandTypeBookmark,
       FubukiCommandBarEntryType.history => l10n.commandTypeHistory,
-      FubukiCommandBarEntryType.open => l10n.commandTypeOpen,
+      FubukiCommandBarEntryType.url => l10n.commandTypeUrl,
       FubukiCommandBarEntryType.search => l10n.commandTypeSearch,
     };
   }
@@ -575,8 +615,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
       return;
     }
 
-    if (entry.id.startsWith('open:')) {
-      await controller.submitAddress(entry.id.substring('open:'.length));
+    if (entry.id.startsWith('url:')) {
+      await controller.submitAddress(entry.id.substring('url:'.length));
       return;
     }
 
@@ -819,6 +859,16 @@ class _CommandBarCommandDefinition {
   final String? subtitle;
   final IconData icon;
   final List<String> keywords;
+}
+
+class _ScoredCommandBarEntry {
+  const _ScoredCommandBarEntry({
+    required this.score,
+    required this.entry,
+  });
+
+  final int score;
+  final FubukiCommandBarEntry entry;
 }
 
 class _BrowserSurface extends StatelessWidget {

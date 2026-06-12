@@ -145,6 +145,9 @@ class BrowserController extends ChangeNotifier {
   }
 
   Future<void> setActiveTab(String tabId) async {
+    if (!_tabs.any((tab) => tab.id == tabId)) {
+      return;
+    }
     _activeTabId = tabId;
     notifyListeners();
   }
