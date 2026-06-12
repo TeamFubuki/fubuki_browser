@@ -6,6 +6,7 @@ CEF_CONFIG_DIR="${PROJECT_DIR}/../third_party/cef/macos_arm64/${CEF_FRAMEWORK_CO
 CEF_FRAMEWORK_NAME="Chromium Embedded Framework.framework"
 CEF_SOURCE_FRAMEWORK="${CEF_CONFIG_DIR}/${CEF_FRAMEWORK_NAME}"
 CEF_WRAPPER_LIB="${PROJECT_DIR}/../.cef_build/${CONFIGURATION}/libcef_dll_wrapper.a"
+CEF_SANDBOX_LIB="${CEF_CONFIG_DIR}/libcef_sandbox.a"
 APP_FRAMEWORKS_DIR="${TARGET_BUILD_DIR}/${CONTENTS_FOLDER_PATH}/Frameworks"
 APP_FRAMEWORK_DIR="${APP_FRAMEWORKS_DIR}/${CEF_FRAMEWORK_NAME}"
 APP_FRAMEWORK_VERSION_DIR="${APP_FRAMEWORK_DIR}/Versions/A"
@@ -19,6 +20,11 @@ fi
 
 if [ ! -f "${CEF_WRAPPER_LIB}" ]; then
   echo "Missing CEF wrapper library at ${CEF_WRAPPER_LIB}" >&2
+  exit 1
+fi
+
+if [ ! -f "${CEF_SANDBOX_LIB}" ]; then
+  echo "Missing CEF sandbox library at ${CEF_SANDBOX_LIB}" >&2
   exit 1
 fi
 
@@ -41,10 +47,11 @@ xcrun clang++ \
   -fobjc-arc \
   -I"${PROJECT_DIR}/../third_party/cef/macos_arm64" \
   -I"${PROJECT_DIR}/../third_party/cef/macos_arm64/libcef_dll" \
+  "${PROJECT_DIR}/Runner/CefProcessHelperMain.mm" \
   "${CEF_WRAPPER_LIB}" \
+  "${CEF_SANDBOX_LIB}" \
   -framework Cocoa \
   -framework Foundation \
-  "${PROJECT_DIR}/Runner/CefProcessHelperMain.mm" \
   -o "${HELPER_TEMPLATE_EXECUTABLE}"
 
 chmod +x "${HELPER_TEMPLATE_EXECUTABLE}"

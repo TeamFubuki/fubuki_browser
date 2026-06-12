@@ -440,7 +440,8 @@ class CefFlutterPluginImpl {
     }
 
     CefSettings settings;
-    settings.no_sandbox = true;
+    // Keep Chromium's renderer/GPU sandbox enabled for untrusted web content.
+    settings.no_sandbox = false;
     settings.external_message_pump = true;
     settings.windowless_rendering_enabled = false;
     settings.log_severity = LOGSEVERITY_INFO;
