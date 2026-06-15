@@ -359,6 +359,10 @@ struct TabEntry {
                            url:(NSString*)url
                     faviconUrl:(NSString*)faviconUrl;
 - (void)emitLoadStateForTab:(const std::string&)tabId isLoading:(BOOL)isLoading;
+- (void)emitNavigationStateForTab:(const std::string&)tabId
+                        isLoading:(BOOL)isLoading
+                         canGoBack:(BOOL)canGoBack
+                       canGoForward:(BOOL)canGoForward;
 - (void)emitLoadErrorForTab:(const std::string&)tabId
                        code:(int)code
                   errorText:(NSString*)errorText
@@ -862,6 +866,10 @@ void TabClientHandler::OnLoadingStateChange(CefRefPtr<CefBrowser> browser,
                                             bool can_go_back,
                                             bool can_go_forward) {
   [plugin_ emitLoadStateForTab:tab_id_ isLoading:is_loading];
+  [plugin_ emitNavigationStateForTab:tab_id_
+                           isLoading:is_loading
+                            canGoBack:can_go_back
+                          canGoForward:can_go_forward];
 }
 
 void TabClientHandler::OnLoadError(CefRefPtr<CefBrowser> browser,
@@ -1055,6 +1063,23 @@ void TabClientHandler::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
     @"tabId" : TabIdString(tabId),
     @"type" : @"loadStateChanged",
     @"isLoading" : @(isLoading),
+    @"progress" : isLoading ? @0 : @1,
+  });
+}
+
+- (void)emitNavigationStateForTab:(const std::string&)tabId
+                        isLoading:(BOOL)isLoading
+                         canGoBack:(BOOL)canGoBack
+                       canGoForward:(BOOL)canGoForward {
+  if (self.eventSink == nil) {
+    return;
+  }
+  self.eventSink(@{
+    @"tabId" : TabIdString(tabId),
+    @"type" : @"navigationStateChanged",
+    @"isLoading" : @(isLoading),
+    @"canGoBack" : @(canGoBack),
+    @"canGoForward" : @(canGoForward),
     @"progress" : isLoading ? @0 : @1,
   });
 }

@@ -202,6 +202,16 @@ class CefWebEngineAdapter implements WebEngineAdapter {
             progress: (event['progress'] as num?)?.toDouble(),
           ),
         );
+      case 'navigationStateChanged':
+        _controllers[tabId]?.add(
+          NavigationStateChangedEvent(
+            canGoBack: event['canGoBack'] as bool? ?? false,
+            canGoForward: event['canGoForward'] as bool? ?? false,
+            url: event['url'] as String?,
+            isLoading: event['isLoading'] as bool?,
+            progress: (event['progress'] as num?)?.toDouble(),
+          ),
+        );
       case 'loadError':
         _viewStates[tabId] = _EngineViewState(
           headline: 'Failed to load the page.',

@@ -12,6 +12,8 @@ class BrowserToolbar extends StatefulWidget {
     required this.onForward,
     required this.onReload,
     required this.onOpenMenu,
+    this.canGoBack = false,
+    this.canGoForward = false,
   });
 
   final TextEditingController addressController;
@@ -21,6 +23,8 @@ class BrowserToolbar extends StatefulWidget {
   final VoidCallback onForward;
   final VoidCallback onReload;
   final VoidCallback onOpenMenu;
+  final bool canGoBack;
+  final bool canGoForward;
 
   @override
   State<BrowserToolbar> createState() => _BrowserToolbarState();
@@ -80,8 +84,8 @@ class _BrowserToolbarState extends State<BrowserToolbar> {
           addressController: widget.addressController,
           addressFocusNode: widget.addressFocusNode,
           onSubmit: widget.onSubmit,
-          onBack: widget.onBack,
-          onForward: widget.onForward,
+          onBack: widget.canGoBack ? widget.onBack : null,
+          onForward: widget.canGoForward ? widget.onForward : null,
           onReload: widget.onReload,
           onOpenMenu: widget.onOpenMenu,
           searchOrEnterAddress: l10n.searchOrEnterAddress,
@@ -114,8 +118,8 @@ class _ToolbarRow extends StatelessWidget {
   final TextEditingController addressController;
   final FocusNode addressFocusNode;
   final ValueChanged<String> onSubmit;
-  final VoidCallback onBack;
-  final VoidCallback onForward;
+  final VoidCallback? onBack;
+  final VoidCallback? onForward;
   final VoidCallback onReload;
   final VoidCallback onOpenMenu;
   final String searchOrEnterAddress;

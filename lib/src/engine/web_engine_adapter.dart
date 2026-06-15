@@ -39,6 +39,22 @@ class LoadStateChangedEvent extends WebEngineEvent {
   final double? progress;
 }
 
+class NavigationStateChangedEvent extends WebEngineEvent {
+  const NavigationStateChangedEvent({
+    required this.canGoBack,
+    required this.canGoForward,
+    this.url,
+    this.isLoading,
+    this.progress,
+  });
+
+  final bool canGoBack;
+  final bool canGoForward;
+  final String? url;
+  final bool? isLoading;
+  final double? progress;
+}
+
 class LoadErrorEvent extends WebEngineEvent {
   const LoadErrorEvent({
     required this.code,

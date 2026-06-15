@@ -121,3 +121,4 @@ secrets/
 tmp/
 temp/
 .cache/
+.localreview/reports/

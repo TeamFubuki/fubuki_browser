@@ -280,6 +280,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
                   child: BrowserToolbar(
                     addressController: _addressController,
                     addressFocusNode: _addressFocusNode,
+                    canGoBack: controller.activeTab?.canGoBack ?? false,
+                    canGoForward: controller.activeTab?.canGoForward ?? false,
                     onSubmit: (value) {
                       controller.submitAddress(value);
                     },
@@ -348,6 +350,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
               child: BrowserToolbar(
                 addressController: _addressController,
                 addressFocusNode: _addressFocusNode,
+                canGoBack: controller.activeTab?.canGoBack ?? false,
+                canGoForward: controller.activeTab?.canGoForward ?? false,
                 onSubmit: (value) {
                   controller.submitAddress(value);
                 },
@@ -448,6 +452,10 @@ class _BrowserSurface extends StatelessWidget {
       activeTabId: activeTabId,
       settings: settings,
       onSearch: controller.submitAddress,
+      onReload: controller.reload,
+      onHome: controller.openSettingsHome,
+      history: controller.history,
+      bookmarks: controller.bookmarks,
       engineViewBuilder: controller.buildEngineView,
     );
   }

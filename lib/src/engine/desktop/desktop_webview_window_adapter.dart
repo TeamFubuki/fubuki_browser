@@ -58,6 +58,16 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
     );
     _emit(tabId, PageMetadataChangedEvent(title: url, url: url));
     _emit(tabId, const LoadStateChangedEvent(isLoading: true, progress: 0));
+    _emit(
+      tabId,
+      NavigationStateChangedEvent(
+        canGoBack: false,
+        canGoForward: false,
+        url: url,
+        isLoading: true,
+        progress: 0,
+      ),
+    );
 
     try {
       session.launch(url);
@@ -79,6 +89,16 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
         ),
       );
       _emit(tabId, const LoadStateChangedEvent(isLoading: false, progress: 1));
+      _emit(
+        tabId,
+        NavigationStateChangedEvent(
+          canGoBack: false,
+          canGoForward: false,
+          url: url,
+          isLoading: false,
+          progress: 1,
+        ),
+      );
     }
   }
 
@@ -303,6 +323,15 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
       );
       _emit(tabId, PageMetadataChangedEvent(title: url, url: url));
       _emit(tabId, const LoadStateChangedEvent(isLoading: true));
+      _emit(
+        tabId,
+        NavigationStateChangedEvent(
+          canGoBack: false,
+          canGoForward: false,
+          url: url,
+          isLoading: true,
+        ),
+      );
       return true;
     });
 
@@ -318,6 +347,15 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
       _emit(
         tabId,
         LoadStateChangedEvent(
+          isLoading: isLoading,
+          progress: isLoading ? null : 1,
+        ),
+      );
+      _emit(
+        tabId,
+        NavigationStateChangedEvent(
+          canGoBack: false,
+          canGoForward: false,
           isLoading: isLoading,
           progress: isLoading ? null : 1,
         ),
@@ -347,6 +385,15 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
       isError: false,
     );
     _emit(tabId, const LoadStateChangedEvent(isLoading: false, progress: 1));
+    _emit(
+      tabId,
+      const NavigationStateChangedEvent(
+        canGoBack: false,
+        canGoForward: false,
+        isLoading: false,
+        progress: 1,
+      ),
+    );
   }
 
   Future<CreateConfiguration> _createConfiguration() async {
@@ -386,6 +433,15 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
           tabId,
           const LoadStateChangedEvent(isLoading: false, progress: 1),
         );
+        _emit(
+          tabId,
+          const NavigationStateChangedEvent(
+            canGoBack: false,
+            canGoForward: false,
+            isLoading: false,
+            progress: 1,
+          ),
+        );
       }
       return isAvailable;
     } on PlatformException catch (error) {
@@ -403,6 +459,15 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
         ),
       );
       _emit(tabId, const LoadStateChangedEvent(isLoading: false, progress: 1));
+      _emit(
+        tabId,
+        const NavigationStateChangedEvent(
+          canGoBack: false,
+          canGoForward: false,
+          isLoading: false,
+          progress: 1,
+        ),
+      );
       return false;
     }
   }

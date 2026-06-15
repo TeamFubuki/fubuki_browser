@@ -20,6 +20,10 @@ void main() {
               activeTabId: tab.id,
               settings: AppSettings.defaults(),
               onSearch: (_) {},
+              onReload: () {},
+              onHome: () {},
+              history: const [],
+              bookmarks: const [],
               engineViewBuilder: (_) => const SizedBox.shrink(),
             ),
           ),
@@ -48,6 +52,10 @@ void main() {
               activeTabId: tab.id,
               settings: AppSettings.defaults(),
               onSearch: (_) {},
+              onReload: () {},
+              onHome: () {},
+              history: const [],
+              bookmarks: const [],
               engineViewBuilder: (_) => const ColoredBox(
                 color: Colors.white,
                 child: SizedBox.expand(),
@@ -79,6 +87,10 @@ void main() {
               activeTabId: tab.id,
               settings: AppSettings.defaults(),
               onSearch: (_) {},
+              onReload: () {},
+              onHome: () {},
+              history: const [],
+              bookmarks: const [],
               engineViewBuilder: (_) => const SizedBox.shrink(),
             ),
           ),
@@ -86,9 +98,9 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('This page could not be loaded'), findsOneWidget);
+      expect(find.text('The page could not be opened'), findsOneWidget);
       expect(find.text('Not Found'), findsOneWidget);
-      expect(find.text('Error 404'), findsOneWidget);
+      expect(find.text('Error code 404'), findsOneWidget);
       expect(find.text('https://failed.example'), findsOneWidget);
     });
 
@@ -108,6 +120,10 @@ void main() {
               onSearch: (value) {
                 submitted = value;
               },
+              onReload: () {},
+              onHome: () {},
+              history: const [],
+              bookmarks: const [],
               engineViewBuilder: (_) => const SizedBox.shrink(),
             ),
           ),

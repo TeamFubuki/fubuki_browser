@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/models/app_settings.dart';
+import '../../core/models/bookmark.dart';
 import '../../core/models/browser_tab.dart';
+import '../../core/models/history_entry.dart';
 import '../localization/app_localizations.dart';
 import 'new_tab_page.dart';
 
@@ -12,6 +15,10 @@ class BrowserSurface extends StatelessWidget {
     required this.activeTabId,
     required this.settings,
     required this.onSearch,
+    required this.onReload,
+    required this.onHome,
+    required this.history,
+    required this.bookmarks,
     required this.engineViewBuilder,
   });
 
@@ -19,6 +26,10 @@ class BrowserSurface extends StatelessWidget {
   final String? activeTabId;
   final AppSettings settings;
   final ValueChanged<String> onSearch;
+  final VoidCallback onReload;
+  final VoidCallback onHome;
+  final List<HistoryEntry> history;
+  final List<Bookmark> bookmarks;
   final Widget Function(String tabId) engineViewBuilder;
 
   @override
@@ -52,6 +63,10 @@ class BrowserSurface extends StatelessWidget {
                       tab: tab,
                       settings: settings,
                       onSearch: onSearch,
+                      onReload: onReload,
+                      onHome: onHome,
+                      history: history,
+                      bookmarks: bookmarks,
                       child: engineViewBuilder(tab.id),
                     ),
                 ],
@@ -80,12 +95,20 @@ class BrowserSurfaceContent extends StatelessWidget {
     required this.tab,
     required this.settings,
     required this.onSearch,
+    required this.onReload,
+    required this.onHome,
+    required this.history,
+    required this.bookmarks,
     required this.child,
   });
 
   final BrowserTab tab;
   final AppSettings settings;
   final ValueChanged<String> onSearch;
+  final VoidCallback onReload;
+  final VoidCallback onHome;
+  final List<HistoryEntry> history;
+  final List<Bookmark> bookmarks;
   final Widget child;
 
   @override
@@ -94,11 +117,17 @@ class BrowserSurfaceContent extends StatelessWidget {
       return NewTabPage(
         settings: settings,
         onSearch: onSearch,
+        history: history,
+        bookmarks: bookmarks,
       );
     }
 
     if (tab.errorText != null) {
-      return BrowserErrorView(tab: tab);
+      return BrowserErrorView(
+        tab: tab,
+        onReload: onReload,
+        onHome: onHome,
+      );
     }
 
     return child;
@@ -106,9 +135,16 @@ class BrowserSurfaceContent extends StatelessWidget {
 }
 
 class BrowserErrorView extends StatelessWidget {
-  const BrowserErrorView({super.key, required this.tab});
+  const BrowserErrorView({
+    super.key,
+    required this.tab,
+    required this.onReload,
+    required this.onHome,
+  });
 
   final BrowserTab tab;
+  final VoidCallback onReload;
+  final VoidCallback onHome;
 
   @override
   Widget build(BuildContext context) {
@@ -127,7 +163,7 @@ class BrowserErrorView extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: colorScheme.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                   color: colorScheme.outlineVariant.withValues(alpha: 0.82),
                 ),
@@ -175,7 +211,7 @@ class BrowserErrorView extends StatelessWidget {
                     if (tab.errorCode != null) ...[
                       const SizedBox(height: 8),
                       Text(
-                        'Error ${tab.errorCode}',
+                        l10n.errorCode(tab.errorCode!),
                         style: theme.labelMedium?.copyWith(
                           color: colorScheme.onSurfaceVariant,
                         ),
@@ -187,6 +223,37 @@ class BrowserErrorView extends StatelessWidget {
                       style: theme.bodySmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                       ),
+                    ),
+                    const SizedBox(height: 18),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: [
+                        FilledButton.icon(
+                          onPressed: onReload,
+                          icon: const Icon(Icons.refresh_rounded),
+                          label: Text(l10n.reload),
+                        ),
+                        FilledButton.tonalIcon(
+                          onPressed: onHome,
+                          icon: const Icon(Icons.home_rounded),
+                          label: Text(l10n.goHome),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: failedUrl.isEmpty
+                              ? null
+                              : () {
+                                  Clipboard.setData(
+                                    ClipboardData(text: failedUrl),
+                                  );
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text(l10n.urlCopied)),
+                                  );
+                                },
+                          icon: const Icon(Icons.copy_rounded),
+                          label: Text(l10n.copyUrl),
+                        ),
+                      ],
                     ),
                   ],
                 ),

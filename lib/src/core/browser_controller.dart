@@ -164,6 +164,8 @@ class BrowserController extends ChangeNotifier {
         isLoading: true,
         progress: 0,
         showNewTabPage: false,
+        canGoBack: tab.canGoBack,
+        canGoForward: tab.canGoForward,
         errorText: null,
         failedUrl: null,
         errorCode: null,
@@ -218,11 +220,34 @@ class BrowserController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> deleteBookmark(String id) async {
+    await _bookmarkRepository.delete(id);
+    _bookmarks.removeWhere((item) => item.id == id);
+    notifyListeners();
+  }
+
+  Future<void> renameBookmark(String id, String title) async {
+    final nextTitle = title.trim();
+    if (nextTitle.isEmpty) {
+      return;
+    }
+    await _bookmarkRepository.updateTitle(id, nextTitle);
+    final index = _bookmarks.indexWhere((item) => item.id == id);
+    if (index != -1) {
+      _bookmarks[index] = _bookmarks[index].copyWith(title: nextTitle);
+      notifyListeners();
+    }
+  }
+
   Future<void> updateSettings(AppSettings next) async {
     _settings = next;
     await _settingsRepository.save(next);
     _engineAdapter.updateSettings(next);
     notifyListeners();
+  }
+
+  Future<void> resetSettings() async {
+    await updateSettings(AppSettings.defaults());
   }
 
   Future<void> openSettingsHome() async {
@@ -242,6 +267,11 @@ class BrowserController extends ChangeNotifier {
           progress: 0,
           showNewTabPage: true,
           title: 'New Tab',
+          canGoBack: false,
+          canGoForward: false,
+          errorText: null,
+          failedUrl: null,
+          errorCode: null,
         ),
       );
       notifyListeners();
@@ -279,6 +309,12 @@ class BrowserController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> deleteHistoryEntry(String id) async {
+    await _historyRepository.delete(id);
+    _history.removeWhere((item) => item.id == id);
+    notifyListeners();
+  }
+
   Widget buildEngineView(String tabId) {
     return _engineAdapter.buildView(tabId);
   }
@@ -312,6 +348,9 @@ class BrowserController extends ChangeNotifier {
               url: event.url ?? tab.url,
               faviconUrl:
                   event.faviconUrl ?? (urlChanged ? '' : tab.faviconUrl),
+              errorText: urlChanged ? null : tab.errorText,
+              failedUrl: urlChanged ? null : tab.failedUrl,
+              errorCode: urlChanged ? null : tab.errorCode,
             );
           },
         );
@@ -330,6 +369,25 @@ class BrowserController extends ChangeNotifier {
             unawaited(_recordHistory(current.url, current.title));
           }
         }
+      case NavigationStateChangedEvent():
+        _updateTab(
+          tabId,
+          (tab) {
+            final urlChanged = event.url != null && event.url != tab.url;
+            final nextUrl = event.url ?? tab.url;
+            return tab.copyWith(
+              url: nextUrl,
+              canGoBack: event.canGoBack,
+              canGoForward: event.canGoForward,
+              isLoading: event.isLoading ?? tab.isLoading,
+              progress: event.progress ?? tab.progress,
+              faviconUrl: urlChanged ? '' : tab.faviconUrl,
+              errorText: urlChanged ? null : tab.errorText,
+              failedUrl: urlChanged ? null : tab.failedUrl,
+              errorCode: urlChanged ? null : tab.errorCode,
+            );
+          },
+        );
       case LoadErrorEvent():
         _updateTab(
           tabId,
