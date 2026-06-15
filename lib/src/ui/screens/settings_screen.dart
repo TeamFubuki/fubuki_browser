@@ -442,14 +442,67 @@ class _SettingsScreenState extends State<SettingsScreen> {
         category: _SettingsCategory.downloads,
         title: l10n.downloads,
         description: l10n.downloadsDescription,
-        keywords: [l10n.downloadLocationManaged],
-        child: _InfoLine(
-          leading: Icon(
-            Icons.download_rounded,
-            size: 18,
-            color: colorScheme.onSurfaceVariant,
-          ),
-          text: l10n.downloadLocationManaged,
+        keywords: [
+          l10n.downloadLocation,
+          l10n.downloadLocationManaged,
+          l10n.chooseFolder,
+        ],
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _SettingBlock(
+              title: l10n.downloadLocation,
+              description: l10n.downloadLocationDescription,
+              control: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _DirectoryPreview(
+                    icon: Icons.folder_copy_outlined,
+                    label: settings.downloadDirectoryPath ??
+                        l10n.downloadLocationDefault,
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      FilledButton.tonalIcon(
+                        onPressed: () async {
+                          final changed =
+                              await controller.chooseDownloadDirectory();
+                          if (!context.mounted || !changed) {
+                            return;
+                          }
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                                content: Text(l10n.downloadLocationUpdated)),
+                          );
+                        },
+                        icon: const Icon(Icons.create_new_folder_outlined),
+                        label: Text(l10n.chooseFolder),
+                      ),
+                      if (settings.downloadDirectoryPath != null)
+                        TextButton.icon(
+                          onPressed: () async {
+                            await controller.clearDownloadDirectory();
+                          },
+                          icon: const Icon(Icons.restart_alt_rounded),
+                          label: Text(l10n.useDefault),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            _InfoLine(
+              leading: Icon(
+                Icons.info_outline_rounded,
+                size: 18,
+                color: colorScheme.onSurfaceVariant,
+              ),
+              text: l10n.downloadLocationManaged,
+            ),
+          ],
         ),
       ),
       _SettingsSection(
@@ -807,6 +860,46 @@ class _InfoLine extends StatelessWidget {
         const SizedBox(width: 10),
         Expanded(child: Text(text)),
       ],
+    );
+  }
+}
+
+class _DirectoryPreview extends StatelessWidget {
+  const _DirectoryPreview({
+    required this.icon,
+    required this.label,
+  });
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.7),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            Icon(icon, size: 18, color: colorScheme.primary),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

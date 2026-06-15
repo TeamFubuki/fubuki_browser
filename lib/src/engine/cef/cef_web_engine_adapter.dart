@@ -107,13 +107,31 @@ class CefWebEngineAdapter implements WebEngineAdapter {
   }
 
   @override
-  Future<void> chooseDownloadPath(String tabId) async {}
+  Future<String?> pickDownloadDirectory() async {
+    if (!Platform.isMacOS) {
+      return null;
+    }
+    return _methodChannel.invokeMethod<String>('pickDownloadDirectory');
+  }
+
+  @override
+  Future<void> revealDownloadInFolder(String path) {
+    return _invoke(
+      'revealDownloadInFolder',
+      <String, Object?>{'path': path},
+    );
+  }
 
   @override
   void updateSettings(AppSettings settings) {
     if (!Platform.isMacOS) {
       return;
     }
+    unawaited(
+      _methodChannel.invokeMethod<void>('updateSettings', <String, Object?>{
+        'downloadDirectoryPath': settings.downloadDirectoryPath,
+      }),
+    );
   }
 
   @override

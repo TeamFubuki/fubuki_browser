@@ -16,7 +16,7 @@ class AppDatabase {
     final db = await databaseFactory.openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 3,
+        version: 4,
         onCreate: (db, version) async {
           await db.execute('''
             CREATE TABLE bookmarks (
@@ -46,6 +46,7 @@ class AppDatabase {
               locale_code TEXT NOT NULL DEFAULT 'system',
               ui_font_family TEXT NOT NULL DEFAULT 'system',
               vertical_tabs INTEGER NOT NULL DEFAULT 0,
+              download_directory_path TEXT,
               adblock_enabled INTEGER NOT NULL DEFAULT 0,
               shortcut_bindings TEXT NOT NULL DEFAULT '{}'
             )
@@ -78,6 +79,11 @@ class AppDatabase {
             );
             await db.execute(
               "ALTER TABLE settings ADD COLUMN homepage_preset TEXT NOT NULL DEFAULT 'selectedSearchEngine'",
+            );
+          }
+          if (oldVersion < 4) {
+            await db.execute(
+              'ALTER TABLE settings ADD COLUMN download_directory_path TEXT',
             );
           }
         },

@@ -209,14 +209,23 @@ void AssignPath(cef_string_t* target, NSString* value) {
   }
 }
 
-NSString* DefaultDownloadPath(NSString* suggested_name) {
+NSString* DefaultDownloadDirectoryPath() {
   NSArray<NSURL*>* download_urls =
       [NSFileManager.defaultManager URLsForDirectory:NSDownloadsDirectory
                                            inDomains:NSUserDomainMask];
-  NSString* downloads_path = download_urls.firstObject.path ?: NSTemporaryDirectory();
+  return download_urls.firstObject.path ?: NSTemporaryDirectory();
+}
+
+NSString* DownloadPathForDirectory(NSString* directory_path, NSString* suggested_name) {
+  NSString* resolved_directory =
+      directory_path.length > 0 ? directory_path : DefaultDownloadDirectoryPath();
   NSString* resolved_name =
       suggested_name.length > 0 ? suggested_name : @"download";
-  return [downloads_path stringByAppendingPathComponent:resolved_name];
+  return [resolved_directory stringByAppendingPathComponent:resolved_name];
+}
+
+NSString* DefaultDownloadPath(NSString* suggested_name) {
+  return DownloadPathForDirectory(DefaultDownloadDirectoryPath(), suggested_name);
 }
 
 class TabClientHandler final : public CefClient,
@@ -378,6 +387,9 @@ struct TabEntry {
 - (void)loadUrl:(NSString*)url forTab:(NSString*)tabId;
 - (void)setFocus:(BOOL)focused forTab:(NSString*)tabId;
 - (void)updateSettings:(NSDictionary*)settings;
+- (NSString*)downloadPathForSuggestedName:(NSString*)suggestedName;
+- (NSString* _Nullable)pickDownloadDirectory;
+- (BOOL)revealDownloadInFolder:(NSString*)path;
 - (void)goBack:(NSString*)tabId;
 - (void)goForward:(NSString*)tabId;
 - (void)reload:(NSString*)tabId;
@@ -737,6 +749,23 @@ class CefFlutterPluginImpl {
     adblock_enabled_ = [enabled_value respondsToSelector:@selector(boolValue)] &&
                        [enabled_value boolValue];
     adblock_rules_ = ParseAdblockFilters(settings[@"adblockFilters"]);
+
+    id download_directory_value = settings[@"downloadDirectoryPath"];
+    if ([download_directory_value isKindOfClass:[NSString class]]) {
+      NSString* download_directory = [((NSString*)download_directory_value)
+          stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+      download_directory_path_ =
+          download_directory.length > 0 ? ToStdString(download_directory) : std::string();
+    } else if (download_directory_value == nil || download_directory_value == NSNull.null) {
+      download_directory_path_.clear();
+    }
+  }
+
+  NSString* DownloadPathForSuggestedName(NSString* suggested_name) const {
+    NSString* directory_path =
+        download_directory_path_.empty() ? DefaultDownloadDirectoryPath()
+                                         : ToNSString(download_directory_path_);
+    return DownloadPathForDirectory(directory_path, suggested_name);
   }
 
   void GoBack(NSString* tab_id) {
@@ -888,6 +917,7 @@ class CefFlutterPluginImpl {
   bool message_pump_reentrancy_detected_ = false;
   bool adblock_enabled_ = false;
   std::vector<AdblockFilterRule> adblock_rules_;
+  std::string download_directory_path_;
 };
 
 void FlutterCefApp::OnScheduleMessagePumpWork(int64_t delay_ms) {
@@ -949,7 +979,7 @@ bool TabClientHandler::OnBeforeDownload(
     const CefString& suggested_name,
     CefRefPtr<CefBeforeDownloadCallback> callback) {
   NSString* file_name = ToNSString(suggested_name);
-  NSString* full_path = DefaultDownloadPath(file_name);
+  NSString* full_path = [plugin_ downloadPathForSuggestedName:file_name];
   [plugin_ emitDownloadStateForTab:tab_id_
                           fileName:file_name
                             status:@"inProgress"
@@ -1165,6 +1195,46 @@ void TabClientHandler::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
 
 - (void)updateSettings:(NSDictionary*)settings {
   _impl->UpdateSettings(settings);
+}
+
+- (NSString*)downloadPathForSuggestedName:(NSString*)suggestedName {
+  return _impl->DownloadPathForSuggestedName(suggestedName);
+}
+
+- (NSString* _Nullable)pickDownloadDirectory {
+  NSOpenPanel* panel = [NSOpenPanel openPanel];
+  panel.canChooseFiles = NO;
+  panel.canChooseDirectories = YES;
+  panel.allowsMultipleSelection = NO;
+  panel.canCreateDirectories = YES;
+  panel.prompt = @"Choose";
+  panel.directoryURL = [NSURL fileURLWithPath:DefaultDownloadDirectoryPath()];
+  return [panel runModal] == NSModalResponseOK ? panel.URL.path : nil;
+}
+
+- (BOOL)revealDownloadInFolder:(NSString*)path {
+  if (path.length == 0) {
+    return NO;
+  }
+
+  BOOL is_directory = NO;
+  if ([NSFileManager.defaultManager fileExistsAtPath:path isDirectory:&is_directory]) {
+    NSURL* url = [NSURL fileURLWithPath:path];
+    if (is_directory) {
+      return [NSWorkspace.sharedWorkspace openURL:url];
+    }
+    [NSWorkspace.sharedWorkspace activateFileViewerSelectingURLs:@[ url ]];
+    return YES;
+  }
+
+  NSString* parent_path = path.stringByDeletingLastPathComponent;
+  if (parent_path.length == 0 ||
+      ![NSFileManager.defaultManager fileExistsAtPath:parent_path isDirectory:&is_directory] ||
+      !is_directory) {
+    return NO;
+  }
+
+  return [NSWorkspace.sharedWorkspace openURL:[NSURL fileURLWithPath:parent_path]];
 }
 
 - (void)goBack:(NSString*)tabId {
@@ -1403,6 +1473,24 @@ void TabClientHandler::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
     result(nil);
   } else if ([call.method isEqualToString:@"updateSettings"]) {
     [self.manager updateSettings:arguments];
+    result(nil);
+  } else if ([call.method isEqualToString:@"pickDownloadDirectory"]) {
+    result([self.manager pickDownloadDirectory]);
+  } else if ([call.method isEqualToString:@"revealDownloadInFolder"]) {
+    NSString* path =
+        [arguments[@"path"] isKindOfClass:[NSString class]] ? arguments[@"path"] : nil;
+    if (path == nil || path.length == 0) {
+      result([FlutterError errorWithCode:@"bad_args"
+                                 message:@"path is required."
+                                 details:nil]);
+      return;
+    }
+    if (![self.manager revealDownloadInFolder:path]) {
+      result([FlutterError errorWithCode:@"reveal_failed"
+                                 message:@"Failed to reveal the download in Finder."
+                                 details:path]);
+      return;
+    }
     result(nil);
   } else if ([call.method isEqualToString:@"goBack"]) {
     [self.manager goBack:tabId];

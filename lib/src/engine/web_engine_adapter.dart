@@ -14,7 +14,8 @@ abstract class WebEngineAdapter {
   Future<void> reload(String tabId);
   Future<void> stop(String tabId);
   Future<void> openDevTools(String tabId);
-  Future<void> chooseDownloadPath(String tabId);
+  Future<String?> pickDownloadDirectory();
+  Future<void> revealDownloadInFolder(String path);
   void updateSettings(AppSettings settings);
   Widget buildView(String tabId);
   Stream<WebEngineEvent> eventsFor(String tabId);

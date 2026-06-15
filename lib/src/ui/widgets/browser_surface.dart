@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -20,6 +22,7 @@ class BrowserSurface extends StatelessWidget {
     required this.onSearch,
     required this.onReload,
     required this.onHome,
+    required this.onRevealDownloadInFolder,
     required this.history,
     required this.bookmarks,
     required this.engineViewBuilder,
@@ -32,6 +35,7 @@ class BrowserSurface extends StatelessWidget {
   final ValueChanged<String> onSearch;
   final VoidCallback onReload;
   final VoidCallback onHome;
+  final Future<void> Function(String path) onRevealDownloadInFolder;
   final List<HistoryEntry> history;
   final List<Bookmark> bookmarks;
   final Widget Function(String tabId) engineViewBuilder;
@@ -90,7 +94,10 @@ class BrowserSurface extends StatelessWidget {
               Positioned(
                 right: 16,
                 bottom: 16,
-                child: _DownloadStatusCard(download: activeDownload!),
+                child: _DownloadStatusCard(
+                  download: activeDownload!,
+                  onRevealDownloadInFolder: onRevealDownloadInFolder,
+                ),
               ),
           ],
         ),
@@ -99,16 +106,61 @@ class BrowserSurface extends StatelessWidget {
   }
 }
 
-class _DownloadStatusCard extends StatelessWidget {
-  const _DownloadStatusCard({required this.download});
+class _DownloadStatusCard extends StatefulWidget {
+  const _DownloadStatusCard({
+    required this.download,
+    required this.onRevealDownloadInFolder,
+  });
 
   final BrowserDownload download;
+  final Future<void> Function(String path) onRevealDownloadInFolder;
+
+  @override
+  State<_DownloadStatusCard> createState() => _DownloadStatusCardState();
+}
+
+class _DownloadStatusCardState extends State<_DownloadStatusCard>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _animationController;
+
+  @override
+  void initState() {
+    super.initState();
+    _animationController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1400),
+    );
+    if (widget.download.status == BrowserDownloadStatus.inProgress) {
+      _animationController.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _DownloadStatusCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.download.status == BrowserDownloadStatus.inProgress) {
+      if (!_animationController.isAnimating) {
+        _animationController.repeat(reverse: true);
+      }
+    } else {
+      _animationController
+        ..stop()
+        ..value = 1;
+    }
+  }
+
+  @override
+  void dispose() {
+    _animationController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context).textTheme;
+    final download = widget.download;
     final progress = download.progress?.clamp(0.0, 1.0);
     final statusText = switch (download.status) {
       BrowserDownloadStatus.inProgress => l10n.downloadInProgress,
@@ -116,9 +168,11 @@ class _DownloadStatusCard extends StatelessWidget {
       BrowserDownloadStatus.failed => l10n.downloadFailed,
       BrowserDownloadStatus.canceled => l10n.downloadCanceled,
     };
+    final canReveal =
+        download.fullPath != null && download.fullPath!.trim().isNotEmpty;
 
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 320),
+      constraints: const BoxConstraints(maxWidth: 340),
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: colorScheme.surface.withValues(alpha: 0.96),
@@ -142,10 +196,10 @@ class _DownloadStatusCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(
-                    _statusIcon(download.status),
-                    size: 18,
+                  _AnimatedDownloadIcon(
+                    status: download.status,
                     color: _statusColor(colorScheme, download.status),
+                    animation: _animationController,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -170,10 +224,12 @@ class _DownloadStatusCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 8),
-              LinearProgressIndicator(
-                value: progress,
-                minHeight: 6,
+              ClipRRect(
                 borderRadius: BorderRadius.circular(999),
+                child: LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 7,
+                ),
               ),
               const SizedBox(height: 8),
               Text(
@@ -182,6 +238,21 @@ class _DownloadStatusCard extends StatelessWidget {
                   color: colorScheme.onSurfaceVariant,
                 ),
               ),
+              if (canReveal) ...[
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () {
+                      unawaited(
+                        widget.onRevealDownloadInFolder(download.fullPath!),
+                      );
+                    },
+                    icon: const Icon(Icons.folder_open_rounded),
+                    label: Text(l10n.openDownloadFolder),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -190,6 +261,7 @@ class _DownloadStatusCard extends StatelessWidget {
   }
 
   String _detailText(AppLocalizations l10n) {
+    final download = widget.download;
     final received = download.receivedBytes;
     final total = download.totalBytes;
     if (received != null && total != null && total > 0) {
@@ -199,10 +271,16 @@ class _DownloadStatusCard extends StatelessWidget {
       return _formatBytes(received);
     }
     if (download.status == BrowserDownloadStatus.inProgress) {
-      return l10n.downloadPreparing;
+      return progressKnown
+          ? l10n.downloadPreparing
+          : l10n.downloadProgressUnknown;
     }
     return download.fullPath ?? '';
   }
+
+  bool get progressKnown =>
+      widget.download.receivedBytes != null ||
+      widget.download.totalBytes != null;
 
   String _formatBytes(int bytes) {
     const units = ['B', 'KB', 'MB', 'GB', 'TB'];
@@ -216,15 +294,6 @@ class _DownloadStatusCard extends StatelessWidget {
     return '${NumberFormat(pattern).format(value)} ${units[unitIndex]}';
   }
 
-  IconData _statusIcon(BrowserDownloadStatus status) {
-    return switch (status) {
-      BrowserDownloadStatus.inProgress => Icons.downloading_rounded,
-      BrowserDownloadStatus.completed => Icons.task_alt_rounded,
-      BrowserDownloadStatus.failed => Icons.error_outline_rounded,
-      BrowserDownloadStatus.canceled => Icons.remove_circle_outline_rounded,
-    };
-  }
-
   Color _statusColor(ColorScheme colorScheme, BrowserDownloadStatus status) {
     return switch (status) {
       BrowserDownloadStatus.inProgress => colorScheme.primary,
@@ -232,6 +301,66 @@ class _DownloadStatusCard extends StatelessWidget {
       BrowserDownloadStatus.failed => colorScheme.error,
       BrowserDownloadStatus.canceled => colorScheme.onSurfaceVariant,
     };
+  }
+}
+
+class _AnimatedDownloadIcon extends StatelessWidget {
+  const _AnimatedDownloadIcon({
+    required this.status,
+    required this.color,
+    required this.animation,
+  });
+
+  final BrowserDownloadStatus status;
+  final Color color;
+  final Animation<double> animation;
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = switch (status) {
+      BrowserDownloadStatus.inProgress => Icons.downloading_rounded,
+      BrowserDownloadStatus.completed => Icons.task_alt_rounded,
+      BrowserDownloadStatus.failed => Icons.error_outline_rounded,
+      BrowserDownloadStatus.canceled => Icons.remove_circle_outline_rounded,
+    };
+
+    if (status != BrowserDownloadStatus.inProgress) {
+      return Icon(icon, size: 20, color: color);
+    }
+
+    return AnimatedBuilder(
+      animation: animation,
+      builder: (context, child) {
+        final t = Curves.easeInOut.transform(animation.value);
+        return SizedBox(
+          width: 22,
+          height: 22,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Transform.scale(
+                scale: 0.88 + (t * 0.28),
+                child: Opacity(
+                  opacity: 0.16 + ((1 - t) * 0.18),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: color,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const SizedBox(width: 22, height: 22),
+                  ),
+                ),
+              ),
+              Transform.translate(
+                offset: Offset(0, (0.5 - t) * 2),
+                child: child,
+              ),
+            ],
+          ),
+        );
+      },
+      child: Icon(icon, size: 18, color: color),
+    );
   }
 }
 

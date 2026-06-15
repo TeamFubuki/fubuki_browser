@@ -496,6 +496,7 @@ class _BrowserSurface extends StatelessWidget {
       onSearch: controller.submitAddress,
       onReload: controller.reload,
       onHome: controller.openSettingsHome,
+      onRevealDownloadInFolder: controller.revealDownloadInFolder,
       history: controller.history,
       bookmarks: controller.bookmarks,
       engineViewBuilder: controller.buildEngineView,

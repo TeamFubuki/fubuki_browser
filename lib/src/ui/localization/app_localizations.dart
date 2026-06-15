@@ -191,6 +191,18 @@ class AppLocalizations {
   String get downloadsDescription => isJapanese
       ? 'ダウンロード先と保存動作を確認します。'
       : 'Review download location and save behavior.';
+  String get downloadLocation => isJapanese ? '保存先フォルダ' : 'Download folder';
+  String get downloadLocationDescription => isJapanese
+      ? 'ダウンロードを保存するフォルダを選択します。'
+      : 'Choose the folder where downloads are saved.';
+  String get downloadLocationDefault =>
+      isJapanese ? 'システム標準のダウンロードフォルダ' : 'System default Downloads folder';
+  String get chooseFolder => isJapanese ? 'フォルダを選択' : 'Choose folder';
+  String get useDefault => isJapanese ? '標準に戻す' : 'Use default';
+  String get downloadLocationUpdated =>
+      isJapanese ? 'ダウンロード保存先を更新しました。' : 'Download folder updated.';
+  String get revealInFinder => isJapanese ? '保存場所を開く' : 'Show in Finder';
+  String get openDownloadFolder => isJapanese ? '保存場所を開く' : 'Open location';
   String get privacyDescription => isJapanese
       ? 'ローカルに保存された閲覧データを管理します。'
       : 'Manage browsing data stored on this device.';
@@ -201,8 +213,8 @@ class AppLocalizations {
       ? 'タブの表示位置と移動方法を調整します。'
       : 'Adjust tab placement and navigation.';
   String get downloadLocationManaged => isJapanese
-      ? 'ダウンロード保存先は各デスクトップ環境の標準動作に従います。'
-      : 'Download location follows the desktop environment default behavior.';
+      ? '保存先を指定しない場合は、システム標準のダウンロードフォルダを使用します。'
+      : 'If no custom folder is selected, the system Downloads folder is used.';
   String get downloadInProgress => isJapanese ? 'ダウンロード中' : 'Downloading';
   String get downloadCompleted => isJapanese ? 'ダウンロード完了' : 'Download complete';
   String get downloadFailed => isJapanese ? 'ダウンロード失敗' : 'Download failed';
@@ -211,6 +223,8 @@ class AppLocalizations {
       isJapanese ? 'ダウンロードを開始しています…' : 'Starting download...';
   String get downloadUnknownFile =>
       isJapanese ? 'ファイル名を取得中' : 'Resolving file name';
+  String get downloadProgressUnknown =>
+      isJapanese ? 'サイズを取得中' : 'Waiting for file size';
 
   String tabLabel(int index) =>
       isJapanese ? 'タブ ${index + 1}' : 'Tab ${index + 1}';

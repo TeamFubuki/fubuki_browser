@@ -290,6 +290,30 @@ class BrowserController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<bool> chooseDownloadDirectory() async {
+    final selectedPath = await _engineAdapter.pickDownloadDirectory();
+    if (selectedPath == null) {
+      return false;
+    }
+    final settings = _settings ?? AppSettings.defaults();
+    await updateSettings(
+      settings.copyWith(downloadDirectoryPath: selectedPath),
+    );
+    return true;
+  }
+
+  Future<void> clearDownloadDirectory() async {
+    final settings = _settings ?? AppSettings.defaults();
+    await updateSettings(settings.copyWith(downloadDirectoryPath: null));
+  }
+
+  Future<void> revealDownloadInFolder(String path) async {
+    if (path.trim().isEmpty) {
+      return;
+    }
+    await _engineAdapter.revealDownloadInFolder(path);
+  }
+
   Future<void> resetSettings() async {
     await updateSettings(AppSettings.defaults());
   }

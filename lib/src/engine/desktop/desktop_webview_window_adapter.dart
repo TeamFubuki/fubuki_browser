@@ -162,7 +162,10 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
   }
 
   @override
-  Future<void> chooseDownloadPath(String tabId) async {}
+  Future<String?> pickDownloadDirectory() async => null;
+
+  @override
+  Future<void> revealDownloadInFolder(String path) async {}
 
   @override
   void updateSettings(AppSettings settings) {}
