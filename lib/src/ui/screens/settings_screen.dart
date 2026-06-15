@@ -622,6 +622,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         l10n.isJapanese ? '現在のタブを閉じる' : 'Close current tab',
       BrowserShortcutAction.focusAddressBar =>
         l10n.isJapanese ? 'アドレスバーにフォーカス' : 'Focus address bar',
+      BrowserShortcutAction.toggleBookmark =>
+        l10n.isJapanese ? 'ブックマークを切り替え' : 'Toggle bookmark',
       BrowserShortcutAction.reloadPage =>
         l10n.isJapanese ? 'ページを再読み込み' : 'Reload page',
       BrowserShortcutAction.nextTab =>

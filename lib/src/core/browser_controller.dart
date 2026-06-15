@@ -43,6 +43,13 @@ class BrowserController extends ChangeNotifier {
   List<HistoryEntry> get history => List<HistoryEntry>.unmodifiable(_history);
   AppSettings? get settings => _settings;
   String? get activeTabId => _activeTabId;
+  bool get isActiveTabBookmarked {
+    final tab = activeTab;
+    if (tab == null || tab.url.isEmpty) {
+      return false;
+    }
+    return _bookmarks.any((bookmark) => bookmark.url == tab.url);
+  }
 
   BrowserTab? get activeTab {
     for (final tab in _tabs) {
@@ -213,7 +220,7 @@ class BrowserController extends ChangeNotifier {
       return;
     }
     final bookmark = Bookmark.create(url: tab.url, title: tab.title);
-    await _bookmarkRepository.upsert(bookmark);
+    await _bookmarkRepository.save(bookmark);
     _bookmarks
       ..removeWhere((item) => item.url == bookmark.url)
       ..insert(0, bookmark);
@@ -237,6 +244,31 @@ class BrowserController extends ChangeNotifier {
       _bookmarks[index] = _bookmarks[index].copyWith(title: nextTitle);
       notifyListeners();
     }
+  }
+
+  Future<void> removeBookmarkByUrl(String url) async {
+    if (url.isEmpty) {
+      return;
+    }
+    await _bookmarkRepository.deleteByUrl(url);
+    final before = _bookmarks.length;
+    _bookmarks.removeWhere((item) => item.url == url);
+    if (_bookmarks.length != before) {
+      notifyListeners();
+    }
+  }
+
+  Future<void> toggleBookmarkForActiveTab() async {
+    final tab = activeTab;
+    if (tab == null || tab.url.isEmpty) {
+      return;
+    }
+    final existing = _bookmarks.where((item) => item.url == tab.url).toList();
+    if (existing.isNotEmpty) {
+      await removeBookmarkByUrl(tab.url);
+      return;
+    }
+    await saveBookmark();
   }
 
   Future<void> updateSettings(AppSettings next) async {

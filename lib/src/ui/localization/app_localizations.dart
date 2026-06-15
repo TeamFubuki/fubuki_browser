@@ -49,6 +49,12 @@ class AppLocalizations {
   String get library => isJapanese ? 'ライブラリ' : 'Library';
   String get bookmarks => isJapanese ? 'ブックマーク' : 'Bookmarks';
   String get history => isJapanese ? '履歴' : 'History';
+  String get bookmarkSaved => isJapanese ? 'ブックマークに保存しました。' : 'Bookmark saved.';
+  String get bookmarkRemoved =>
+      isJapanese ? 'ブックマークを削除しました。' : 'Bookmark removed.';
+  String get addBookmark => isJapanese ? 'ブックマークに追加' : 'Add bookmark';
+  String get removeBookmark => isJapanese ? 'ブックマークを削除' : 'Remove bookmark';
+  String get delete => isJapanese ? '削除' : 'Delete';
   String get searchTheWeb => isJapanese ? 'Web を検索' : 'Search the web';
   String get searchOrEnterAddress =>
       isJapanese ? '検索またはアドレスを入力' : 'Search or enter address';
@@ -89,7 +95,6 @@ class AppLocalizations {
   String get noHistory => isJapanese ? '履歴はまだありません。' : 'No history yet.';
   String get noSearchResults =>
       isJapanese ? '一致する項目はありません。' : 'No matching items.';
-  String get delete => isJapanese ? '削除' : 'Delete';
   String get edit => isJapanese ? '編集' : 'Edit';
   String get editBookmark => isJapanese ? 'ブックマークを編集' : 'Edit bookmark';
   String get bookmarkTitle => isJapanese ? 'ブックマーク名' : 'Bookmark title';
