@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/models/browser_download.dart';
 import '../../core/models/app_settings.dart';
 import '../web_engine_adapter.dart';
 
@@ -232,7 +233,27 @@ class CefWebEngineAdapter implements WebEngineAdapter {
             frameName: event['frameName'] as String?,
           ),
         );
+      case 'downloadStateChanged':
+        _controllers[tabId]?.add(
+          DownloadStateChangedEvent(
+            status: _parseDownloadStatus(event['status'] as String?),
+            fileName: event['fileName'] as String? ?? '',
+            fullPath: event['fullPath'] as String?,
+            progress: (event['progress'] as num?)?.toDouble(),
+            receivedBytes: (event['receivedBytes'] as num?)?.toInt(),
+            totalBytes: (event['totalBytes'] as num?)?.toInt(),
+          ),
+        );
     }
+  }
+
+  BrowserDownloadStatus _parseDownloadStatus(String? status) {
+    return switch (status) {
+      'completed' => BrowserDownloadStatus.completed,
+      'failed' => BrowserDownloadStatus.failed,
+      'canceled' => BrowserDownloadStatus.canceled,
+      _ => BrowserDownloadStatus.inProgress,
+    };
   }
 
   void _handleNativeError(Object error) {

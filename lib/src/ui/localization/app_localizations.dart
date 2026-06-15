@@ -203,6 +203,14 @@ class AppLocalizations {
   String get downloadLocationManaged => isJapanese
       ? 'ダウンロード保存先は各デスクトップ環境の標準動作に従います。'
       : 'Download location follows the desktop environment default behavior.';
+  String get downloadInProgress => isJapanese ? 'ダウンロード中' : 'Downloading';
+  String get downloadCompleted => isJapanese ? 'ダウンロード完了' : 'Download complete';
+  String get downloadFailed => isJapanese ? 'ダウンロード失敗' : 'Download failed';
+  String get downloadCanceled => isJapanese ? 'ダウンロードを中止' : 'Download canceled';
+  String get downloadPreparing =>
+      isJapanese ? 'ダウンロードを開始しています…' : 'Starting download...';
+  String get downloadUnknownFile =>
+      isJapanese ? 'ファイル名を取得中' : 'Resolving file name';
 
   String tabLabel(int index) =>
       isJapanese ? 'タブ ${index + 1}' : 'Tab ${index + 1}';

@@ -8,6 +8,7 @@ import '../storage/history_repository.dart';
 import '../storage/settings_repository.dart';
 import 'models/app_settings.dart';
 import 'models/bookmark.dart';
+import 'models/browser_download.dart';
 import 'models/browser_tab.dart';
 import 'models/history_entry.dart';
 import 'services/search_query_resolver.dart';
@@ -33,6 +34,8 @@ class BrowserController extends ChangeNotifier {
   final List<HistoryEntry> _history = <HistoryEntry>[];
   final Map<String, StreamSubscription<WebEngineEvent>> _subscriptions =
       <String, StreamSubscription<WebEngineEvent>>{};
+  final Map<String, BrowserDownload> _downloadsByTab =
+      <String, BrowserDownload>{};
   final Set<String> _closingTabIds = <String>{};
 
   AppSettings? _settings;
@@ -43,6 +46,14 @@ class BrowserController extends ChangeNotifier {
   List<HistoryEntry> get history => List<HistoryEntry>.unmodifiable(_history);
   AppSettings? get settings => _settings;
   String? get activeTabId => _activeTabId;
+  BrowserDownload? get activeDownload {
+    final tabId = _activeTabId;
+    if (tabId == null) {
+      return null;
+    }
+    return _downloadsByTab[tabId];
+  }
+
   bool get isActiveTabBookmarked {
     final tab = activeTab;
     if (tab == null || tab.url.isEmpty) {
@@ -135,6 +146,7 @@ class BrowserController extends ChangeNotifier {
       );
 
       await _subscriptions.remove(tabId)?.cancel();
+      _downloadsByTab.remove(tabId);
       _debugLog('closeTab subscription cancelled tab=$tabId');
 
       await _engineAdapter.closeTab(tabId);
@@ -441,6 +453,15 @@ class BrowserController extends ChangeNotifier {
             ),
           );
         }
+      case DownloadStateChangedEvent():
+        _downloadsByTab[tabId] = BrowserDownload(
+          fileName: event.fileName,
+          status: event.status,
+          progress: event.progress,
+          receivedBytes: event.receivedBytes,
+          totalBytes: event.totalBytes,
+          fullPath: event.fullPath,
+        );
     }
     notifyListeners();
   }

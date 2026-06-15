@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:fubuki_browser/src/core/models/app_settings.dart';
+import 'package:fubuki_browser/src/core/models/browser_download.dart';
 import 'package:fubuki_browser/src/core/models/browser_tab.dart';
 import 'package:fubuki_browser/src/ui/widgets/browser_surface.dart';
 
@@ -19,6 +20,7 @@ void main() {
               tabs: [tab],
               activeTabId: tab.id,
               settings: AppSettings.defaults(),
+              activeDownload: null,
               onSearch: (_) {},
               onReload: () {},
               onHome: () {},
@@ -51,6 +53,7 @@ void main() {
               tabs: [tab],
               activeTabId: tab.id,
               settings: AppSettings.defaults(),
+              activeDownload: null,
               onSearch: (_) {},
               onReload: () {},
               onHome: () {},
@@ -86,6 +89,7 @@ void main() {
               tabs: [tab],
               activeTabId: tab.id,
               settings: AppSettings.defaults(),
+              activeDownload: null,
               onSearch: (_) {},
               onReload: () {},
               onHome: () {},
@@ -117,6 +121,7 @@ void main() {
               tabs: [tab],
               activeTabId: tab.id,
               settings: AppSettings.defaults(),
+              activeDownload: null,
               onSearch: (value) {
                 submitted = value;
               },
@@ -135,6 +140,45 @@ void main() {
       await tester.pump();
 
       expect(submitted, 'fubuki browser');
+    });
+
+    testWidgets('shows a download status card while a file is downloading', (
+      WidgetTester tester,
+    ) async {
+      final tab =
+          BrowserTab.create(homepage: 'https://download.example').copyWith(
+        showNewTabPage: false,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: BrowserSurface(
+              tabs: [tab],
+              activeTabId: tab.id,
+              settings: AppSettings.defaults(),
+              activeDownload: const BrowserDownload(
+                fileName: 'archive.zip',
+                status: BrowserDownloadStatus.inProgress,
+                progress: 0.5,
+                receivedBytes: 512,
+                totalBytes: 1024,
+              ),
+              onSearch: (_) {},
+              onReload: () {},
+              onHome: () {},
+              history: const [],
+              bookmarks: const [],
+              engineViewBuilder: (_) => const SizedBox.shrink(),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Downloading'), findsOneWidget);
+      expect(find.text('archive.zip'), findsOneWidget);
+      expect(find.text('512 B / 1.0 KB'), findsOneWidget);
+      expect(find.byIcon(Icons.downloading_rounded), findsOneWidget);
     });
   });
 }

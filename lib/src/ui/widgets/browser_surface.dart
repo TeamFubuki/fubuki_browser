@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 
 import '../../core/models/app_settings.dart';
 import '../../core/models/bookmark.dart';
+import '../../core/models/browser_download.dart';
 import '../../core/models/browser_tab.dart';
 import '../../core/models/history_entry.dart';
 import '../localization/app_localizations.dart';
@@ -14,6 +16,7 @@ class BrowserSurface extends StatelessWidget {
     required this.tabs,
     required this.activeTabId,
     required this.settings,
+    required this.activeDownload,
     required this.onSearch,
     required this.onReload,
     required this.onHome,
@@ -25,6 +28,7 @@ class BrowserSurface extends StatelessWidget {
   final List<BrowserTab> tabs;
   final String? activeTabId;
   final AppSettings settings;
+  final BrowserDownload? activeDownload;
   final ValueChanged<String> onSearch;
   final VoidCallback onReload;
   final VoidCallback onHome;
@@ -82,10 +86,152 @@ class BrowserSurface extends StatelessWidget {
                   backgroundColor: Colors.transparent,
                 ),
               ),
+            if (activeDownload != null)
+              Positioned(
+                right: 16,
+                bottom: 16,
+                child: _DownloadStatusCard(download: activeDownload!),
+              ),
           ],
         ),
       ),
     );
+  }
+}
+
+class _DownloadStatusCard extends StatelessWidget {
+  const _DownloadStatusCard({required this.download});
+
+  final BrowserDownload download;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context).textTheme;
+    final progress = download.progress?.clamp(0.0, 1.0);
+    final statusText = switch (download.status) {
+      BrowserDownloadStatus.inProgress => l10n.downloadInProgress,
+      BrowserDownloadStatus.completed => l10n.downloadCompleted,
+      BrowserDownloadStatus.failed => l10n.downloadFailed,
+      BrowserDownloadStatus.canceled => l10n.downloadCanceled,
+    };
+
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 320),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colorScheme.surface.withValues(alpha: 0.96),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.7),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: colorScheme.shadow.withValues(alpha: 0.12),
+              blurRadius: 18,
+              offset: const Offset(0, 10),
+            ),
+          ],
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    _statusIcon(download.status),
+                    size: 18,
+                    color: _statusColor(colorScheme, download.status),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      statusText,
+                      style: theme.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                download.fileName.isEmpty
+                    ? l10n.downloadUnknownFile
+                    : download.fileName,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 8),
+              LinearProgressIndicator(
+                value: progress,
+                minHeight: 6,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                _detailText(l10n),
+                style: theme.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _detailText(AppLocalizations l10n) {
+    final received = download.receivedBytes;
+    final total = download.totalBytes;
+    if (received != null && total != null && total > 0) {
+      return '${_formatBytes(received)} / ${_formatBytes(total)}';
+    }
+    if (received != null && received > 0) {
+      return _formatBytes(received);
+    }
+    if (download.status == BrowserDownloadStatus.inProgress) {
+      return l10n.downloadPreparing;
+    }
+    return download.fullPath ?? '';
+  }
+
+  String _formatBytes(int bytes) {
+    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+    var value = bytes.toDouble();
+    var unitIndex = 0;
+    while (value >= 1024 && unitIndex < units.length - 1) {
+      value /= 1024;
+      unitIndex += 1;
+    }
+    final pattern = value >= 100 || unitIndex == 0 ? '0' : '0.0';
+    return '${NumberFormat(pattern).format(value)} ${units[unitIndex]}';
+  }
+
+  IconData _statusIcon(BrowserDownloadStatus status) {
+    return switch (status) {
+      BrowserDownloadStatus.inProgress => Icons.downloading_rounded,
+      BrowserDownloadStatus.completed => Icons.task_alt_rounded,
+      BrowserDownloadStatus.failed => Icons.error_outline_rounded,
+      BrowserDownloadStatus.canceled => Icons.remove_circle_outline_rounded,
+    };
+  }
+
+  Color _statusColor(ColorScheme colorScheme, BrowserDownloadStatus status) {
+    return switch (status) {
+      BrowserDownloadStatus.inProgress => colorScheme.primary,
+      BrowserDownloadStatus.completed => Colors.green.shade700,
+      BrowserDownloadStatus.failed => colorScheme.error,
+      BrowserDownloadStatus.canceled => colorScheme.onSurfaceVariant,
+    };
   }
 }
 

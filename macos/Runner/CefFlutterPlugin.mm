@@ -17,6 +17,7 @@
 #include "include/cef_browser.h"
 #include "include/cef_browser_process_handler.h"
 #include "include/cef_client.h"
+#include "include/cef_download_handler.h"
 #include "include/cef_frame.h"
 #include "include/cef_load_handler.h"
 #include "include/cef_permission_handler.h"
@@ -208,8 +209,19 @@ void AssignPath(cef_string_t* target, NSString* value) {
   }
 }
 
+NSString* DefaultDownloadPath(NSString* suggested_name) {
+  NSArray<NSURL*>* download_urls =
+      [NSFileManager.defaultManager URLsForDirectory:NSDownloadsDirectory
+                                           inDomains:NSUserDomainMask];
+  NSString* downloads_path = download_urls.firstObject.path ?: NSTemporaryDirectory();
+  NSString* resolved_name =
+      suggested_name.length > 0 ? suggested_name : @"download";
+  return [downloads_path stringByAppendingPathComponent:resolved_name];
+}
+
 class TabClientHandler final : public CefClient,
                                public CefDisplayHandler,
+                               public CefDownloadHandler,
                                public CefLifeSpanHandler,
                                public CefLoadHandler,
                                public CefPermissionHandler,
@@ -220,6 +232,7 @@ class TabClientHandler final : public CefClient,
       : plugin_(plugin), tab_id_(std::move(tab_id)) {}
 
   CefRefPtr<CefDisplayHandler> GetDisplayHandler() override { return this; }
+  CefRefPtr<CefDownloadHandler> GetDownloadHandler() override { return this; }
   CefRefPtr<CefLifeSpanHandler> GetLifeSpanHandler() override { return this; }
   CefRefPtr<CefLoadHandler> GetLoadHandler() override { return this; }
   CefRefPtr<CefPermissionHandler> GetPermissionHandler() override { return this; }
@@ -236,6 +249,13 @@ class TabClientHandler final : public CefClient,
                             bool is_loading,
                             bool can_go_back,
                             bool can_go_forward) override;
+  void OnBeforeDownload(CefRefPtr<CefBrowser> browser,
+                        CefRefPtr<CefDownloadItem> download_item,
+                        const CefString& suggested_name,
+                        CefRefPtr<CefBeforeDownloadCallback> callback) override;
+  void OnDownloadUpdated(CefRefPtr<CefBrowser> browser,
+                         CefRefPtr<CefDownloadItem> download_item,
+                         CefRefPtr<CefDownloadItemCallback> callback) override;
   void OnLoadError(CefRefPtr<CefBrowser> browser,
                    CefRefPtr<CefFrame> frame,
                    ErrorCode error_code,
@@ -379,6 +399,13 @@ struct TabEntry {
 - (void)emitPopupRequestForTab:(const std::string&)tabId
                      targetUrl:(NSString*)targetUrl
                      frameName:(NSString*)frameName;
+- (void)emitDownloadStateForTab:(const std::string&)tabId
+                       fileName:(NSString*)fileName
+                         status:(NSString*)status
+                       fullPath:(NSString*)fullPath
+                       progress:(NSNumber*)progress
+                  receivedBytes:(NSNumber*)receivedBytes
+                     totalBytes:(NSNumber*)totalBytes;
 - (void)browserCreated:(CefRefPtr<CefBrowser>)browser forTab:(const std::string&)tabId;
 - (void)browserClosedForTab:(const std::string&)tabId;
 - (BOOL)shouldBlockRequestUrl:(const std::string&)url isMainFrame:(BOOL)isMainFrame;
@@ -916,6 +943,61 @@ void TabClientHandler::OnLoadingStateChange(CefRefPtr<CefBrowser> browser,
                           canGoForward:can_go_forward];
 }
 
+void TabClientHandler::OnBeforeDownload(CefRefPtr<CefBrowser> browser,
+                                        CefRefPtr<CefDownloadItem> download_item,
+                                        const CefString& suggested_name,
+                                        CefRefPtr<CefBeforeDownloadCallback> callback) {
+  NSString* file_name = ToNSString(suggested_name);
+  NSString* full_path = DefaultDownloadPath(file_name);
+  [plugin_ emitDownloadStateForTab:tab_id_
+                          fileName:file_name
+                            status:@"inProgress"
+                          fullPath:full_path
+                          progress:@0
+                     receivedBytes:@0
+                        totalBytes:download_item ? @(download_item->GetTotalBytes()) : nil];
+  if (callback) {
+    callback->Continue(ToStdString(full_path), false);
+  }
+}
+
+void TabClientHandler::OnDownloadUpdated(CefRefPtr<CefBrowser> browser,
+                                         CefRefPtr<CefDownloadItem> download_item,
+                                         CefRefPtr<CefDownloadItemCallback> callback) {
+  if (!download_item) {
+    return;
+  }
+
+  NSString* full_path = ToNSString(download_item->GetFullPath());
+  NSString* file_name = full_path.lastPathComponent;
+  if (file_name.length == 0) {
+    file_name = ToNSString(download_item->GetSuggestedFileName());
+  }
+
+  NSString* status = @"inProgress";
+  if (download_item->IsComplete()) {
+    status = @"completed";
+  } else if (download_item->IsCanceled()) {
+    status = @"canceled";
+  } else if (download_item->IsValid() && !download_item->IsInProgress()) {
+    status = @"failed";
+  }
+
+  NSNumber* progress = nil;
+  const int percent_complete = download_item->GetPercentComplete();
+  if (percent_complete >= 0) {
+    progress = @(percent_complete / 100.0);
+  }
+
+  [plugin_ emitDownloadStateForTab:tab_id_
+                          fileName:file_name
+                            status:status
+                          fullPath:full_path
+                          progress:progress
+                     receivedBytes:@(download_item->GetReceivedBytes())
+                        totalBytes:@(download_item->GetTotalBytes())];
+}
+
 void TabClientHandler::OnLoadError(CefRefPtr<CefBrowser> browser,
                                    CefRefPtr<CefFrame> frame,
                                    ErrorCode error_code,
@@ -1186,6 +1268,37 @@ void TabClientHandler::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
   } mutableCopy];
   if (frameName != nil && frameName.length > 0) {
     event[@"frameName"] = frameName;
+  }
+  self.eventSink(event);
+}
+
+- (void)emitDownloadStateForTab:(const std::string&)tabId
+                       fileName:(NSString*)fileName
+                         status:(NSString*)status
+                       fullPath:(NSString*)fullPath
+                       progress:(NSNumber*)progress
+                  receivedBytes:(NSNumber*)receivedBytes
+                     totalBytes:(NSNumber*)totalBytes {
+  if (self.eventSink == nil) {
+    return;
+  }
+  NSMutableDictionary* event = [@{
+    @"tabId" : TabIdString(tabId),
+    @"type" : @"downloadStateChanged",
+    @"status" : (status ?: @"inProgress"),
+    @"fileName" : (fileName ?: @""),
+  } mutableCopy];
+  if (fullPath != nil && fullPath.length > 0) {
+    event[@"fullPath"] = fullPath;
+  }
+  if (progress != nil) {
+    event[@"progress"] = progress;
+  }
+  if (receivedBytes != nil) {
+    event[@"receivedBytes"] = receivedBytes;
+  }
+  if (totalBytes != nil) {
+    event[@"totalBytes"] = totalBytes;
   }
   self.eventSink(event);
 }

@@ -7,6 +7,7 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 
 import 'package:fubuki_browser/src/core/browser_controller.dart';
 import 'package:fubuki_browser/src/core/models/app_settings.dart';
+import 'package:fubuki_browser/src/core/models/browser_download.dart';
 import 'package:fubuki_browser/src/engine/web_engine_adapter.dart';
 import 'package:fubuki_browser/src/storage/app_database.dart';
 import 'package:fubuki_browser/src/storage/bookmark_repository.dart';
@@ -97,6 +98,34 @@ void main() {
       expect(settings.searchEngine, AppSettings.defaults().searchEngine);
       expect(settings.themeStyle, AppSettings.defaults().themeStyle);
       expect(settings.useVerticalTabs, isFalse);
+    });
+
+    test('stores download progress for the active tab', () async {
+      final harness = await _ControllerHarness.create();
+      addTearDown(harness.dispose);
+
+      await harness.controller.openNewTab(makeActive: true);
+      final tabId = harness.controller.activeTabId!;
+
+      harness.engine.emit(
+        tabId,
+        const DownloadStateChangedEvent(
+          fileName: 'movie.mp4',
+          status: BrowserDownloadStatus.inProgress,
+          progress: 0.25,
+          receivedBytes: 250,
+          totalBytes: 1000,
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      final download = harness.controller.activeDownload;
+      expect(download, isNotNull);
+      expect(download!.fileName, 'movie.mp4');
+      expect(download.status, BrowserDownloadStatus.inProgress);
+      expect(download.progress, 0.25);
+      expect(download.receivedBytes, 250);
+      expect(download.totalBytes, 1000);
     });
   });
 }

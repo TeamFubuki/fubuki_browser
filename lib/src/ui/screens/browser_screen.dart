@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/browser_controller.dart';
 import '../../core/models/app_settings.dart';
+import '../../core/models/browser_download.dart';
 import '../../core/models/browser_tab.dart';
 import '../localization/app_localizations.dart';
 import 'settings_screen.dart';
@@ -344,6 +345,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
               tabs: controller.tabs,
               activeTabId: controller.activeTabId,
               settings: settings,
+              activeDownload: controller.activeDownload,
               controller: controller,
             ),
           ),
@@ -444,6 +446,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
                           tabs: controller.tabs,
                           activeTabId: controller.activeTabId,
                           settings: settings,
+                          activeDownload: controller.activeDownload,
                           controller: controller,
                         ),
                       ),
@@ -473,12 +476,14 @@ class _BrowserSurface extends StatelessWidget {
     required this.tabs,
     required this.activeTabId,
     required this.settings,
+    required this.activeDownload,
     required this.controller,
   });
 
   final List<BrowserTab> tabs;
   final String? activeTabId;
   final AppSettings settings;
+  final BrowserDownload? activeDownload;
   final BrowserController controller;
 
   @override
@@ -487,6 +492,7 @@ class _BrowserSurface extends StatelessWidget {
       tabs: tabs,
       activeTabId: activeTabId,
       settings: settings,
+      activeDownload: activeDownload,
       onSearch: controller.submitAddress,
       onReload: controller.reload,
       onHome: controller.openSettingsHome,

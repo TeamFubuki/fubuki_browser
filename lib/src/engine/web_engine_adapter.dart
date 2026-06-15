@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
+import '../core/models/browser_download.dart';
 import '../core/models/app_settings.dart';
 
 abstract class WebEngineAdapter {
@@ -75,4 +76,22 @@ class PopupRequestedEvent extends WebEngineEvent {
 
   final String targetUrl;
   final String? frameName;
+}
+
+class DownloadStateChangedEvent extends WebEngineEvent {
+  const DownloadStateChangedEvent({
+    required this.status,
+    required this.fileName,
+    this.fullPath,
+    this.progress,
+    this.receivedBytes,
+    this.totalBytes,
+  });
+
+  final BrowserDownloadStatus status;
+  final String fileName;
+  final String? fullPath;
+  final double? progress;
+  final int? receivedBytes;
+  final int? totalBytes;
 }
