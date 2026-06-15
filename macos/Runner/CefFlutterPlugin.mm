@@ -249,7 +249,7 @@ class TabClientHandler final : public CefClient,
                             bool is_loading,
                             bool can_go_back,
                             bool can_go_forward) override;
-  void OnBeforeDownload(CefRefPtr<CefBrowser> browser,
+  bool OnBeforeDownload(CefRefPtr<CefBrowser> browser,
                         CefRefPtr<CefDownloadItem> download_item,
                         const CefString& suggested_name,
                         CefRefPtr<CefBeforeDownloadCallback> callback) override;
@@ -943,10 +943,11 @@ void TabClientHandler::OnLoadingStateChange(CefRefPtr<CefBrowser> browser,
                           canGoForward:can_go_forward];
 }
 
-void TabClientHandler::OnBeforeDownload(CefRefPtr<CefBrowser> browser,
-                                        CefRefPtr<CefDownloadItem> download_item,
-                                        const CefString& suggested_name,
-                                        CefRefPtr<CefBeforeDownloadCallback> callback) {
+bool TabClientHandler::OnBeforeDownload(
+    CefRefPtr<CefBrowser> browser,
+    CefRefPtr<CefDownloadItem> download_item,
+    const CefString& suggested_name,
+    CefRefPtr<CefBeforeDownloadCallback> callback) {
   NSString* file_name = ToNSString(suggested_name);
   NSString* full_path = DefaultDownloadPath(file_name);
   [plugin_ emitDownloadStateForTab:tab_id_
@@ -958,7 +959,9 @@ void TabClientHandler::OnBeforeDownload(CefRefPtr<CefBrowser> browser,
                         totalBytes:download_item ? @(download_item->GetTotalBytes()) : nil];
   if (callback) {
     callback->Continue(ToStdString(full_path), false);
+    return true;
   }
+  return false;
 }
 
 void TabClientHandler::OnDownloadUpdated(CefRefPtr<CefBrowser> browser,
