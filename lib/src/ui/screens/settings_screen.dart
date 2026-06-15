@@ -8,6 +8,7 @@ import '../../core/browser_controller.dart';
 import '../../core/models/app_settings.dart';
 import '../../core/services/settings_search_filter.dart';
 import '../localization/app_localizations.dart';
+import '../theme/app_theme.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -128,7 +129,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   ),
                             filled: true,
                             border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(16),
+                              borderRadius: BorderRadius.circular(
+                                AppTheme.controlRadius,
+                              ),
                               borderSide: BorderSide.none,
                             ),
                           ),
@@ -206,6 +209,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               control: DropdownButtonFormField<AppLocaleMode>(
                 initialValue: settings.localeMode,
                 decoration: _fieldDecoration(l10n.language),
+                borderRadius: BorderRadius.circular(AppTheme.controlRadius),
                 items: AppLocaleMode.values.map((mode) {
                   return DropdownMenuItem(
                     value: mode,
@@ -227,6 +231,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               control: DropdownButtonFormField<UiFontFamily>(
                 initialValue: settings.uiFontFamily,
                 decoration: _fieldDecoration(l10n.font),
+                borderRadius: BorderRadius.circular(AppTheme.controlRadius),
                 items: UiFontFamily.values.map((family) {
                   return DropdownMenuItem(
                     value: family,
@@ -258,6 +263,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           control: DropdownButtonFormField<SearchEngine>(
             initialValue: settings.searchEngine,
             decoration: _fieldDecoration(l10n.defaultSearchEngine),
+            borderRadius: BorderRadius.circular(AppTheme.controlRadius),
             items: SearchEngine.values.map((engine) {
               return DropdownMenuItem(
                 value: engine,
@@ -314,6 +320,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   DropdownButtonFormField<HomepagePreset>(
                     initialValue: settings.homepagePreset,
                     decoration: _fieldDecoration(l10n.homepageSource),
+                    borderRadius: BorderRadius.circular(
+                      AppTheme.controlRadius,
+                    ),
                     items: HomepagePreset.values.map((preset) {
                       return DropdownMenuItem(
                         value: preset,
@@ -403,6 +412,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 initialValue: binding.id,
                 decoration:
                     _fieldDecoration(_shortcutActionLabel(l10n, action)),
+                borderRadius: BorderRadius.circular(AppTheme.controlRadius),
                 items: options.map((option) {
                   return DropdownMenuItem(
                     value: option.id,
@@ -434,7 +444,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         description: l10n.downloadsDescription,
         keywords: [l10n.downloadLocationManaged],
         child: _InfoLine(
-          icon: Icons.download_rounded,
+          leading: Icon(
+            Icons.download_rounded,
+            size: 18,
+            color: colorScheme.onSurfaceVariant,
+          ),
           text: l10n.downloadLocationManaged,
         ),
       ),
@@ -531,22 +545,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
         child: Column(
           children: [
             _InfoLine(
-              icon: Icons.info_outline_rounded,
+              leading: _VersionLogo(),
               text: 'Fubuki Browser v${AppVersion.versionName}',
             ),
             const SizedBox(height: 10),
             _InfoLine(
-              icon: Icons.memory_rounded,
+              leading: Icon(
+                Icons.memory_rounded,
+                size: 18,
+                color: colorScheme.onSurfaceVariant,
+              ),
               text: '${l10n.runtime}: Flutter / desktop WebView adapter',
             ),
             const SizedBox(height: 10),
             _InfoLine(
-              icon: Icons.extension_off_rounded,
+              leading: Icon(
+                Icons.extension_off_rounded,
+                size: 18,
+                color: colorScheme.onSurfaceVariant,
+              ),
               text: '${l10n.extensionPolicy}: ${l10n.extensionDisabled}',
             ),
             const SizedBox(height: 10),
             _InfoLine(
-              icon: Icons.bolt_rounded,
+              leading: Icon(
+                Icons.bolt_rounded,
+                size: 18,
+                color: colorScheme.onSurfaceVariant,
+              ),
               text: l10n.restartRequired,
             ),
           ],
@@ -562,17 +588,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
       filled: true,
       fillColor: colorScheme.surfaceContainerLow.withValues(alpha: 0.75),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppTheme.controlRadius),
         borderSide: BorderSide.none,
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppTheme.controlRadius),
         borderSide: BorderSide(
           color: colorScheme.outlineVariant.withValues(alpha: 0.6),
         ),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppTheme.controlRadius),
         borderSide: BorderSide(color: colorScheme.primary, width: 1.4),
       ),
     );
@@ -650,7 +676,7 @@ class _SettingsSidebar extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     return Material(
       color: colorScheme.surface.withValues(alpha: 0.76),
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(AppTheme.controlRadius),
       child: ListView(
         padding: const EdgeInsets.all(8),
         children: [
@@ -662,7 +688,7 @@ class _SettingsSidebar extends StatelessWidget {
                 selectedTileColor:
                     colorScheme.primaryContainer.withValues(alpha: 0.72),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppTheme.compactRadius),
                 ),
                 leading: Icon(category.icon),
                 title: Text(category.label(AppLocalizations.of(context))),
@@ -686,7 +712,7 @@ class _SettingsSectionCard extends StatelessWidget {
     final colorScheme = theme.colorScheme;
     return Material(
       color: colorScheme.surface.withValues(alpha: 0.9),
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(AppTheme.controlRadius),
       clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -767,21 +793,32 @@ class _SettingBlock extends StatelessWidget {
 }
 
 class _InfoLine extends StatelessWidget {
-  const _InfoLine({required this.icon, required this.text});
+  const _InfoLine({required this.leading, required this.text});
 
-  final IconData icon;
+  final Widget leading;
   final String text;
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 18, color: colorScheme.onSurfaceVariant),
+        SizedBox(width: 18, height: 18, child: Center(child: leading)),
         const SizedBox(width: 10),
         Expanded(child: Text(text)),
       ],
+    );
+  }
+}
+
+class _VersionLogo extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Image.asset(
+      'assets/branding/Fubuki Logo.png',
+      width: 18,
+      height: 18,
+      filterQuality: FilterQuality.medium,
     );
   }
 }
