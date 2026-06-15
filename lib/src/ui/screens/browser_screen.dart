@@ -74,6 +74,25 @@ class _BrowserScreenState extends State<BrowserScreen> {
     );
   }
 
+  Future<void> _toggleBookmark(BrowserController controller) async {
+    final wasBookmarked = controller.isActiveTabBookmarked;
+    await controller.toggleBookmarkForActiveTab();
+    if (!mounted) {
+      return;
+    }
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.clearSnackBars();
+    messenger.showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        content: Text(
+          wasBookmarked ? l10n.bookmarkRemoved : l10n.bookmarkSaved,
+        ),
+      ),
+    );
+  }
+
   void _focusAddressBar() {
     _addressFocusNode.requestFocus();
     _addressController.selection = TextSelection(
@@ -161,6 +180,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
       case BrowserShortcutAction.focusAddressBar:
         _focusAddressBar();
         return;
+      case BrowserShortcutAction.toggleBookmark:
+        unawaited(_toggleBookmark(controller));
+        return;
       case BrowserShortcutAction.reloadPage:
         controller.reload();
         return;
@@ -230,6 +252,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
   }) {
     final l10n = AppLocalizations.of(context);
     final colorScheme = Theme.of(context).colorScheme;
+    final activeTab = controller.activeTab;
     return Column(
       children: [
         DecoratedBox(
@@ -292,6 +315,12 @@ class _BrowserScreenState extends State<BrowserScreen> {
                     onReload: () {
                       controller.reload();
                     },
+                    onToggleBookmark: activeTab == null || activeTab.url.isEmpty
+                        ? null
+                        : () {
+                            unawaited(_toggleBookmark(controller));
+                          },
+                    isBookmarked: controller.isActiveTabBookmarked,
                     onOpenMenu: () {
                       _scaffoldKey.currentState?.openEndDrawer();
                     },
@@ -329,6 +358,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
   }) {
     final l10n = AppLocalizations.of(context);
     final colorScheme = Theme.of(context).colorScheme;
+    final activeTab = controller.activeTab;
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.fromLTRB(
@@ -360,6 +390,12 @@ class _BrowserScreenState extends State<BrowserScreen> {
                 onReload: () {
                   controller.reload();
                 },
+                onToggleBookmark: activeTab == null || activeTab.url.isEmpty
+                    ? null
+                    : () {
+                        unawaited(_toggleBookmark(controller));
+                      },
+                isBookmarked: controller.isActiveTabBookmarked,
                 onOpenMenu: () {
                   _scaffoldKey.currentState?.openEndDrawer();
                 },

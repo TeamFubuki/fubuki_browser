@@ -51,30 +51,50 @@ class HistoryBookmarkDrawer extends StatelessWidget {
             Expanded(
               child: TabBarView(
                 children: [
-                  ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(10, 10, 10, 16),
-                    itemCount: controller.bookmarks.length,
-                    itemBuilder: (context, index) {
-                      final item = controller.bookmarks[index];
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: ListTile(
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(18),
+                  controller.bookmarks.isEmpty
+                      ? Center(
+                          child: Text(
+                            l10n.isJapanese
+                                ? '保存済みブックマークはありません'
+                                : 'No saved bookmarks yet.',
                           ),
-                          tileColor: colorScheme.surface.withValues(alpha: 0.7),
-                          title: Text(item.title),
-                          subtitle: Text(
-                              '${item.url}\n${format.format(item.createdAt)}'),
-                          isThreeLine: true,
-                          onTap: () async {
-                            Navigator.of(context).pop();
-                            await controller.submitAddress(item.url);
+                        )
+                      : ListView.builder(
+                          padding: const EdgeInsets.fromLTRB(10, 10, 10, 16),
+                          itemCount: controller.bookmarks.length,
+                          itemBuilder: (context, index) {
+                            final item = controller.bookmarks[index];
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: ListTile(
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(18),
+                                ),
+                                tileColor:
+                                    colorScheme.surface.withValues(alpha: 0.7),
+                                title: Text(item.title),
+                                subtitle: Text(
+                                  '${item.url}\n${format.format(item.createdAt)}',
+                                ),
+                                isThreeLine: true,
+                                onTap: () async {
+                                  Navigator.of(context).pop();
+                                  await controller.submitAddress(item.url);
+                                },
+                                trailing: IconButton(
+                                  tooltip: l10n.delete,
+                                  icon:
+                                      const Icon(Icons.delete_outline_rounded),
+                                  onPressed: () async {
+                                    await controller.removeBookmarkByUrl(
+                                      item.url,
+                                    );
+                                  },
+                                ),
+                              ),
+                            );
                           },
                         ),
-                      );
-                    },
-                  ),
                   ListView.builder(
                     padding: const EdgeInsets.fromLTRB(10, 10, 10, 16),
                     itemCount: controller.history.length,

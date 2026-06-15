@@ -19,6 +19,7 @@
 #include "include/cef_client.h"
 #include "include/cef_frame.h"
 #include "include/cef_load_handler.h"
+#include "include/cef_permission_handler.h"
 #include "include/cef_request_handler.h"
 #include "include/cef_resource_request_handler.h"
 #include "include/wrapper/cef_library_loader.h"
@@ -211,6 +212,7 @@ class TabClientHandler final : public CefClient,
                                public CefDisplayHandler,
                                public CefLifeSpanHandler,
                                public CefLoadHandler,
+                               public CefPermissionHandler,
                                public CefRequestHandler,
                                public CefResourceRequestHandler {
  public:
@@ -220,6 +222,7 @@ class TabClientHandler final : public CefClient,
   CefRefPtr<CefDisplayHandler> GetDisplayHandler() override { return this; }
   CefRefPtr<CefLifeSpanHandler> GetLifeSpanHandler() override { return this; }
   CefRefPtr<CefLoadHandler> GetLoadHandler() override { return this; }
+  CefRefPtr<CefPermissionHandler> GetPermissionHandler() override { return this; }
   CefRefPtr<CefRequestHandler> GetRequestHandler() override { return this; }
 
   void OnAddressChange(CefRefPtr<CefBrowser> browser,
@@ -238,6 +241,11 @@ class TabClientHandler final : public CefClient,
                    ErrorCode error_code,
                    const CefString& error_text,
                    const CefString& failed_url) override;
+  bool OnShowPermissionPrompt(CefRefPtr<CefBrowser> browser,
+                              uint64_t prompt_id,
+                              const CefString& requesting_origin,
+                              uint32_t requested_permissions,
+                              CefRefPtr<CefPermissionPromptCallback> callback) override;
   bool OnBeforeBrowse(CefRefPtr<CefBrowser> browser,
                       CefRefPtr<CefFrame> frame,
                       CefRefPtr<CefRequest> request,
@@ -348,6 +356,7 @@ struct TabEntry {
 - (void)detachTab:(NSString*)tabId fromContainer:(NSView*)containerView;
 - (void)resizeTab:(NSString*)tabId;
 - (void)loadUrl:(NSString*)url forTab:(NSString*)tabId;
+- (void)setFocus:(BOOL)focused forTab:(NSString*)tabId;
 - (void)updateSettings:(NSDictionary*)settings;
 - (void)goBack:(NSString*)tabId;
 - (void)goForward:(NSString*)tabId;
@@ -381,6 +390,25 @@ struct TabEntry {
 - (void)layout {
   [super layout];
   [self.manager resizeTab:self.tabId];
+}
+
+- (BOOL)acceptsFirstResponder {
+  return YES;
+}
+
+- (BOOL)becomeFirstResponder {
+  [self.manager setFocus:YES forTab:self.tabId];
+  return [super becomeFirstResponder];
+}
+
+- (BOOL)resignFirstResponder {
+  [self.manager setFocus:NO forTab:self.tabId];
+  return [super resignFirstResponder];
+}
+
+- (void)mouseDown:(NSEvent*)event {
+  [self.window makeFirstResponder:self];
+  [super mouseDown:event];
 }
 
 - (void)dealloc {
@@ -657,6 +685,15 @@ class CefFlutterPluginImpl {
     }
   }
 
+  void SetFocus(NSString* tab_id, bool focused) {
+    auto browser = GetBrowser(tab_id);
+    if (!browser) {
+      return;
+    }
+    LOG(INFO) << "SetFocus tab=" << ToStdString(tab_id) << " focused=" << focused;
+    browser->GetHost()->SetFocus(focused);
+  }
+
   void UpdateSettings(NSDictionary* settings) {
     if (![settings isKindOfClass:[NSDictionary class]]) {
       return;
@@ -801,6 +838,9 @@ class CefFlutterPluginImpl {
     browser_view.frame = entry.container_view.bounds;
     [browser_view setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
     [entry.container_view addSubview:browser_view];
+    if (entry.container_view.window != nil) {
+      [entry.container_view.window makeFirstResponder:browser_view];
+    }
     entry.browser->GetHost()->SetFocus(true);
   }
 
@@ -880,6 +920,28 @@ void TabClientHandler::OnLoadError(CefRefPtr<CefBrowser> browser,
                           code:error_code
                      errorText:ToNSString(error_text)
                      failedUrl:ToNSString(failed_url)];
+}
+
+bool TabClientHandler::OnShowPermissionPrompt(
+    CefRefPtr<CefBrowser> browser,
+    uint64_t prompt_id,
+    const CefString& requesting_origin,
+    uint32_t requested_permissions,
+    CefRefPtr<CefPermissionPromptCallback> callback) {
+  const uint32_t allowed_permissions =
+      CEF_PERMISSION_TYPE_POINTER_LOCK | CEF_PERMISSION_TYPE_KEYBOARD_LOCK;
+  const bool allows_only_supported_permissions =
+      requested_permissions != CEF_PERMISSION_TYPE_NONE &&
+      (requested_permissions & ~allowed_permissions) == 0;
+  const cef_permission_request_result_t result =
+      allows_only_supported_permissions ? CEF_PERMISSION_RESULT_ACCEPT
+                                        : CEF_PERMISSION_RESULT_DENY;
+  LOG(INFO) << "Permission prompt tab=" << tab_id_ << " prompt_id=" << prompt_id
+            << " origin=" << requesting_origin.ToString()
+            << " requested_permissions=" << requested_permissions
+            << " result=" << result;
+  callback->Continue(result);
+  return true;
 }
 
 bool TabClientHandler::OnBeforeBrowse(CefRefPtr<CefBrowser> browser,
@@ -999,6 +1061,10 @@ void TabClientHandler::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
 
 - (void)loadUrl:(NSString*)url forTab:(NSString*)tabId {
   _impl->LoadUrl(tabId, url);
+}
+
+- (void)setFocus:(BOOL)focused forTab:(NSString*)tabId {
+  _impl->SetFocus(tabId, focused);
 }
 
 - (void)updateSettings:(NSDictionary*)settings {
