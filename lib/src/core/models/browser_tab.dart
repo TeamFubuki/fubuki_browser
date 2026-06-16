@@ -9,6 +9,8 @@ class BrowserTab {
     required this.isLoading,
     required this.progress,
     required this.showNewTabPage,
+    required this.canGoBack,
+    required this.canGoForward,
     this.errorText,
     this.failedUrl,
     this.errorCode,
@@ -21,6 +23,8 @@ class BrowserTab {
   final bool isLoading;
   final double progress;
   final bool showNewTabPage;
+  final bool canGoBack;
+  final bool canGoForward;
   final String? errorText;
   final String? failedUrl;
   final int? errorCode;
@@ -34,6 +38,8 @@ class BrowserTab {
       isLoading: false,
       progress: 0,
       showNewTabPage: homepage == null || homepage.isEmpty,
+      canGoBack: false,
+      canGoForward: false,
       errorText: null,
       failedUrl: null,
       errorCode: null,
@@ -47,6 +53,8 @@ class BrowserTab {
     bool? isLoading,
     double? progress,
     bool? showNewTabPage,
+    bool? canGoBack,
+    bool? canGoForward,
     Object? errorText = _sentinel,
     Object? failedUrl = _sentinel,
     Object? errorCode = _sentinel,
@@ -59,6 +67,8 @@ class BrowserTab {
       isLoading: isLoading ?? this.isLoading,
       progress: progress ?? this.progress,
       showNewTabPage: showNewTabPage ?? this.showNewTabPage,
+      canGoBack: canGoBack ?? this.canGoBack,
+      canGoForward: canGoForward ?? this.canGoForward,
       errorText: identical(errorText, _sentinel)
           ? this.errorText
           : errorText as String?,

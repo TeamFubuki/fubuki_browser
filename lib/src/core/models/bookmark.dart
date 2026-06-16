@@ -22,6 +22,15 @@ class Bookmark {
     );
   }
 
+  Bookmark copyWith({String? title, String? url}) {
+    return Bookmark(
+      id: id,
+      url: url ?? this.url,
+      title: title ?? this.title,
+      createdAt: createdAt,
+    );
+  }
+
   Map<String, Object?> toMap() {
     return {
       'id': id,

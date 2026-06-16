@@ -57,6 +57,7 @@ bin/
 obj/
 
 # CEF downloaded SDK / runtime
+.cef_build/
 third_party/cef/
 third_party/cef_binary/
 third_party/cef_build/
@@ -121,3 +122,4 @@ secrets/
 tmp/
 temp/
 .cache/
+.localreview/reports/

@@ -555,7 +555,7 @@
 				MACOSX_DEPLOYMENT_TARGET = 12.0;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
-					"$(PROJECT_DIR)/../.cef_build/$(CONFIGURATION)/libcef_dll_wrapper.a",
+					"$(DERIVED_FILE_DIR)/cef_build/$(CONFIGURATION)/libcef_dll_wrapper.a",
 					"$(PROJECT_DIR)/../third_party/cef/macos_arm64/Release/Chromium\\ Embedded\\ Framework.framework/Chromium\\ Embedded\\ Framework",
 				);
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -706,7 +706,7 @@
 				MACOSX_DEPLOYMENT_TARGET = 12.0;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
-					"$(PROJECT_DIR)/../.cef_build/$(CONFIGURATION)/libcef_dll_wrapper.a",
+					"$(DERIVED_FILE_DIR)/cef_build/$(CONFIGURATION)/libcef_dll_wrapper.a",
 					"$(PROJECT_DIR)/../third_party/cef/macos_arm64/Release/Chromium\\ Embedded\\ Framework.framework/Chromium\\ Embedded\\ Framework",
 				);
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -743,7 +743,7 @@
 				MACOSX_DEPLOYMENT_TARGET = 12.0;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
-					"$(PROJECT_DIR)/../.cef_build/$(CONFIGURATION)/libcef_dll_wrapper.a",
+					"$(DERIVED_FILE_DIR)/cef_build/$(CONFIGURATION)/libcef_dll_wrapper.a",
 					"$(PROJECT_DIR)/../third_party/cef/macos_arm64/Release/Chromium\\ Embedded\\ Framework.framework/Chromium\\ Embedded\\ Framework",
 				);
 				PROVISIONING_PROFILE_SPECIFIER = "";

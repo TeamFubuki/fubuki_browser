@@ -186,6 +186,9 @@ class _FakeWebEngineAdapter implements WebEngineAdapter {
       <String, StreamController<WebEngineEvent>>{};
 
   @override
+  WebEngineCapabilities get capabilities => const WebEngineCapabilities();
+
+  @override
   Future<void> createTab(String tabId) async {
     _controllers.putIfAbsent(
       tabId,
@@ -234,7 +237,10 @@ class _FakeWebEngineAdapter implements WebEngineAdapter {
   Future<void> stop(String tabId) async {}
 
   @override
-  Future<void> chooseDownloadPath(String tabId) async {}
+  Future<String?> pickDownloadDirectory() async => null;
+
+  @override
+  Future<void> revealDownloadInFolder(String path) async {}
 
   @override
   void updateSettings(AppSettings settings) {}

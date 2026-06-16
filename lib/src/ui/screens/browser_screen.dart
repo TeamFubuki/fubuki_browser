@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/browser_controller.dart';
 import '../../core/models/app_settings.dart';
+import '../../core/models/browser_download.dart';
 import '../../core/models/browser_tab.dart';
 import '../localization/app_localizations.dart';
 import 'settings_screen.dart';
@@ -303,6 +304,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
                   child: BrowserToolbar(
                     addressController: _addressController,
                     addressFocusNode: _addressFocusNode,
+                    canGoBack: controller.activeTab?.canGoBack ?? false,
+                    canGoForward: controller.activeTab?.canGoForward ?? false,
                     onSubmit: (value) {
                       controller.submitAddress(value);
                     },
@@ -342,6 +345,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
               tabs: controller.tabs,
               activeTabId: controller.activeTabId,
               settings: settings,
+              activeDownloads: controller.activeDownloads,
+              canRevealDownloadInFolder: controller.canRevealDownloadInFolder,
               controller: controller,
             ),
           ),
@@ -378,6 +383,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
               child: BrowserToolbar(
                 addressController: _addressController,
                 addressFocusNode: _addressFocusNode,
+                canGoBack: controller.activeTab?.canGoBack ?? false,
+                canGoForward: controller.activeTab?.canGoForward ?? false,
                 onSubmit: (value) {
                   controller.submitAddress(value);
                 },
@@ -440,6 +447,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
                           tabs: controller.tabs,
                           activeTabId: controller.activeTabId,
                           settings: settings,
+                          activeDownloads: controller.activeDownloads,
+                          canRevealDownloadInFolder:
+                              controller.canRevealDownloadInFolder,
                           controller: controller,
                         ),
                       ),
@@ -469,12 +479,16 @@ class _BrowserSurface extends StatelessWidget {
     required this.tabs,
     required this.activeTabId,
     required this.settings,
+    required this.activeDownloads,
+    required this.canRevealDownloadInFolder,
     required this.controller,
   });
 
   final List<BrowserTab> tabs;
   final String? activeTabId;
   final AppSettings settings;
+  final List<BrowserDownload> activeDownloads;
+  final bool canRevealDownloadInFolder;
   final BrowserController controller;
 
   @override
@@ -483,7 +497,15 @@ class _BrowserSurface extends StatelessWidget {
       tabs: tabs,
       activeTabId: activeTabId,
       settings: settings,
+      activeDownloads: activeDownloads,
+      canRevealDownloadInFolder: canRevealDownloadInFolder,
       onSearch: controller.submitAddress,
+      onReload: controller.reload,
+      onHome: controller.openSettingsHome,
+      onRevealDownloadInFolder: controller.revealDownloadInFolder,
+      onDismissDownload: controller.dismissDownload,
+      history: controller.history,
+      bookmarks: controller.bookmarks,
       engineViewBuilder: controller.buildEngineView,
     );
   }

@@ -35,6 +35,9 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
   String? _windowsUserDataFolder;
 
   @override
+  WebEngineCapabilities get capabilities => const WebEngineCapabilities();
+
+  @override
   Future<void> createTab(String tabId) async {
     _controllers.putIfAbsent(
       tabId,
@@ -77,6 +80,16 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
     );
     _emit(tabId, PageMetadataChangedEvent(title: url, url: url));
     _emit(tabId, const LoadStateChangedEvent(isLoading: true, progress: 0));
+    _emit(
+      tabId,
+      NavigationStateChangedEvent(
+        canGoBack: _tabStates[tabId]?.canGoBack,
+        canGoForward: _tabStates[tabId]?.canGoForward,
+        url: url,
+        isLoading: true,
+        progress: 0,
+      ),
+    );
 
     try {
       session.launch(url);
@@ -98,6 +111,16 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
         ),
       );
       _emit(tabId, const LoadStateChangedEvent(isLoading: false, progress: 1));
+      _emit(
+        tabId,
+        NavigationStateChangedEvent(
+          canGoBack: null,
+          canGoForward: null,
+          url: url,
+          isLoading: false,
+          progress: 1,
+        ),
+      );
     }
   }
 
@@ -142,7 +165,18 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
   }
 
   @override
-  Future<void> chooseDownloadPath(String tabId) async {}
+  Future<String?> pickDownloadDirectory() async {
+    throw UnsupportedError(
+      'Desktop webview windows do not support choosing a download directory.',
+    );
+  }
+
+  @override
+  Future<void> revealDownloadInFolder(String path) async {
+    throw UnsupportedError(
+      'Desktop webview windows do not support revealing downloads in folder.',
+    );
+  }
 
   @override
   void updateSettings(AppSettings settings) {}
@@ -331,6 +365,29 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
   }
 
   void _attachListeners(String tabId, Webview webview) {
+    webview.setOnHistoryChangedCallback((canGoBack, canGoForward) {
+      final state = _tabStates[tabId];
+      _updateState(
+        tabId,
+        headline: state?.headline ?? 'Page loaded.',
+        detail: state?.detail ?? '',
+        currentUrl: state?.currentUrl,
+        isLoading: state?.isLoading ?? false,
+        isError: state?.isError ?? false,
+        canGoBack: canGoBack,
+        canGoForward: canGoForward,
+      );
+      _emit(
+        tabId,
+        NavigationStateChangedEvent(
+          canGoBack: canGoBack,
+          canGoForward: canGoForward,
+          url: state?.currentUrl,
+          isLoading: state?.isLoading,
+        ),
+      );
+    });
+
     webview.setOnUrlRequestCallback((url) {
       if (!isAllowedDesktopWebviewNavigationUrl(url)) {
         _blockNavigation(tabId, url);
@@ -347,6 +404,15 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
       );
       _emit(tabId, PageMetadataChangedEvent(title: url, url: url));
       _emit(tabId, const LoadStateChangedEvent(isLoading: true));
+      _emit(
+        tabId,
+        NavigationStateChangedEvent(
+          canGoBack: _tabStates[tabId]?.canGoBack,
+          canGoForward: _tabStates[tabId]?.canGoForward,
+          url: url,
+          isLoading: true,
+        ),
+      );
       return true;
     });
 
@@ -362,6 +428,15 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
       _emit(
         tabId,
         LoadStateChangedEvent(
+          isLoading: isLoading,
+          progress: isLoading ? null : 1,
+        ),
+      );
+      _emit(
+        tabId,
+        NavigationStateChangedEvent(
+          canGoBack: _tabStates[tabId]?.canGoBack,
+          canGoForward: _tabStates[tabId]?.canGoForward,
           isLoading: isLoading,
           progress: isLoading ? null : 1,
         ),
@@ -391,6 +466,15 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
       isError: false,
     );
     _emit(tabId, const LoadStateChangedEvent(isLoading: false, progress: 1));
+    _emit(
+      tabId,
+      const NavigationStateChangedEvent(
+        canGoBack: null,
+        canGoForward: null,
+        isLoading: false,
+        progress: 1,
+      ),
+    );
   }
 
   Future<CreateConfiguration> _createConfiguration() async {
@@ -430,6 +514,15 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
           tabId,
           const LoadStateChangedEvent(isLoading: false, progress: 1),
         );
+        _emit(
+          tabId,
+          const NavigationStateChangedEvent(
+            canGoBack: null,
+            canGoForward: null,
+            isLoading: false,
+            progress: 1,
+          ),
+        );
       }
       return isAvailable;
     } on PlatformException catch (error) {
@@ -447,6 +540,15 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
         ),
       );
       _emit(tabId, const LoadStateChangedEvent(isLoading: false, progress: 1));
+      _emit(
+        tabId,
+        const NavigationStateChangedEvent(
+          canGoBack: null,
+          canGoForward: null,
+          isLoading: false,
+          progress: 1,
+        ),
+      );
       return false;
     }
   }
@@ -474,6 +576,8 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
     String? currentUrl,
     bool isLoading = false,
     bool isError = false,
+    bool? canGoBack,
+    bool? canGoForward,
   }) {
     _tabStates[tabId] = _WindowTabState(
       headline: headline,
@@ -481,6 +585,8 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
       currentUrl: currentUrl ?? _tabStates[tabId]?.currentUrl ?? '',
       isLoading: isLoading,
       isError: isError,
+      canGoBack: canGoBack ?? _tabStates[tabId]?.canGoBack,
+      canGoForward: canGoForward ?? _tabStates[tabId]?.canGoForward,
     );
   }
 
@@ -505,6 +611,8 @@ class _WindowTabState {
     this.currentUrl = '',
     this.isLoading = false,
     this.isError = false,
+    this.canGoBack,
+    this.canGoForward,
   });
 
   final String headline;
@@ -512,4 +620,6 @@ class _WindowTabState {
   final String currentUrl;
   final bool isLoading;
   final bool isError;
+  final bool? canGoBack;
+  final bool? canGoForward;
 }

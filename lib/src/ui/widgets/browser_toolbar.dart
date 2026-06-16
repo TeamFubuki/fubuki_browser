@@ -13,6 +13,8 @@ class BrowserToolbar extends StatefulWidget {
     required this.onReload,
     required this.onToggleBookmark,
     required this.onOpenMenu,
+    this.canGoBack = false,
+    this.canGoForward = false,
     required this.isBookmarked,
   });
 
@@ -24,6 +26,8 @@ class BrowserToolbar extends StatefulWidget {
   final VoidCallback onReload;
   final VoidCallback? onToggleBookmark;
   final VoidCallback onOpenMenu;
+  final bool canGoBack;
+  final bool canGoForward;
   final bool isBookmarked;
 
   @override
@@ -84,8 +88,8 @@ class _BrowserToolbarState extends State<BrowserToolbar> {
           addressController: widget.addressController,
           addressFocusNode: widget.addressFocusNode,
           onSubmit: widget.onSubmit,
-          onBack: widget.onBack,
-          onForward: widget.onForward,
+          onBack: widget.canGoBack ? widget.onBack : null,
+          onForward: widget.canGoForward ? widget.onForward : null,
           onReload: widget.onReload,
           onToggleBookmark: widget.onToggleBookmark,
           onOpenMenu: widget.onOpenMenu,
@@ -126,8 +130,8 @@ class _ToolbarRow extends StatelessWidget {
   final TextEditingController addressController;
   final FocusNode addressFocusNode;
   final ValueChanged<String> onSubmit;
-  final VoidCallback onBack;
-  final VoidCallback onForward;
+  final VoidCallback? onBack;
+  final VoidCallback? onForward;
   final VoidCallback onReload;
   final VoidCallback? onToggleBookmark;
   final VoidCallback onOpenMenu;

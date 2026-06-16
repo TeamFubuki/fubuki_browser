@@ -2,7 +2,8 @@
 set -euo pipefail
 
 CEF_ROOT="${PROJECT_DIR}/../third_party/cef/macos_arm64"
-BUILD_ROOT="${PROJECT_DIR}/../.cef_build/${CONFIGURATION}"
+CEF_BUILD_BASE="${DERIVED_FILE_DIR:-${TMPDIR:-/tmp}}"
+BUILD_ROOT="${CEF_BUILD_BASE}/cef_build/${CONFIGURATION}"
 OBJ_ROOT="${BUILD_ROOT}/obj"
 OUTPUT_LIB="${BUILD_ROOT}/libcef_dll_wrapper.a"
 

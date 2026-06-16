@@ -195,6 +195,9 @@ class _BlockingWebEngineAdapter implements WebEngineAdapter {
   int closeCalls = 0;
 
   @override
+  WebEngineCapabilities get capabilities => const WebEngineCapabilities();
+
+  @override
   Future<void> createTab(String tabId) async {
     _controllers.putIfAbsent(
       tabId,
@@ -226,7 +229,7 @@ class _BlockingWebEngineAdapter implements WebEngineAdapter {
   }
 
   @override
-  Future<void> chooseDownloadPath(String tabId) async {}
+  Future<String?> pickDownloadDirectory() async => null;
 
   @override
   Future<void> goBack(String tabId) async {}
@@ -236,6 +239,9 @@ class _BlockingWebEngineAdapter implements WebEngineAdapter {
 
   @override
   Future<void> loadUrl(String tabId, String url) async {}
+
+  @override
+  Future<void> revealDownloadInFolder(String path) async {}
 
   @override
   Future<void> openDevTools(String tabId) async {}

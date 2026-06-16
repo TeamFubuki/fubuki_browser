@@ -3,6 +3,11 @@ import 'package:flutter/material.dart';
 import '../../core/models/app_settings.dart';
 
 class AppTheme {
+  static const double controlRadius = 16;
+  static const double compactRadius = 12;
+  static const double panelRadius = 24;
+  static const double pillRadius = 999;
+
   static ThemeData resolve({
     required AppThemeStyle style,
     required UiFontFamily fontFamily,
@@ -98,7 +103,7 @@ class AppTheme {
         ),
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(panelRadius),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -107,8 +112,41 @@ class AppTheme {
           alpha: 0.94,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(controlRadius),
           borderSide: BorderSide.none,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(controlRadius),
+          borderSide: BorderSide(
+            color: scheme.outlineVariant.withValues(alpha: 0.6),
+          ),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(controlRadius),
+          borderSide: BorderSide(color: scheme.primary, width: 1.4),
+        ),
+      ),
+      dropdownMenuTheme: DropdownMenuThemeData(
+        menuStyle: MenuStyle(
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(controlRadius),
+            ),
+          ),
+        ),
+      ),
+      menuTheme: MenuThemeData(
+        style: MenuStyle(
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(controlRadius),
+            ),
+          ),
+        ),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(controlRadius),
         ),
       ),
       chipTheme: ChipThemeData(
@@ -117,13 +155,13 @@ class AppTheme {
         ),
         side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.42)),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: BorderRadius.circular(pillRadius),
         ),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: surface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(panelRadius),
         ),
       ),
       dividerTheme: DividerThemeData(
