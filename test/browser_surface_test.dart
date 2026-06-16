@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fubuki_browser/src/core/models/app_settings.dart';
 import 'package:fubuki_browser/src/core/models/browser_download.dart';
 import 'package:fubuki_browser/src/core/models/browser_tab.dart';
+import 'package:fubuki_browser/src/ui/localization/app_localizations.dart';
 import 'package:fubuki_browser/src/ui/widgets/browser_surface.dart';
 
 void main() {
@@ -192,6 +193,53 @@ void main() {
       expect(find.text('archive.zip'), findsOneWidget);
       expect(find.text('512 B / 1.0 KB'), findsOneWidget);
       expect(find.byIcon(Icons.downloading_rounded), findsOneWidget);
+    });
+
+    testWidgets(
+        'shows an unsupported message when reveal in folder is unavailable', (
+      WidgetTester tester,
+    ) async {
+      final tab =
+          BrowserTab.create(homepage: 'https://download.example').copyWith(
+        showNewTabPage: false,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: BrowserSurface(
+              tabs: [tab],
+              activeTabId: tab.id,
+              settings: AppSettings.defaults(),
+              activeDownloads: const [
+                BrowserDownload(
+                  id: 2,
+                  fileName: 'archive.zip',
+                  status: BrowserDownloadStatus.completed,
+                  fullPath: '/tmp/archive.zip',
+                ),
+              ],
+              canRevealDownloadInFolder: false,
+              onSearch: (_) {},
+              onReload: () {},
+              onHome: () {},
+              onRevealDownloadInFolder: (_) async => null,
+              onDismissDownload: (_) {},
+              history: const [],
+              bookmarks: const [],
+              engineViewBuilder: (_) => const SizedBox.shrink(),
+            ),
+          ),
+        ),
+      );
+
+      expect(
+        find.text(
+          AppLocalizations(const Locale('en')).downloadOpenFolderUnsupported,
+        ),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.folder_open_rounded), findsNothing);
     });
   });
 }

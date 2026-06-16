@@ -83,8 +83,8 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
     _emit(
       tabId,
       NavigationStateChangedEvent(
-        canGoBack: _tabStates[tabId]?.canGoBack ?? false,
-        canGoForward: _tabStates[tabId]?.canGoForward ?? false,
+        canGoBack: _tabStates[tabId]?.canGoBack,
+        canGoForward: _tabStates[tabId]?.canGoForward,
         url: url,
         isLoading: true,
         progress: 0,
@@ -114,8 +114,8 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
       _emit(
         tabId,
         NavigationStateChangedEvent(
-          canGoBack: false,
-          canGoForward: false,
+          canGoBack: null,
+          canGoForward: null,
           url: url,
           isLoading: false,
           progress: 1,
@@ -165,10 +165,18 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
   }
 
   @override
-  Future<String?> pickDownloadDirectory() async => null;
+  Future<String?> pickDownloadDirectory() async {
+    throw UnsupportedError(
+      'Desktop webview windows do not support choosing a download directory.',
+    );
+  }
 
   @override
-  Future<void> revealDownloadInFolder(String path) async {}
+  Future<void> revealDownloadInFolder(String path) async {
+    throw UnsupportedError(
+      'Desktop webview windows do not support revealing downloads in folder.',
+    );
+  }
 
   @override
   void updateSettings(AppSettings settings) {}
@@ -461,8 +469,8 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
     _emit(
       tabId,
       const NavigationStateChangedEvent(
-        canGoBack: false,
-        canGoForward: false,
+        canGoBack: null,
+        canGoForward: null,
         isLoading: false,
         progress: 1,
       ),
@@ -509,8 +517,8 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
         _emit(
           tabId,
           const NavigationStateChangedEvent(
-            canGoBack: false,
-            canGoForward: false,
+            canGoBack: null,
+            canGoForward: null,
             isLoading: false,
             progress: 1,
           ),
@@ -535,8 +543,8 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
       _emit(
         tabId,
         const NavigationStateChangedEvent(
-          canGoBack: false,
-          canGoForward: false,
+          canGoBack: null,
+          canGoForward: null,
           isLoading: false,
           progress: 1,
         ),
@@ -577,8 +585,8 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
       currentUrl: currentUrl ?? _tabStates[tabId]?.currentUrl ?? '',
       isLoading: isLoading,
       isError: isError,
-      canGoBack: canGoBack ?? _tabStates[tabId]?.canGoBack ?? false,
-      canGoForward: canGoForward ?? _tabStates[tabId]?.canGoForward ?? false,
+      canGoBack: canGoBack ?? _tabStates[tabId]?.canGoBack,
+      canGoForward: canGoForward ?? _tabStates[tabId]?.canGoForward,
     );
   }
 
@@ -603,8 +611,8 @@ class _WindowTabState {
     this.currentUrl = '',
     this.isLoading = false,
     this.isError = false,
-    this.canGoBack = false,
-    this.canGoForward = false,
+    this.canGoBack,
+    this.canGoForward,
   });
 
   final String headline;
@@ -612,6 +620,6 @@ class _WindowTabState {
   final String currentUrl;
   final bool isLoading;
   final bool isError;
-  final bool canGoBack;
-  final bool canGoForward;
+  final bool? canGoBack;
+  final bool? canGoForward;
 }

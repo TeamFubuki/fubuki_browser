@@ -19,6 +19,7 @@ class BrowserSurface extends StatelessWidget {
     required this.activeTabId,
     required this.settings,
     required this.activeDownloads,
+    this.canRevealDownloadInFolder = true,
     required this.onSearch,
     required this.onReload,
     required this.onHome,
@@ -33,6 +34,7 @@ class BrowserSurface extends StatelessWidget {
   final String? activeTabId;
   final AppSettings settings;
   final List<BrowserDownload> activeDownloads;
+  final bool canRevealDownloadInFolder;
   final ValueChanged<String> onSearch;
   final VoidCallback onReload;
   final VoidCallback onHome;
@@ -105,6 +107,7 @@ class BrowserSurface extends StatelessWidget {
                         padding: const EdgeInsets.only(top: 8),
                         child: _DownloadStatusCard(
                           download: download,
+                          canRevealDownloadInFolder: canRevealDownloadInFolder,
                           onRevealDownloadInFolder: onRevealDownloadInFolder,
                           onDismiss: () => onDismissDownload(download.id),
                         ),
@@ -122,11 +125,13 @@ class BrowserSurface extends StatelessWidget {
 class _DownloadStatusCard extends StatefulWidget {
   const _DownloadStatusCard({
     required this.download,
+    required this.canRevealDownloadInFolder,
     required this.onRevealDownloadInFolder,
     required this.onDismiss,
   });
 
   final BrowserDownload download;
+  final bool canRevealDownloadInFolder;
   final Future<String?> Function(String path) onRevealDownloadInFolder;
   final VoidCallback onDismiss;
 
@@ -263,16 +268,26 @@ class _DownloadStatusCardState extends State<_DownloadStatusCard>
               ),
               if (canReveal) ...[
                 const SizedBox(height: 12),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    onPressed: () {
-                      unawaited(_revealDownload(context, download.fullPath!));
-                    },
-                    icon: const Icon(Icons.folder_open_rounded),
-                    label: Text(l10n.openDownloadFolder),
+                if (widget.canRevealDownloadInFolder)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: () {
+                        unawaited(
+                          _revealDownload(context, download.fullPath!),
+                        );
+                      },
+                      icon: const Icon(Icons.folder_open_rounded),
+                      label: Text(l10n.openDownloadFolder),
+                    ),
+                  )
+                else
+                  Text(
+                    l10n.downloadOpenFolderUnsupported,
+                    style: theme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
                   ),
-                ),
               ],
             ],
           ),
