@@ -11,7 +11,12 @@ import '../localization/app_localizations.dart';
 import '../theme/app_theme.dart';
 
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({
+    super.key,
+    this.showHero = true,
+  });
+
+  final bool showHero;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -702,6 +707,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     BrowserShortcutAction action,
   ) {
     return switch (action) {
+      BrowserShortcutAction.openCommandBar =>
+        l10n.isJapanese ? 'Command Bar を開く' : 'Open command bar',
       BrowserShortcutAction.newTab =>
         l10n.isJapanese ? '新しいタブを開く' : 'Open new tab',
       BrowserShortcutAction.closeTab =>

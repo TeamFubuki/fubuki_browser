@@ -334,16 +334,20 @@
 		};
 		A10000082000000000000008 /* Build CEF Wrapper */ = {
 			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
 			files = (
 			);
 			inputFileListPaths = (
 			);
 			inputPaths = (
+				"$(PROJECT_DIR)/build_cef_wrapper.sh",
+				"$(PROJECT_DIR)/../third_party/cef/macos_arm64/libcef_dll",
 			);
 			outputFileListPaths = (
 			);
 			outputPaths = (
+				"$(DERIVED_FILE_DIR)/cef_build/$(CONFIGURATION)/libcef_dll_wrapper.a",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
@@ -351,16 +355,27 @@
 		};
 		A10000072000000000000007 /* Bundle CEF */ = {
 			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
 			files = (
 			);
 			inputFileListPaths = (
 			);
 			inputPaths = (
+				"$(PROJECT_DIR)/bundle_cef.sh",
+				"$(PROJECT_DIR)/Runner/CefProcessHelperMain.mm",
+				"$(PROJECT_DIR)/../third_party/cef/macos_arm64/Release/Chromium Embedded Framework.framework",
+				"$(DERIVED_FILE_DIR)/cef_build/$(CONFIGURATION)/libcef_dll_wrapper.a",
 			);
 			outputFileListPaths = (
 			);
 			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Frameworks/Chromium Embedded Framework.framework/Chromium Embedded Framework",
+				"$(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Frameworks/$(PRODUCT_NAME) Helper.app/Contents/MacOS/$(PRODUCT_NAME) Helper",
+				"$(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Frameworks/$(PRODUCT_NAME) Helper (Alerts).app/Contents/MacOS/$(PRODUCT_NAME) Helper (Alerts)",
+				"$(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Frameworks/$(PRODUCT_NAME) Helper (GPU).app/Contents/MacOS/$(PRODUCT_NAME) Helper (GPU)",
+				"$(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Frameworks/$(PRODUCT_NAME) Helper (Plugin).app/Contents/MacOS/$(PRODUCT_NAME) Helper (Plugin)",
+				"$(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Frameworks/$(PRODUCT_NAME) Helper (Renderer).app/Contents/MacOS/$(PRODUCT_NAME) Helper (Renderer)",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;

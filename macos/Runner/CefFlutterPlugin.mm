@@ -266,7 +266,7 @@ NSString* UniqueDownloadPathForDirectory(NSString* directory_path, NSString* sug
   return candidate;
 }
 
-NSString* DefaultDownloadPath(NSString* suggested_name) {
+static NSString* DefaultDownloadPath(NSString* suggested_name) {
   return UniqueDownloadPathForDirectory(DefaultDownloadDirectoryPath(), suggested_name);
 }
 

@@ -1,0 +1,475 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+enum FubukiCommandBarEntryType {
+  command,
+  tab,
+  bookmark,
+  history,
+  url,
+  search,
+}
+
+class FubukiCommandBarEntry {
+  const FubukiCommandBarEntry({
+    required this.id,
+    required this.title,
+    required this.type,
+    required this.icon,
+    this.subtitle,
+  });
+
+  final String id;
+  final String title;
+  final String? subtitle;
+  final FubukiCommandBarEntryType type;
+  final IconData icon;
+}
+
+class FubukiCommandBar extends StatefulWidget {
+  const FubukiCommandBar({
+    super.key,
+    required this.title,
+    required this.hintText,
+    required this.emptyText,
+    required this.executionErrorText,
+    required this.entriesBuilder,
+    required this.entryTypeLabelBuilder,
+    required this.onExecute,
+    required this.onClose,
+  });
+
+  final String title;
+  final String hintText;
+  final String emptyText;
+  final String executionErrorText;
+  final List<FubukiCommandBarEntry> Function(String query) entriesBuilder;
+  final String Function(FubukiCommandBarEntryType type) entryTypeLabelBuilder;
+  final Future<void> Function(FubukiCommandBarEntry entry) onExecute;
+  final VoidCallback onClose;
+
+  @override
+  State<FubukiCommandBar> createState() => _FubukiCommandBarState();
+}
+
+class _FubukiCommandBarState extends State<FubukiCommandBar> {
+  final TextEditingController _queryController = TextEditingController();
+  final FocusNode _queryFocusNode = FocusNode(debugLabel: 'command-bar-query');
+  final ScrollController _resultsScrollController = ScrollController();
+  final Map<String, GlobalKey> _entryKeys = <String, GlobalKey>{};
+  bool _isExecuting = false;
+  String? _errorText;
+
+  @override
+  void initState() {
+    super.initState();
+    _queryController.addListener(_handleQueryChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      _queryFocusNode.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _queryController.removeListener(_handleQueryChanged);
+    _queryController.dispose();
+    _queryFocusNode.dispose();
+    _resultsScrollController.dispose();
+    super.dispose();
+  }
+
+  int _selectedIndex = 0;
+
+  void _handleQueryChanged() {
+    setState(() {
+      _selectedIndex = 0;
+      _errorText = null;
+    });
+    _scheduleEnsureSelectedVisible();
+  }
+
+  bool get _isComposing {
+    final composing = _queryController.value.composing;
+    return composing.isValid && !composing.isCollapsed;
+  }
+
+  Future<void> _executeEntry(FubukiCommandBarEntry entry) async {
+    if (_isExecuting) {
+      return;
+    }
+    setState(() {
+      _isExecuting = true;
+      _errorText = null;
+    });
+    try {
+      await widget.onExecute(entry);
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _errorText = widget.executionErrorText;
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isExecuting = false;
+        });
+      }
+    }
+  }
+
+  void _updateSelectedIndex(int nextIndex) {
+    setState(() {
+      _selectedIndex = nextIndex;
+    });
+    _scheduleEnsureSelectedVisible();
+  }
+
+  void _scheduleEnsureSelectedVisible() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      final entries = widget.entriesBuilder(_queryController.text.trim());
+      if (entries.isEmpty ||
+          _selectedIndex < 0 ||
+          _selectedIndex >= entries.length) {
+        return;
+      }
+      final key = _entryKeys[entries[_selectedIndex].id];
+      final context = key?.currentContext;
+      if (context == null) {
+        return;
+      }
+      Scrollable.ensureVisible(
+        context,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        duration: const Duration(milliseconds: 120),
+        curve: Curves.easeOut,
+      );
+    });
+  }
+
+  KeyEventResult _handleKeyEvent(
+    KeyEvent event,
+    List<FubukiCommandBarEntry> entries,
+  ) {
+    if (event is! KeyDownEvent) {
+      return KeyEventResult.ignored;
+    }
+
+    if (event.logicalKey == LogicalKeyboardKey.escape) {
+      widget.onClose();
+      return KeyEventResult.handled;
+    }
+
+    if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+      if (entries.isEmpty) {
+        return KeyEventResult.handled;
+      }
+      _updateSelectedIndex((_selectedIndex + 1) % entries.length);
+      return KeyEventResult.handled;
+    }
+
+    if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
+      if (entries.isEmpty) {
+        return KeyEventResult.handled;
+      }
+      _updateSelectedIndex(
+          (_selectedIndex - 1 + entries.length) % entries.length);
+      return KeyEventResult.handled;
+    }
+
+    if (event.logicalKey == LogicalKeyboardKey.enter ||
+        event.logicalKey == LogicalKeyboardKey.numpadEnter) {
+      if (entries.isEmpty || _isComposing) {
+        return KeyEventResult.handled;
+      }
+      unawaited(_executeEntry(entries[_selectedIndex]));
+      return KeyEventResult.handled;
+    }
+
+    return KeyEventResult.ignored;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final entries = widget.entriesBuilder(_queryController.text.trim());
+    if (_selectedIndex >= entries.length && entries.isNotEmpty) {
+      _selectedIndex = entries.length - 1;
+    }
+
+    return Focus(
+      onKeyEvent: (_, event) => _handleKeyEvent(event, entries),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          maxWidth: 760,
+          minWidth: 320,
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: colorScheme.surface.withValues(alpha: 0.98),
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(
+                color: colorScheme.outlineVariant.withValues(alpha: 0.82),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.14),
+                  blurRadius: 28,
+                  offset: const Offset(0, 14),
+                ),
+              ],
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.search_rounded,
+                        color: colorScheme.primary,
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        widget.title,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: colorScheme.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: colorScheme.outlineVariant.withValues(
+                          alpha: 0.74,
+                        ),
+                      ),
+                    ),
+                    child: TextField(
+                      controller: _queryController,
+                      focusNode: _queryFocusNode,
+                      autofocus: true,
+                      decoration: InputDecoration(
+                        hintText: widget.hintText,
+                        border: InputBorder.none,
+                        suffixIcon: _isExecuting
+                            ? Padding(
+                                padding: const EdgeInsets.all(14),
+                                child: SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: colorScheme.primary,
+                                  ),
+                                ),
+                              )
+                            : null,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 18,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (_errorText != null) ...[
+                    const SizedBox(height: 10),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        _errorText!,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.error,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 360),
+                    child: entries.isEmpty
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 28),
+                              child: Text(
+                                widget.emptyText,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          )
+                        : ListView.builder(
+                            controller: _resultsScrollController,
+                            padding: EdgeInsets.zero,
+                            shrinkWrap: true,
+                            itemCount: entries.length,
+                            itemBuilder: (context, index) {
+                              final entry = entries[index];
+                              final selected = index == _selectedIndex;
+                              final entryKey = _entryKeys.putIfAbsent(
+                                entry.id,
+                                GlobalKey.new,
+                              );
+                              return _CommandBarListTile(
+                                key: entryKey,
+                                entry: entry,
+                                selected: selected,
+                                typeLabel:
+                                    widget.entryTypeLabelBuilder(entry.type),
+                                onHover: () => _updateSelectedIndex(index),
+                                onTap: () => unawaited(_executeEntry(entry)),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CommandBarListTile extends StatelessWidget {
+  const _CommandBarListTile({
+    super.key,
+    required this.entry,
+    required this.selected,
+    required this.typeLabel,
+    required this.onHover,
+    required this.onTap,
+  });
+
+  final FubukiCommandBarEntry entry;
+  final bool selected;
+  final String typeLabel;
+  final VoidCallback onHover;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => onHover(),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 120),
+            curve: Curves.easeOut,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: selected
+                  ? colorScheme.primaryContainer.withValues(alpha: 0.88)
+                  : colorScheme.surfaceContainerLow.withValues(alpha: 0.38),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: selected
+                    ? colorScheme.primary.withValues(alpha: 0.34)
+                    : colorScheme.outlineVariant.withValues(alpha: 0.36),
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? colorScheme.primary.withValues(alpha: 0.12)
+                        : colorScheme.surface,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    entry.icon,
+                    size: 18,
+                    color: selected
+                        ? colorScheme.primary
+                        : colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        entry.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if (entry.subtitle != null && entry.subtitle!.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(
+                            entry.subtitle!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? colorScheme.surface.withValues(alpha: 0.84)
+                        : colorScheme.surfaceContainerHighest.withValues(
+                            alpha: 0.78,
+                          ),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    child: Text(
+                      typeLabel,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
