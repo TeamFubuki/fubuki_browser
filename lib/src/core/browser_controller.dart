@@ -129,20 +129,14 @@ class BrowserController extends ChangeNotifier {
   }
 
   Future<void> closeTab(String tabId) async {
-    _debugLog(
-      'closeTab requested tab=$tabId active=$_activeTabId count=${_tabs.length}',
-    );
     if (_tabs.length == 1) {
-      _debugLog('closeTab ignored because this is the last tab');
       return;
     }
     final tabIndex = _tabs.indexWhere((tab) => tab.id == tabId);
     if (tabIndex == -1) {
-      _debugLog('closeTab ignored because tab was not found');
       return;
     }
     if (!_closingTabIds.add(tabId)) {
-      _debugLog('closeTab ignored because tab is already closing');
       return;
     }
 
@@ -156,22 +150,18 @@ class BrowserController extends ChangeNotifier {
       }
 
       notifyListeners();
-      _debugLog(
-        'closeTab state updated tab=$tabId nextActive=$_activeTabId count=${_tabs.length}',
-      );
-
       await _subscriptions.remove(tabId)?.cancel();
       _downloadsByTab.remove(tabId);
-      _debugLog('closeTab subscription cancelled tab=$tabId');
-
       await _engineAdapter.closeTab(tabId);
-      _debugLog('closeTab engine close completed tab=$tabId');
     } finally {
       _closingTabIds.remove(tabId);
     }
   }
 
   Future<void> setActiveTab(String tabId) async {
+    if (!_tabs.any((tab) => tab.id == tabId)) {
+      return;
+    }
     _activeTabId = tabId;
     notifyListeners();
   }
@@ -589,9 +579,5 @@ class BrowserController extends ChangeNotifier {
     }
     _engineAdapter.dispose();
     super.dispose();
-  }
-
-  void _debugLog(String message) {
-    debugPrint('[BrowserController] $message');
   }
 }

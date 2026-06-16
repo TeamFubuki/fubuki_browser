@@ -68,6 +68,7 @@ enum UiFontFamily {
 }
 
 enum BrowserShortcutAction {
+  openCommandBar,
   newTab,
   closeTab,
   focusAddressBar,
@@ -165,6 +166,11 @@ class ShortcutCatalog {
     key: LogicalKeyboardKey.keyT,
     useCommandOrControl: true,
   );
+  static const cmdK = ShortcutBinding(
+    id: 'cmd_or_ctrl+k',
+    key: LogicalKeyboardKey.keyK,
+    useCommandOrControl: true,
+  );
   static const cmdN = ShortcutBinding(
     id: 'cmd_or_ctrl+n',
     key: LogicalKeyboardKey.keyN,
@@ -251,6 +257,7 @@ class ShortcutCatalog {
   );
 
   static const Map<String, ShortcutBinding> bindingsById = {
+    'cmd_or_ctrl+k': cmdK,
     'cmd_or_ctrl+t': cmdT,
     'cmd_or_ctrl+n': cmdN,
     'alt+t': altT,
@@ -272,6 +279,7 @@ class ShortcutCatalog {
   };
 
   static const Map<BrowserShortcutAction, List<ShortcutBinding>> options = {
+    BrowserShortcutAction.openCommandBar: [cmdK],
     BrowserShortcutAction.newTab: [cmdT, cmdN, altT],
     BrowserShortcutAction.closeTab: [cmdW, altW],
     BrowserShortcutAction.focusAddressBar: [cmdL, slash],

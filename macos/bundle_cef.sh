@@ -7,7 +7,7 @@ CEF_FRAMEWORK_NAME="Chromium Embedded Framework.framework"
 CEF_SOURCE_FRAMEWORK="${CEF_CONFIG_DIR}/${CEF_FRAMEWORK_NAME}"
 CEF_BUILD_BASE="${DERIVED_FILE_DIR:-${TMPDIR:-/tmp}}"
 CEF_WRAPPER_LIB="${CEF_BUILD_BASE}/cef_build/${CONFIGURATION}/libcef_dll_wrapper.a"
-CEF_SANDBOX_LIB="${CEF_CONFIG_DIR}/libcef_sandbox.a"
+CEF_SANDBOX_LIB="${CEF_SOURCE_FRAMEWORK}/Libraries/libcef_sandbox.dylib"
 APP_FRAMEWORKS_DIR="${TARGET_BUILD_DIR}/${CONTENTS_FOLDER_PATH}/Frameworks"
 APP_RESOURCES_DIR="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}"
 APP_FRAMEWORK_DIR="${APP_FRAMEWORKS_DIR}/${CEF_FRAMEWORK_NAME}"
@@ -69,11 +69,17 @@ create_helper_app() {
   helper_app_dir="${APP_FRAMEWORKS_DIR}/${helper_name}.app"
   helper_exec_dir="${helper_app_dir}/Contents/MacOS"
   helper_frameworks_dir="${helper_app_dir}/Contents/Frameworks"
+  helper_executable="${helper_exec_dir}/${helper_name}"
+  helper_sandbox_lib="${helper_exec_dir}/libcef_sandbox.dylib"
   helper_plist="${helper_app_dir}/Contents/Info.plist"
 
   mkdir -p "${helper_exec_dir}" "${helper_frameworks_dir}"
-  cp "${HELPER_TEMPLATE_EXECUTABLE}" "${helper_exec_dir}/${helper_name}"
+  cp "${HELPER_TEMPLATE_EXECUTABLE}" "${helper_executable}"
+  cp "${CEF_SANDBOX_LIB}" "${helper_sandbox_lib}"
   ln -sfn "../../../${CEF_FRAMEWORK_NAME}" "${helper_frameworks_dir}/${CEF_FRAMEWORK_NAME}"
+  chmod u+w "${helper_executable}" "${helper_sandbox_lib}"
+  install_name_tool -id "@executable_path/libcef_sandbox.dylib" "${helper_sandbox_lib}"
+  install_name_tool -change "./libcef_sandbox.dylib" "@executable_path/libcef_sandbox.dylib" "${helper_executable}"
 
   cat > "${helper_plist}" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
