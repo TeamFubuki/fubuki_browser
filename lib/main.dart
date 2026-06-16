@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:desktop_webview_window/desktop_webview_window.dart';
@@ -33,7 +34,7 @@ Future<void> main(List<String> args) async {
     engineAdapter: engine,
   );
 
-  await controller.initialize();
+  await controller.initializeCore();
 
   runApp(
     MultiProvider(
@@ -43,4 +44,6 @@ Future<void> main(List<String> args) async {
       child: const FubukiApp(),
     ),
   );
+
+  unawaited(controller.initializeRest());
 }

@@ -83,7 +83,7 @@ void main() {
       final harness = await _ControllerHarness.create();
       addTearDown(harness.dispose);
 
-      await harness.controller.initialize();
+      await harness.controller.initializeCore();
       await harness.controller.updateSettings(
         AppSettings.defaults().copyWith(
           searchEngine: SearchEngine.google,

@@ -86,16 +86,10 @@ class BrowserController extends ChangeNotifier {
     return null;
   }
 
-  Future<void> initialize() async {
+  Future<void> initializeCore() async {
     _settings = await _settingsRepository.load();
     final effectiveSettings = _settings ?? AppSettings.defaults();
     _engineAdapter.updateSettings(effectiveSettings);
-    _bookmarks
-      ..clear()
-      ..addAll(await _bookmarkRepository.listAll());
-    _history
-      ..clear()
-      ..addAll(await _historyRepository.listRecent());
 
     if (_tabs.isEmpty) {
       await openNewTab(
@@ -107,6 +101,16 @@ class BrowserController extends ChangeNotifier {
     } else {
       notifyListeners();
     }
+  }
+
+  Future<void> initializeRest() async {
+    _bookmarks
+      ..clear()
+      ..addAll(await _bookmarkRepository.listAll());
+    _history
+      ..clear()
+      ..addAll(await _historyRepository.listRecent());
+    notifyListeners();
   }
 
   Future<void> openNewTab({bool makeActive = true, String? initialUrl}) async {
