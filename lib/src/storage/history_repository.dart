@@ -19,6 +19,20 @@ class HistoryRepository {
     return rows.map(HistoryEntry.fromMap).toList();
   }
 
+  Future<List<HistoryEntry>> search(String query) async {
+    final sanitized = _sanitizeFtsQuery(query);
+    if (sanitized.isEmpty) {
+      return listRecent();
+    }
+    final rows = await _database.database.rawQuery('''
+      SELECT h.* FROM history_entries h
+      JOIN history_entries_fts f ON h.rowid = f.rowid
+      WHERE history_entries_fts MATCH ?
+      ORDER BY h.accessed_at DESC
+    ''', [sanitized]);
+    return rows.map(HistoryEntry.fromMap).toList();
+  }
+
   Future<void> clear() async {
     await _database.database.delete('history_entries');
   }
@@ -29,5 +43,14 @@ class HistoryRepository {
       where: 'id = ?',
       whereArgs: [id],
     );
+  }
+
+  String _sanitizeFtsQuery(String query) {
+    return query
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((term) => term.isNotEmpty)
+        .map((term) => '"$term"*')
+        .join(' ');
   }
 }

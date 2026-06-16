@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/models/address_suggestion.dart';
 import '../localization/app_localizations.dart';
 
 class BrowserToolbar extends StatefulWidget {
@@ -13,6 +14,7 @@ class BrowserToolbar extends StatefulWidget {
     required this.onReload,
     required this.onToggleBookmark,
     required this.onOpenMenu,
+    required this.onSuggestionsRequested,
     this.canGoBack = false,
     this.canGoForward = false,
     required this.isBookmarked,
@@ -26,6 +28,7 @@ class BrowserToolbar extends StatefulWidget {
   final VoidCallback onReload;
   final VoidCallback? onToggleBookmark;
   final VoidCallback onOpenMenu;
+  final Future<List<AddressSuggestion>> Function(String) onSuggestionsRequested;
   final bool canGoBack;
   final bool canGoForward;
   final bool isBookmarked;
@@ -35,6 +38,13 @@ class BrowserToolbar extends StatefulWidget {
 }
 
 class _BrowserToolbarState extends State<BrowserToolbar> {
+  final LayerLink _layerLink = LayerLink();
+  OverlayEntry? _overlayEntry;
+  List<AddressSuggestion> _suggestions = [];
+  bool _isLoadingSuggestions = false;
+  String _lastQuery = '';
+  static const Duration _debounceDelay = Duration(milliseconds: 120);
+
   @override
   void initState() {
     super.initState();
@@ -59,48 +69,112 @@ class _BrowserToolbarState extends State<BrowserToolbar> {
   void dispose() {
     widget.addressController.removeListener(_handleAddressChanged);
     widget.addressFocusNode.removeListener(_handleFocusChanged);
+    _removeOverlay();
     super.dispose();
   }
 
   void _handleAddressChanged() {
     setState(() {});
+    _debounceSuggestions(widget.addressController.text);
   }
 
   void _handleFocusChanged() {
     setState(() {});
+    if (widget.addressFocusNode.hasFocus) {
+      _debounceSuggestions(widget.addressController.text);
+    } else {
+      _removeOverlay();
+    }
+  }
+
+  void _debounceSuggestions(String query) {
+    _lastQuery = query;
+    Future.delayed(_debounceDelay, () {
+      if (_lastQuery == query && mounted) {
+        _fetchSuggestions(query);
+      }
+    });
+  }
+
+  Future<void> _fetchSuggestions(String query) async {
+    if (_isLoadingSuggestions) return;
+    _isLoadingSuggestions = true;
+    try {
+      final suggestions = await widget.onSuggestionsRequested(query);
+      if (mounted && _lastQuery == query) {
+        setState(() {
+          _suggestions = suggestions;
+        });
+        _showOverlay();
+      }
+    } finally {
+      _isLoadingSuggestions = false;
+    }
+  }
+
+  void _showOverlay() {
+    if (_suggestions.isEmpty || !widget.addressFocusNode.hasFocus) {
+      _removeOverlay();
+      return;
+    }
+    _removeOverlay();
+    _overlayEntry = OverlayEntry(
+      builder: (context) => _SuggestionOverlay(
+        layerLink: _layerLink,
+        suggestions: _suggestions,
+        onSelected: (suggestion) {
+          widget.addressController.text = suggestion.url;
+          widget.addressController.selection = TextSelection.collapsed(
+            offset: suggestion.url.length,
+          );
+          widget.onSubmit(suggestion.url);
+          _removeOverlay();
+          widget.addressFocusNode.unfocus();
+        },
+      ),
+    );
+    Overlay.of(context).insert(_overlayEntry!);
+  }
+
+  void _removeOverlay() {
+    _overlayEntry?.remove();
+    _overlayEntry = null;
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colorScheme = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colorScheme.surface.withValues(alpha: 0.72),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.42),
+    return CompositedTransformTarget(
+      link: _layerLink,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colorScheme.surface.withValues(alpha: 0.72),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.42),
+          ),
         ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-        child: _ToolbarRow(
-          addressController: widget.addressController,
-          addressFocusNode: widget.addressFocusNode,
-          onSubmit: widget.onSubmit,
-          onBack: widget.canGoBack ? widget.onBack : null,
-          onForward: widget.canGoForward ? widget.onForward : null,
-          onReload: widget.onReload,
-          onToggleBookmark: widget.onToggleBookmark,
-          onOpenMenu: widget.onOpenMenu,
-          isBookmarked: widget.isBookmarked,
-          searchOrEnterAddress: l10n.searchOrEnterAddress,
-          backTooltip: l10n.back,
-          forwardTooltip: l10n.forward,
-          reloadTooltip: l10n.reload,
-          addBookmarkTooltip: l10n.addBookmark,
-          removeBookmarkTooltip: l10n.removeBookmark,
-          menuTooltip: l10n.menu,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          child: _ToolbarRow(
+            addressController: widget.addressController,
+            addressFocusNode: widget.addressFocusNode,
+            onSubmit: widget.onSubmit,
+            onBack: widget.canGoBack ? widget.onBack : null,
+            onForward: widget.canGoForward ? widget.onForward : null,
+            onReload: widget.onReload,
+            onToggleBookmark: widget.onToggleBookmark,
+            onOpenMenu: widget.onOpenMenu,
+            isBookmarked: widget.isBookmarked,
+            searchOrEnterAddress: l10n.searchOrEnterAddress,
+            backTooltip: l10n.back,
+            forwardTooltip: l10n.forward,
+            reloadTooltip: l10n.reload,
+            addBookmarkTooltip: l10n.addBookmark,
+            removeBookmarkTooltip: l10n.removeBookmark,
+            menuTooltip: l10n.menu,
+          ),
         ),
       ),
     );
@@ -360,6 +434,129 @@ class _ToolbarButton extends StatelessWidget {
         }),
         overlayColor: WidgetStateProperty.all(
           colorScheme.shadow.withValues(alpha: 0.06),
+        ),
+      ),
+    );
+  }
+}
+
+class _SuggestionOverlay extends StatelessWidget {
+  const _SuggestionOverlay({
+    required this.layerLink,
+    required this.suggestions,
+    required this.onSelected,
+  });
+
+  final LayerLink layerLink;
+  final List<AddressSuggestion> suggestions;
+  final ValueChanged<AddressSuggestion> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return CompositedTransformFollower(
+      link: layerLink,
+      showWhenUnlinked: false,
+      offset: const Offset(0, 56),
+      child: Material(
+        elevation: 8,
+        borderRadius: BorderRadius.circular(12),
+        color: Colors.transparent,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 500, maxHeight: 300),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: colorScheme.surface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: colorScheme.shadow.withValues(alpha: 0.15),
+                  blurRadius: 16,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: ListView.separated(
+              shrinkWrap: true,
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              itemCount: suggestions.length,
+              separatorBuilder: (_, __) => Divider(
+                height: 1,
+                thickness: 0.5,
+                color: colorScheme.outlineVariant.withValues(alpha: 0.3),
+                indent: 48,
+                endIndent: 12,
+              ),
+              itemBuilder: (context, index) {
+                final suggestion = suggestions[index];
+                return _SuggestionTile(
+                  suggestion: suggestion,
+                  onTap: () => onSelected(suggestion),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SuggestionTile extends StatelessWidget {
+  const _SuggestionTile({
+    required this.suggestion,
+    required this.onTap,
+  });
+
+  final AddressSuggestion suggestion;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context).textTheme;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
+          children: [
+            Icon(
+              suggestion.icon,
+              size: 18,
+              color: colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    suggestion.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w500,
+                      color: colorScheme.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    suggestion.url,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

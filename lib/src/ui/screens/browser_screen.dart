@@ -327,6 +327,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
                     onOpenMenu: () {
                       _scaffoldKey.currentState?.openEndDrawer();
                     },
+                    onSuggestionsRequested: controller.getAddressSuggestions,
                   ),
                 ),
               ],
@@ -406,6 +407,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
                 onOpenMenu: () {
                   _scaffoldKey.currentState?.openEndDrawer();
                 },
+                onSuggestionsRequested: controller.getAddressSuggestions,
               ),
             ),
             const SizedBox(height: 8),
