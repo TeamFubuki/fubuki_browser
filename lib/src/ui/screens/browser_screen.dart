@@ -205,7 +205,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
     final colorScheme = Theme.of(context).colorScheme;
     final activeTab = controller.activeTab;
     final settings = controller.settings ?? AppSettings.defaults();
-    if (activeTab != null && _addressController.text != activeTab.url) {
+    if (!_addressFocusNode.hasFocus &&
+        activeTab != null &&
+        _addressController.text != activeTab.url) {
       _addressController.text = activeTab.url;
       _addressController.selection = TextSelection.collapsed(
         offset: _addressController.text.length,

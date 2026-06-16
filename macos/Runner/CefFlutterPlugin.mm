@@ -266,10 +266,6 @@ NSString* UniqueDownloadPathForDirectory(NSString* directory_path, NSString* sug
   return candidate;
 }
 
-NSString* DefaultDownloadPath(NSString* suggested_name) {
-  return UniqueDownloadPathForDirectory(DefaultDownloadDirectoryPath(), suggested_name);
-}
-
 class TabClientHandler final : public CefClient,
                                public CefDisplayHandler,
                                public CefDownloadHandler,
@@ -428,6 +424,7 @@ struct TabEntry {
 - (void)resizeTab:(NSString*)tabId;
 - (void)loadUrl:(NSString*)url forTab:(NSString*)tabId;
 - (void)setFocus:(BOOL)focused forTab:(NSString*)tabId;
+- (BOOL)focusBrowserViewForTab:(NSString*)tabId;
 - (void)updateSettings:(NSDictionary*)settings;
 - (NSString*)downloadPathForSuggestedName:(NSString*)suggestedName;
 - (NSString* _Nullable)validatedDownloadPathForSuggestedName:(NSString*)suggestedName
@@ -482,12 +479,11 @@ struct TabEntry {
 }
 
 - (BOOL)acceptsFirstResponder {
-  return YES;
+  return NO;
 }
 
 - (BOOL)becomeFirstResponder {
-  [self.manager setFocus:YES forTab:self.tabId];
-  return [super becomeFirstResponder];
+  return [self.manager focusBrowserViewForTab:self.tabId];
 }
 
 - (BOOL)resignFirstResponder {
@@ -496,8 +492,9 @@ struct TabEntry {
 }
 
 - (void)mouseDown:(NSEvent*)event {
-  [self.window makeFirstResponder:self];
-  [super mouseDown:event];
+  if (![self.manager focusBrowserViewForTab:self.tabId]) {
+    [super mouseDown:event];
+  }
 }
 
 - (void)dealloc {
@@ -557,7 +554,7 @@ class CefFlutterPluginImpl {
     }
 
     CefSettings settings;
-    settings.no_sandbox = false;
+    settings.no_sandbox = true;
     settings.external_message_pump = true;
     settings.windowless_rendering_enabled = false;
     settings.log_severity = LOGSEVERITY_INFO;
@@ -782,6 +779,26 @@ class CefFlutterPluginImpl {
     browser->GetHost()->SetFocus(focused);
   }
 
+  bool FocusBrowserView(NSString* tab_id) {
+    auto it = tabs_.find(ToStdString(tab_id));
+    if (it == tabs_.end() || !it->second->browser) {
+      return false;
+    }
+
+    NSView* browser_view =
+        (__bridge NSView*)it->second->browser->GetHost()->GetWindowHandle();
+    if (browser_view == nil) {
+      return false;
+    }
+
+    NSWindow* window = browser_view.window ?: it->second->container_view.window;
+    if (window != nil) {
+      [window makeFirstResponder:browser_view];
+    }
+    it->second->browser->GetHost()->SetFocus(true);
+    return YES;
+  }
+
   void UpdateSettings(NSDictionary* settings) {
     if (![settings isKindOfClass:[NSDictionary class]]) {
       return;
@@ -967,10 +984,7 @@ class CefFlutterPluginImpl {
     browser_view.frame = entry.container_view.bounds;
     [browser_view setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
     [entry.container_view addSubview:browser_view];
-    if (entry.container_view.window != nil) {
-      [entry.container_view.window makeFirstResponder:browser_view];
-    }
-    entry.browser->GetHost()->SetFocus(true);
+    FocusBrowserView(ToNSString(entry.tab_id));
   }
 
   CefBrowserManager* manager_;
@@ -1286,6 +1300,10 @@ void TabClientHandler::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
 
 - (void)setFocus:(BOOL)focused forTab:(NSString*)tabId {
   _impl->SetFocus(tabId, focused);
+}
+
+- (BOOL)focusBrowserViewForTab:(NSString*)tabId {
+  return _impl->FocusBrowserView(tabId);
 }
 
 - (void)updateSettings:(NSDictionary*)settings {
