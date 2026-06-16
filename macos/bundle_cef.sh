@@ -14,7 +14,6 @@ APP_FRAMEWORK_DIR="${APP_FRAMEWORKS_DIR}/${CEF_FRAMEWORK_NAME}"
 APP_FRAMEWORK_VERSION_DIR="${APP_FRAMEWORK_DIR}/Versions/A"
 HELPER_BUILD_DIR="${CEF_BUILD_BASE}/cef_build/${CONFIGURATION}"
 HELPER_TEMPLATE_EXECUTABLE="${HELPER_BUILD_DIR}/${PRODUCT_NAME}_cef_helper"
-NO_SANDBOX_MARKER="${APP_RESOURCES_DIR}/.fubuki_cef_no_sandbox"
 LEGACY_NO_SANDBOX_MARKER="${APP_FRAMEWORKS_DIR}/.fubuki_cef_no_sandbox"
 
 if [ ! -d "${CEF_SOURCE_FRAMEWORK}" ]; then
@@ -32,15 +31,9 @@ find "${APP_FRAMEWORKS_DIR}" -maxdepth 1 -type d -name "${PRODUCT_NAME} Helper*.
 rm -rf "${APP_FRAMEWORK_DIR}"
 rm -f "${LEGACY_NO_SANDBOX_MARKER}"
 
-SANDBOX_FLAGS=""
-SANDBOX_LIBS=""
-if [ -f "${CEF_SANDBOX_LIB}" ]; then
-  rm -f "${NO_SANDBOX_MARKER}"
-  SANDBOX_LIBS="${CEF_SANDBOX_LIB}"
-else
-  echo "CEF sandbox library not found at ${CEF_SANDBOX_LIB}; building helper with CEF no-sandbox mode." >&2
-  touch "${NO_SANDBOX_MARKER}"
-  SANDBOX_FLAGS="-DFUBUKI_CEF_NO_SANDBOX=1"
+if [ ! -f "${CEF_SANDBOX_LIB}" ]; then
+  echo "Missing CEF sandbox library at ${CEF_SANDBOX_LIB}" >&2
+  exit 1
 fi
 
 mkdir -p "${APP_FRAMEWORK_VERSION_DIR}"
@@ -56,12 +49,11 @@ xcrun clang++ \
   -std=c++20 \
   -mmacosx-version-min=12.0 \
   -fobjc-arc \
-  ${SANDBOX_FLAGS} \
   -I"${PROJECT_DIR}/../third_party/cef/macos_arm64" \
   -I"${PROJECT_DIR}/../third_party/cef/macos_arm64/libcef_dll" \
   "${PROJECT_DIR}/Runner/CefProcessHelperMain.mm" \
   "${CEF_WRAPPER_LIB}" \
-  ${SANDBOX_LIBS} \
+  "${CEF_SANDBOX_LIB}" \
   -framework Cocoa \
   -framework Foundation \
   -o "${HELPER_TEMPLATE_EXECUTABLE}"
