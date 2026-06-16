@@ -554,7 +554,7 @@ class CefFlutterPluginImpl {
     }
 
     CefSettings settings;
-    settings.no_sandbox = true;
+    settings.no_sandbox = false;
     settings.external_message_pump = true;
     settings.windowless_rendering_enabled = false;
     settings.log_severity = LOGSEVERITY_INFO;
