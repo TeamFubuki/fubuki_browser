@@ -345,7 +345,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
               tabs: controller.tabs,
               activeTabId: controller.activeTabId,
               settings: settings,
-              activeDownload: controller.activeDownload,
+              activeDownloads: controller.activeDownloads,
               controller: controller,
             ),
           ),
@@ -446,7 +446,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
                           tabs: controller.tabs,
                           activeTabId: controller.activeTabId,
                           settings: settings,
-                          activeDownload: controller.activeDownload,
+                          activeDownloads: controller.activeDownloads,
                           controller: controller,
                         ),
                       ),
@@ -476,14 +476,14 @@ class _BrowserSurface extends StatelessWidget {
     required this.tabs,
     required this.activeTabId,
     required this.settings,
-    required this.activeDownload,
+    required this.activeDownloads,
     required this.controller,
   });
 
   final List<BrowserTab> tabs;
   final String? activeTabId;
   final AppSettings settings;
-  final BrowserDownload? activeDownload;
+  final List<BrowserDownload> activeDownloads;
   final BrowserController controller;
 
   @override
@@ -492,11 +492,12 @@ class _BrowserSurface extends StatelessWidget {
       tabs: tabs,
       activeTabId: activeTabId,
       settings: settings,
-      activeDownload: activeDownload,
+      activeDownloads: activeDownloads,
       onSearch: controller.submitAddress,
       onReload: controller.reload,
       onHome: controller.openSettingsHome,
       onRevealDownloadInFolder: controller.revealDownloadInFolder,
+      onDismissDownload: controller.dismissDownload,
       history: controller.history,
       bookmarks: controller.bookmarks,
       engineViewBuilder: controller.buildEngineView,

@@ -215,6 +215,9 @@ class AppLocalizations {
   String get downloadLocationManaged => isJapanese
       ? '保存先を指定しない場合は、システム標準のダウンロードフォルダを使用します。'
       : 'If no custom folder is selected, the system Downloads folder is used.';
+  String get downloadLocationUnsupported => isJapanese
+      ? 'このエンジンでは保存先フォルダの変更に対応していません。'
+      : 'This engine does not support changing the download folder.';
   String get downloadInProgress => isJapanese ? 'ダウンロード中' : 'Downloading';
   String get downloadCompleted => isJapanese ? 'ダウンロード完了' : 'Download complete';
   String get downloadFailed => isJapanese ? 'ダウンロード失敗' : 'Download failed';
@@ -225,6 +228,11 @@ class AppLocalizations {
       isJapanese ? 'ファイル名を取得中' : 'Resolving file name';
   String get downloadProgressUnknown =>
       isJapanese ? 'サイズを取得中' : 'Waiting for file size';
+  String get downloadOpenFolderFailed =>
+      isJapanese ? '保存場所を開けませんでした。' : 'Could not open the saved location.';
+  String get downloadOpenFolderUnsupported => isJapanese
+      ? 'このエンジンでは保存場所を開けません。'
+      : 'This engine cannot open the saved location.';
 
   String tabLabel(int index) =>
       isJapanese ? 'タブ ${index + 1}' : 'Tab ${index + 1}';

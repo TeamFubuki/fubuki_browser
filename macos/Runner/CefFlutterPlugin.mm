@@ -216,16 +216,58 @@ NSString* DefaultDownloadDirectoryPath() {
   return download_urls.firstObject.path ?: NSTemporaryDirectory();
 }
 
-NSString* DownloadPathForDirectory(NSString* directory_path, NSString* suggested_name) {
+NSString* SanitizeDownloadFileName(NSString* suggested_name) {
+  NSString* candidate =
+      suggested_name.length > 0 ? suggested_name.lastPathComponent : @"download";
+  candidate = [candidate stringByReplacingOccurrencesOfString:@"\\" withString:@"_"];
+
+  NSMutableString* sanitized = [NSMutableString stringWithCapacity:candidate.length];
+  NSCharacterSet* invalid_characters =
+      [NSCharacterSet characterSetWithCharactersInString:@"/:\n\r\t"];
+  for (NSUInteger index = 0; index < candidate.length; ++index) {
+    unichar character = [candidate characterAtIndex:index];
+    if ([invalid_characters characterIsMember:character] ||
+        [[NSCharacterSet controlCharacterSet] characterIsMember:character]) {
+      [sanitized appendString:@"_"];
+    } else {
+      [sanitized appendFormat:@"%C", character];
+    }
+  }
+
+  NSString* collapsed =
+      [[sanitized stringByTrimmingCharactersInSet:
+                     [NSCharacterSet whitespaceAndNewlineCharacterSet]]
+          stringByTrimmingCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@"."]];
+  if (collapsed.length == 0 || [collapsed isEqualToString:@".."]) {
+    return @"download";
+  }
+  return collapsed;
+}
+
+NSString* UniqueDownloadPathForDirectory(NSString* directory_path, NSString* suggested_name) {
   NSString* resolved_directory =
       directory_path.length > 0 ? directory_path : DefaultDownloadDirectoryPath();
-  NSString* resolved_name =
-      suggested_name.length > 0 ? suggested_name : @"download";
-  return [resolved_directory stringByAppendingPathComponent:resolved_name];
+  NSString* resolved_name = SanitizeDownloadFileName(suggested_name);
+  NSString* extension = resolved_name.pathExtension;
+  NSString* base_name = [resolved_name stringByDeletingPathExtension];
+  if (base_name.length == 0) {
+    base_name = @"download";
+  }
+
+  NSString* candidate =
+      [resolved_directory stringByAppendingPathComponent:resolved_name];
+  NSFileManager* file_manager = NSFileManager.defaultManager;
+  for (NSInteger suffix = 1; [file_manager fileExistsAtPath:candidate]; ++suffix) {
+    NSString* numbered_name = extension.length > 0
+        ? [NSString stringWithFormat:@"%@ (%ld).%@", base_name, (long)suffix, extension]
+        : [NSString stringWithFormat:@"%@ (%ld)", base_name, (long)suffix];
+    candidate = [resolved_directory stringByAppendingPathComponent:numbered_name];
+  }
+  return candidate;
 }
 
 NSString* DefaultDownloadPath(NSString* suggested_name) {
-  return DownloadPathForDirectory(DefaultDownloadDirectoryPath(), suggested_name);
+  return UniqueDownloadPathForDirectory(DefaultDownloadDirectoryPath(), suggested_name);
 }
 
 class TabClientHandler final : public CefClient,
@@ -388,6 +430,8 @@ struct TabEntry {
 - (void)setFocus:(BOOL)focused forTab:(NSString*)tabId;
 - (void)updateSettings:(NSDictionary*)settings;
 - (NSString*)downloadPathForSuggestedName:(NSString*)suggestedName;
+- (NSString* _Nullable)validatedDownloadPathForSuggestedName:(NSString*)suggestedName
+                                                    errorText:(NSString* _Nullable __autoreleasing*)errorText;
 - (NSString* _Nullable)pickDownloadDirectory;
 - (BOOL)revealDownloadInFolder:(NSString*)path;
 - (void)goBack:(NSString*)tabId;
@@ -412,12 +456,14 @@ struct TabEntry {
                      targetUrl:(NSString*)targetUrl
                      frameName:(NSString*)frameName;
 - (void)emitDownloadStateForTab:(const std::string&)tabId
+                     downloadId:(NSNumber*)downloadId
                        fileName:(NSString*)fileName
                          status:(NSString*)status
                        fullPath:(NSString*)fullPath
                        progress:(NSNumber*)progress
                   receivedBytes:(NSNumber*)receivedBytes
-                     totalBytes:(NSNumber*)totalBytes;
+                     totalBytes:(NSNumber*)totalBytes
+                        message:(NSString*)message;
 - (void)browserCreated:(CefRefPtr<CefBrowser>)browser forTab:(const std::string&)tabId;
 - (void)browserClosedForTab:(const std::string&)tabId;
 - (BOOL)shouldBlockRequestUrl:(const std::string&)url isMainFrame:(BOOL)isMainFrame;
@@ -765,7 +811,31 @@ class CefFlutterPluginImpl {
     NSString* directory_path =
         download_directory_path_.empty() ? DefaultDownloadDirectoryPath()
                                          : ToNSString(download_directory_path_);
-    return DownloadPathForDirectory(directory_path, suggested_name);
+    return UniqueDownloadPathForDirectory(directory_path, suggested_name);
+  }
+
+  NSString* ValidatedDownloadPathForSuggestedName(
+      NSString* suggested_name,
+      NSString* __autoreleasing* error_text) const {
+    NSString* directory_path =
+        download_directory_path_.empty() ? DefaultDownloadDirectoryPath()
+                                         : ToNSString(download_directory_path_);
+    BOOL is_directory = NO;
+    if (![NSFileManager.defaultManager fileExistsAtPath:directory_path
+                                            isDirectory:&is_directory] ||
+        !is_directory) {
+      if (error_text != nullptr) {
+        *error_text = @"Download folder does not exist.";
+      }
+      return nil;
+    }
+    if (![NSFileManager.defaultManager isWritableFileAtPath:directory_path]) {
+      if (error_text != nullptr) {
+        *error_text = @"Download folder is not writable.";
+      }
+      return nil;
+    }
+    return UniqueDownloadPathForDirectory(directory_path, suggested_name);
   }
 
   void GoBack(NSString* tab_id) {
@@ -978,19 +1048,46 @@ bool TabClientHandler::OnBeforeDownload(
     CefRefPtr<CefDownloadItem> download_item,
     const CefString& suggested_name,
     CefRefPtr<CefBeforeDownloadCallback> callback) {
+  NSNumber* download_id =
+      download_item ? @(download_item->GetId()) : @(-1);
   NSString* file_name = ToNSString(suggested_name);
-  NSString* full_path = [plugin_ downloadPathForSuggestedName:file_name];
+  NSString* error_text = nil;
+  NSString* full_path =
+      [plugin_ validatedDownloadPathForSuggestedName:file_name errorText:&error_text];
+  if (full_path == nil || full_path.length == 0) {
+    [plugin_ emitDownloadStateForTab:tab_id_
+                          downloadId:download_id
+                            fileName:SanitizeDownloadFileName(file_name)
+                              status:@"failed"
+                            fullPath:nil
+                            progress:nil
+                       receivedBytes:@0
+                          totalBytes:download_item ? @(download_item->GetTotalBytes()) : nil
+                             message:error_text];
+    return true;
+  }
   [plugin_ emitDownloadStateForTab:tab_id_
-                          fileName:file_name
+                          downloadId:download_id
+                          fileName:full_path.lastPathComponent
                             status:@"inProgress"
                           fullPath:full_path
                           progress:@0
                      receivedBytes:@0
-                        totalBytes:download_item ? @(download_item->GetTotalBytes()) : nil];
+                        totalBytes:download_item ? @(download_item->GetTotalBytes()) : nil
+                           message:nil];
   if (callback) {
     callback->Continue(ToStdString(full_path), false);
     return true;
   }
+  [plugin_ emitDownloadStateForTab:tab_id_
+                        downloadId:download_id
+                          fileName:SanitizeDownloadFileName(file_name)
+                            status:@"failed"
+                          fullPath:full_path
+                          progress:nil
+                     receivedBytes:@0
+                        totalBytes:download_item ? @(download_item->GetTotalBytes()) : nil
+                           message:@"Download callback was unavailable."];
   return false;
 }
 
@@ -1023,12 +1120,14 @@ void TabClientHandler::OnDownloadUpdated(CefRefPtr<CefBrowser> browser,
   }
 
   [plugin_ emitDownloadStateForTab:tab_id_
+                        downloadId:@(download_item->GetId())
                           fileName:file_name
                             status:status
                           fullPath:full_path
                           progress:progress
                      receivedBytes:@(download_item->GetReceivedBytes())
-                        totalBytes:@(download_item->GetTotalBytes())];
+                        totalBytes:@(download_item->GetTotalBytes())
+                           message:nil];
 }
 
 void TabClientHandler::OnLoadError(CefRefPtr<CefBrowser> browser,
@@ -1201,6 +1300,11 @@ void TabClientHandler::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
   return _impl->DownloadPathForSuggestedName(suggestedName);
 }
 
+- (NSString* _Nullable)validatedDownloadPathForSuggestedName:(NSString*)suggestedName
+                                                    errorText:(NSString* _Nullable __autoreleasing*)errorText {
+  return _impl->ValidatedDownloadPathForSuggestedName(suggestedName, errorText);
+}
+
 - (NSString* _Nullable)pickDownloadDirectory {
   NSOpenPanel* panel = [NSOpenPanel openPanel];
   panel.canChooseFiles = NO;
@@ -1346,18 +1450,21 @@ void TabClientHandler::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
 }
 
 - (void)emitDownloadStateForTab:(const std::string&)tabId
+                     downloadId:(NSNumber*)downloadId
                        fileName:(NSString*)fileName
                          status:(NSString*)status
                        fullPath:(NSString*)fullPath
                        progress:(NSNumber*)progress
                   receivedBytes:(NSNumber*)receivedBytes
-                     totalBytes:(NSNumber*)totalBytes {
+                     totalBytes:(NSNumber*)totalBytes
+                        message:(NSString*)message {
   if (self.eventSink == nil) {
     return;
   }
   NSMutableDictionary* event = [@{
     @"tabId" : TabIdString(tabId),
     @"type" : @"downloadStateChanged",
+    @"downloadId" : (downloadId ?: @(-1)),
     @"status" : (status ?: @"inProgress"),
     @"fileName" : (fileName ?: @""),
   } mutableCopy];
@@ -1372,6 +1479,9 @@ void TabClientHandler::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
   }
   if (totalBytes != nil) {
     event[@"totalBytes"] = totalBytes;
+  }
+  if (message != nil && message.length > 0) {
+    event[@"message"] = message;
   }
   self.eventSink(event);
 }

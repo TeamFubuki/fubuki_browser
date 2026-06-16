@@ -110,6 +110,7 @@ void main() {
       harness.engine.emit(
         tabId,
         const DownloadStateChangedEvent(
+          downloadId: 1,
           fileName: 'movie.mp4',
           status: BrowserDownloadStatus.inProgress,
           progress: 0.25,
@@ -126,6 +127,65 @@ void main() {
       expect(download.progress, 0.25);
       expect(download.receivedBytes, 250);
       expect(download.totalBytes, 1000);
+    });
+
+    test('preserves navigation state when an engine omits history flags',
+        () async {
+      final harness = await _ControllerHarness.create();
+      addTearDown(harness.dispose);
+
+      await harness.controller.openNewTab(makeActive: true);
+      final tabId = harness.controller.activeTabId!;
+
+      harness.engine.emit(
+        tabId,
+        const NavigationStateChangedEvent(
+          canGoBack: true,
+          canGoForward: false,
+          url: 'https://example.com/one',
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      harness.engine.emit(
+        tabId,
+        const NavigationStateChangedEvent(
+          url: 'https://example.com/two',
+          isLoading: true,
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      final tab = harness.controller.activeTab!;
+      expect(tab.canGoBack, isTrue);
+      expect(tab.canGoForward, isFalse);
+      expect(tab.url, 'https://example.com/two');
+    });
+
+    test('removes downloads for a tab when the tab closes', () async {
+      final harness = await _ControllerHarness.create();
+      addTearDown(harness.dispose);
+
+      await harness.controller.openNewTab(makeActive: true);
+      await harness.controller.openNewTab(makeActive: true);
+      final closingTabId = harness.controller.activeTabId!;
+
+      harness.engine.emit(
+        closingTabId,
+        const DownloadStateChangedEvent(
+          downloadId: 7,
+          fileName: 'archive.zip',
+          status: BrowserDownloadStatus.completed,
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(harness.controller.activeDownload, isNotNull);
+
+      await harness.controller.closeTab(closingTabId);
+
+      expect(harness.controller.activeDownloads, isEmpty);
+      expect(harness.controller.activeDownload, isNull);
     });
   });
 }
@@ -221,6 +281,13 @@ class _FakePathProviderPlatform extends PathProviderPlatform {
 class _FakeWebEngineAdapter implements WebEngineAdapter {
   final Map<String, StreamController<WebEngineEvent>> _controllers =
       <String, StreamController<WebEngineEvent>>{};
+
+  @override
+  WebEngineCapabilities get capabilities => const WebEngineCapabilities(
+        supportsCustomDownloadDirectory: true,
+        supportsRevealDownloadInFolder: true,
+        supportsDownloadEvents: true,
+      );
 
   @override
   Future<void> createTab(String tabId) async {

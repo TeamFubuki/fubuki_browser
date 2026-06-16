@@ -195,6 +195,9 @@ class _BlockingWebEngineAdapter implements WebEngineAdapter {
   int closeCalls = 0;
 
   @override
+  WebEngineCapabilities get capabilities => const WebEngineCapabilities();
+
+  @override
   Future<void> createTab(String tabId) async {
     _controllers.putIfAbsent(
       tabId,

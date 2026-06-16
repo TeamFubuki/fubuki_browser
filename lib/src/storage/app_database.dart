@@ -13,7 +13,12 @@ class AppDatabase {
 
     final directory = await getApplicationSupportDirectory();
     final path = p.join(directory.path, 'fubuki_browser.db');
-    final db = await databaseFactory.openDatabase(
+    final db = await openRaw(path);
+    return AppDatabase._(db);
+  }
+
+  static Future<Database> openRaw(String path) {
+    return databaseFactory.openDatabase(
       path,
       options: OpenDatabaseOptions(
         version: 4,
@@ -89,6 +94,5 @@ class AppDatabase {
         },
       ),
     );
-    return AppDatabase._(db);
   }
 }

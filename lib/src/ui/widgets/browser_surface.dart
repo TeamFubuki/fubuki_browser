@@ -18,11 +18,12 @@ class BrowserSurface extends StatelessWidget {
     required this.tabs,
     required this.activeTabId,
     required this.settings,
-    required this.activeDownload,
+    required this.activeDownloads,
     required this.onSearch,
     required this.onReload,
     required this.onHome,
     required this.onRevealDownloadInFolder,
+    required this.onDismissDownload,
     required this.history,
     required this.bookmarks,
     required this.engineViewBuilder,
@@ -31,11 +32,12 @@ class BrowserSurface extends StatelessWidget {
   final List<BrowserTab> tabs;
   final String? activeTabId;
   final AppSettings settings;
-  final BrowserDownload? activeDownload;
+  final List<BrowserDownload> activeDownloads;
   final ValueChanged<String> onSearch;
   final VoidCallback onReload;
   final VoidCallback onHome;
-  final Future<void> Function(String path) onRevealDownloadInFolder;
+  final Future<String?> Function(String path) onRevealDownloadInFolder;
+  final ValueChanged<int> onDismissDownload;
   final List<HistoryEntry> history;
   final List<Bookmark> bookmarks;
   final Widget Function(String tabId) engineViewBuilder;
@@ -90,13 +92,24 @@ class BrowserSurface extends StatelessWidget {
                   backgroundColor: Colors.transparent,
                 ),
               ),
-            if (activeDownload != null)
+            if (activeDownloads.isNotEmpty)
               Positioned(
                 right: 16,
                 bottom: 16,
-                child: _DownloadStatusCard(
-                  download: activeDownload!,
-                  onRevealDownloadInFolder: onRevealDownloadInFolder,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    for (final download in activeDownloads)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: _DownloadStatusCard(
+                          download: download,
+                          onRevealDownloadInFolder: onRevealDownloadInFolder,
+                          onDismiss: () => onDismissDownload(download.id),
+                        ),
+                      ),
+                  ],
                 ),
               ),
           ],
@@ -110,10 +123,12 @@ class _DownloadStatusCard extends StatefulWidget {
   const _DownloadStatusCard({
     required this.download,
     required this.onRevealDownloadInFolder,
+    required this.onDismiss,
   });
 
   final BrowserDownload download;
-  final Future<void> Function(String path) onRevealDownloadInFolder;
+  final Future<String?> Function(String path) onRevealDownloadInFolder;
+  final VoidCallback onDismiss;
 
   @override
   State<_DownloadStatusCard> createState() => _DownloadStatusCardState();
@@ -210,6 +225,14 @@ class _DownloadStatusCardState extends State<_DownloadStatusCard>
                       ),
                     ),
                   ),
+                  if (download.status != BrowserDownloadStatus.inProgress)
+                    IconButton(
+                      onPressed: widget.onDismiss,
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                      tooltip:
+                          MaterialLocalizations.of(context).closeButtonTooltip,
+                    ),
                 ],
               ),
               const SizedBox(height: 10),
@@ -244,9 +267,7 @@ class _DownloadStatusCardState extends State<_DownloadStatusCard>
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
                     onPressed: () {
-                      unawaited(
-                        widget.onRevealDownloadInFolder(download.fullPath!),
-                      );
+                      unawaited(_revealDownload(context, download.fullPath!));
                     },
                     icon: const Icon(Icons.folder_open_rounded),
                     label: Text(l10n.openDownloadFolder),
@@ -275,7 +296,25 @@ class _DownloadStatusCardState extends State<_DownloadStatusCard>
           ? l10n.downloadPreparing
           : l10n.downloadProgressUnknown;
     }
+    if (download.message != null && download.message!.trim().isNotEmpty) {
+      return download.message!;
+    }
     return download.fullPath ?? '';
+  }
+
+  Future<void> _revealDownload(BuildContext context, String path) async {
+    final errorCode = await widget.onRevealDownloadInFolder(path);
+    if (!context.mounted || errorCode == null) {
+      return;
+    }
+    final l10n = AppLocalizations.of(context);
+    final message = switch (errorCode) {
+      'unsupported' => l10n.downloadOpenFolderUnsupported,
+      _ => l10n.downloadOpenFolderFailed,
+    };
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
   }
 
   bool get progressKnown =>

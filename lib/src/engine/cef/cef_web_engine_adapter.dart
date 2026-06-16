@@ -33,6 +33,13 @@ class CefWebEngineAdapter implements WebEngineAdapter {
   StreamSubscription<dynamic>? _eventSubscription;
 
   @override
+  WebEngineCapabilities get capabilities => const WebEngineCapabilities(
+        supportsCustomDownloadDirectory: true,
+        supportsRevealDownloadInFolder: true,
+        supportsDownloadEvents: true,
+      );
+
+  @override
   Future<void> createTab(String tabId) async {
     debugPrint('[CefWebEngineAdapter] createTab tab=$tabId');
     _controllers.putIfAbsent(
@@ -224,8 +231,8 @@ class CefWebEngineAdapter implements WebEngineAdapter {
       case 'navigationStateChanged':
         _controllers[tabId]?.add(
           NavigationStateChangedEvent(
-            canGoBack: event['canGoBack'] as bool? ?? false,
-            canGoForward: event['canGoForward'] as bool? ?? false,
+            canGoBack: event['canGoBack'] as bool?,
+            canGoForward: event['canGoForward'] as bool?,
             url: event['url'] as String?,
             isLoading: event['isLoading'] as bool?,
             progress: (event['progress'] as num?)?.toDouble(),
@@ -254,12 +261,14 @@ class CefWebEngineAdapter implements WebEngineAdapter {
       case 'downloadStateChanged':
         _controllers[tabId]?.add(
           DownloadStateChangedEvent(
+            downloadId: (event['downloadId'] as num?)?.toInt() ?? -1,
             status: _parseDownloadStatus(event['status'] as String?),
             fileName: event['fileName'] as String? ?? '',
             fullPath: event['fullPath'] as String?,
             progress: (event['progress'] as num?)?.toDouble(),
             receivedBytes: (event['receivedBytes'] as num?)?.toInt(),
             totalBytes: (event['totalBytes'] as num?)?.toInt(),
+            message: event['message'] as String?,
           ),
         );
     }

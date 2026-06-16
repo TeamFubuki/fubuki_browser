@@ -186,6 +186,9 @@ class _FakeWebEngineAdapter implements WebEngineAdapter {
       <String, StreamController<WebEngineEvent>>{};
 
   @override
+  WebEngineCapabilities get capabilities => const WebEngineCapabilities();
+
+  @override
   Future<void> createTab(String tabId) async {
     _controllers.putIfAbsent(
       tabId,

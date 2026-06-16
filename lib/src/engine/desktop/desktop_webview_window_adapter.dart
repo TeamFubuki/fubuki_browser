@@ -35,6 +35,9 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
   String? _windowsUserDataFolder;
 
   @override
+  WebEngineCapabilities get capabilities => const WebEngineCapabilities();
+
+  @override
   Future<void> createTab(String tabId) async {
     _controllers.putIfAbsent(
       tabId,
@@ -80,8 +83,8 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
     _emit(
       tabId,
       NavigationStateChangedEvent(
-        canGoBack: false,
-        canGoForward: false,
+        canGoBack: _tabStates[tabId]?.canGoBack ?? false,
+        canGoForward: _tabStates[tabId]?.canGoForward ?? false,
         url: url,
         isLoading: true,
         progress: 0,
@@ -354,6 +357,29 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
   }
 
   void _attachListeners(String tabId, Webview webview) {
+    webview.setOnHistoryChangedCallback((canGoBack, canGoForward) {
+      final state = _tabStates[tabId];
+      _updateState(
+        tabId,
+        headline: state?.headline ?? 'Page loaded.',
+        detail: state?.detail ?? '',
+        currentUrl: state?.currentUrl,
+        isLoading: state?.isLoading ?? false,
+        isError: state?.isError ?? false,
+        canGoBack: canGoBack,
+        canGoForward: canGoForward,
+      );
+      _emit(
+        tabId,
+        NavigationStateChangedEvent(
+          canGoBack: canGoBack,
+          canGoForward: canGoForward,
+          url: state?.currentUrl,
+          isLoading: state?.isLoading,
+        ),
+      );
+    });
+
     webview.setOnUrlRequestCallback((url) {
       if (!isAllowedDesktopWebviewNavigationUrl(url)) {
         _blockNavigation(tabId, url);
@@ -373,8 +399,8 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
       _emit(
         tabId,
         NavigationStateChangedEvent(
-          canGoBack: false,
-          canGoForward: false,
+          canGoBack: _tabStates[tabId]?.canGoBack,
+          canGoForward: _tabStates[tabId]?.canGoForward,
           url: url,
           isLoading: true,
         ),
@@ -401,8 +427,8 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
       _emit(
         tabId,
         NavigationStateChangedEvent(
-          canGoBack: false,
-          canGoForward: false,
+          canGoBack: _tabStates[tabId]?.canGoBack,
+          canGoForward: _tabStates[tabId]?.canGoForward,
           isLoading: isLoading,
           progress: isLoading ? null : 1,
         ),
@@ -542,6 +568,8 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
     String? currentUrl,
     bool isLoading = false,
     bool isError = false,
+    bool? canGoBack,
+    bool? canGoForward,
   }) {
     _tabStates[tabId] = _WindowTabState(
       headline: headline,
@@ -549,6 +577,8 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
       currentUrl: currentUrl ?? _tabStates[tabId]?.currentUrl ?? '',
       isLoading: isLoading,
       isError: isError,
+      canGoBack: canGoBack ?? _tabStates[tabId]?.canGoBack ?? false,
+      canGoForward: canGoForward ?? _tabStates[tabId]?.canGoForward ?? false,
     );
   }
 
@@ -573,6 +603,8 @@ class _WindowTabState {
     this.currentUrl = '',
     this.isLoading = false,
     this.isError = false,
+    this.canGoBack = false,
+    this.canGoForward = false,
   });
 
   final String headline;
@@ -580,4 +612,6 @@ class _WindowTabState {
   final String currentUrl;
   final bool isLoading;
   final bool isError;
+  final bool canGoBack;
+  final bool canGoForward;
 }

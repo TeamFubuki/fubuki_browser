@@ -467,17 +467,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     runSpacing: 10,
                     children: [
                       FilledButton.tonalIcon(
-                        onPressed: () async {
-                          final changed =
-                              await controller.chooseDownloadDirectory();
-                          if (!context.mounted || !changed) {
-                            return;
-                          }
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                                content: Text(l10n.downloadLocationUpdated)),
-                          );
-                        },
+                        onPressed: !controller.canChooseDownloadDirectory
+                            ? null
+                            : () async {
+                                final changed =
+                                    await controller.chooseDownloadDirectory();
+                                if (!context.mounted || !changed) {
+                                  return;
+                                }
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      l10n.downloadLocationUpdated,
+                                    ),
+                                  ),
+                                );
+                              },
                         icon: const Icon(Icons.create_new_folder_outlined),
                         label: Text(l10n.chooseFolder),
                       ),
@@ -500,7 +505,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 size: 18,
                 color: colorScheme.onSurfaceVariant,
               ),
-              text: l10n.downloadLocationManaged,
+              text: controller.canChooseDownloadDirectory
+                  ? l10n.downloadLocationManaged
+                  : l10n.downloadLocationUnsupported,
             ),
           ],
         ),

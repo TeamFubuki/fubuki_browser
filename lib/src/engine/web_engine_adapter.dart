@@ -6,6 +6,7 @@ import '../core/models/browser_download.dart';
 import '../core/models/app_settings.dart';
 
 abstract class WebEngineAdapter {
+  WebEngineCapabilities get capabilities;
   Future<void> createTab(String tabId);
   Future<void> closeTab(String tabId);
   Future<void> loadUrl(String tabId, String url);
@@ -20,6 +21,18 @@ abstract class WebEngineAdapter {
   Widget buildView(String tabId);
   Stream<WebEngineEvent> eventsFor(String tabId);
   void dispose();
+}
+
+class WebEngineCapabilities {
+  const WebEngineCapabilities({
+    this.supportsCustomDownloadDirectory = false,
+    this.supportsRevealDownloadInFolder = false,
+    this.supportsDownloadEvents = false,
+  });
+
+  final bool supportsCustomDownloadDirectory;
+  final bool supportsRevealDownloadInFolder;
+  final bool supportsDownloadEvents;
 }
 
 sealed class WebEngineEvent {
@@ -43,15 +56,15 @@ class LoadStateChangedEvent extends WebEngineEvent {
 
 class NavigationStateChangedEvent extends WebEngineEvent {
   const NavigationStateChangedEvent({
-    required this.canGoBack,
-    required this.canGoForward,
+    this.canGoBack,
+    this.canGoForward,
     this.url,
     this.isLoading,
     this.progress,
   });
 
-  final bool canGoBack;
-  final bool canGoForward;
+  final bool? canGoBack;
+  final bool? canGoForward;
   final String? url;
   final bool? isLoading;
   final double? progress;
@@ -81,18 +94,22 @@ class PopupRequestedEvent extends WebEngineEvent {
 
 class DownloadStateChangedEvent extends WebEngineEvent {
   const DownloadStateChangedEvent({
+    required this.downloadId,
     required this.status,
     required this.fileName,
     this.fullPath,
     this.progress,
     this.receivedBytes,
     this.totalBytes,
+    this.message,
   });
 
+  final int downloadId;
   final BrowserDownloadStatus status;
   final String fileName;
   final String? fullPath;
   final double? progress;
   final int? receivedBytes;
   final int? totalBytes;
+  final String? message;
 }

@@ -101,6 +101,9 @@ class _FakePathProviderPlatform extends PathProviderPlatform {
 
 class _FakeWebEngineAdapter implements WebEngineAdapter {
   @override
+  WebEngineCapabilities get capabilities => const WebEngineCapabilities();
+
+  @override
   Future<void> createTab(String tabId) async {}
 
   @override
@@ -142,5 +145,6 @@ class _FakeWebEngineAdapter implements WebEngineAdapter {
   Future<void> stop(String tabId) async {}
 
   @override
-  Future<void> updateSettings(AppSettings settings) async {}
+  @override
+  void updateSettings(AppSettings settings) {}
 }
