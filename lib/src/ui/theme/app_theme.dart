@@ -8,6 +8,8 @@ class AppTheme {
   static const double panelRadius = 24;
   static const double pillRadius = 999;
 
+  static final Map<_ThemeCacheKey, ThemeData> _cache = {};
+
   static ThemeData resolve({
     required AppThemeStyle style,
     required UiFontFamily fontFamily,
@@ -19,14 +21,19 @@ class AppTheme {
             : AppThemeStyle.light)
         : style;
 
-    final baseTheme = switch (resolvedStyle) {
+    final key = _ThemeCacheKey(resolvedStyle, fontFamily, platformBrightness);
+    return _cache.putIfAbsent(key, () => _buildThemeData(key));
+  }
+
+  static ThemeData _buildThemeData(_ThemeCacheKey key) {
+    final baseTheme = switch (key.style) {
       AppThemeStyle.light => lightTheme,
       AppThemeStyle.gray => grayTheme,
       AppThemeStyle.dark => darkTheme,
       AppThemeStyle.system => lightTheme,
     };
 
-    final family = _fontFamily(fontFamily);
+    final family = _fontFamily(key.fontFamily);
     if (family == null) {
       return baseTheme;
     }
@@ -179,4 +186,23 @@ class AppTheme {
       UiFontFamily.monospace => 'Menlo',
     };
   }
+}
+
+class _ThemeCacheKey {
+  const _ThemeCacheKey(this.style, this.fontFamily, this.platformBrightness);
+
+  final AppThemeStyle style;
+  final UiFontFamily fontFamily;
+  final Brightness platformBrightness;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is _ThemeCacheKey &&
+          style == other.style &&
+          fontFamily == other.fontFamily &&
+          platformBrightness == other.platformBrightness;
+
+  @override
+  int get hashCode => Object.hash(style, fontFamily, platformBrightness);
 }
