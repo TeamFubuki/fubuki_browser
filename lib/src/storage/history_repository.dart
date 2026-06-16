@@ -1,4 +1,5 @@
 import '../core/models/history_entry.dart';
+import '../core/services/fts_search_helper.dart';
 import 'app_database.dart';
 
 class HistoryRepository {
@@ -16,6 +17,20 @@ class HistoryRepository {
       orderBy: 'accessed_at DESC',
       limit: limit,
     );
+    return rows.map(HistoryEntry.fromMap).toList();
+  }
+
+  Future<List<HistoryEntry>> search(String query) async {
+    final sanitized = FtsSearchHelper.escapeAndPrefix(query);
+    if (sanitized.isEmpty) {
+      return listRecent();
+    }
+    final rows = await _database.database.rawQuery('''
+      SELECT h.* FROM history_entries h
+      JOIN history_entries_fts f ON h.rowid = f.rowid
+      WHERE history_entries_fts MATCH ?
+      ORDER BY h.accessed_at DESC
+    ''', [sanitized]);
     return rows.map(HistoryEntry.fromMap).toList();
   }
 

@@ -6,6 +6,7 @@ import '../engine/web_engine_adapter.dart';
 import '../storage/bookmark_repository.dart';
 import '../storage/history_repository.dart';
 import '../storage/settings_repository.dart';
+import 'models/address_suggestion.dart';
 import 'models/app_settings.dart';
 import 'models/bookmark.dart';
 import 'models/browser_download.dart';
@@ -285,6 +286,34 @@ class BrowserController extends ChangeNotifier {
       return;
     }
     await saveBookmark();
+  }
+
+  Future<List<Bookmark>> searchBookmarks(String query) async {
+    return _bookmarkRepository.search(query);
+  }
+
+  Future<List<HistoryEntry>> searchHistory(String query) async {
+    return _historyRepository.search(query);
+  }
+
+  Future<List<AddressSuggestion>> getAddressSuggestions(String query) async {
+    if (query.trim().isEmpty) {
+      final recentHistory = _historyRepository.listRecent(limit: 10);
+      return recentHistory.then((entries) =>
+          entries.map((e) => AddressSuggestion.fromHistory(e)).toList());
+    }
+    final sanitized = query.trim().toLowerCase();
+    final historyResults = await _historyRepository.search(sanitized);
+    final bookmarkResults = await _bookmarkRepository.search(sanitized);
+
+    final suggestions = <AddressSuggestion>[];
+    suggestions.addAll(
+        historyResults.take(6).map((e) => AddressSuggestion.fromHistory(e)));
+    suggestions.addAll(
+        bookmarkResults.take(4).map((e) => AddressSuggestion.fromBookmark(e)));
+
+    final seen = <String>{};
+    return suggestions.where((s) => seen.add(s.url)).toList();
   }
 
   Future<void> updateSettings(AppSettings next) async {

@@ -65,23 +65,16 @@ class BrowserSurface extends StatelessWidget {
         child: Stack(
           children: [
             Positioned.fill(
-              child: IndexedStack(
-                index: activeIndex,
-                sizing: StackFit.expand,
-                children: [
-                  for (final tab in tabs)
-                    BrowserSurfaceContent(
-                      key: ValueKey<String>('surface-tab-${tab.id}'),
-                      tab: tab,
-                      settings: settings,
-                      onSearch: onSearch,
-                      onReload: onReload,
-                      onHome: onHome,
-                      history: history,
-                      bookmarks: bookmarks,
-                      child: engineViewBuilder(tab.id),
-                    ),
-                ],
+              child: _LazyTabStack(
+                tabs: tabs,
+                activeTabId: activeTabId,
+                settings: settings,
+                onSearch: onSearch,
+                onReload: onReload,
+                onHome: onHome,
+                history: history,
+                bookmarks: bookmarks,
+                engineViewBuilder: engineViewBuilder,
               ),
             ),
             if (activeTab.isLoading)
@@ -116,6 +109,133 @@ class BrowserSurface extends StatelessWidget {
                 ),
               ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LazyTabStack extends StatefulWidget {
+  const _LazyTabStack({
+    required this.tabs,
+    required this.activeTabId,
+    required this.settings,
+    required this.onSearch,
+    required this.onReload,
+    required this.onHome,
+    required this.history,
+    required this.bookmarks,
+    required this.engineViewBuilder,
+  });
+
+  final List<BrowserTab> tabs;
+  final String? activeTabId;
+  final AppSettings settings;
+  final ValueChanged<String> onSearch;
+  final VoidCallback onReload;
+  final VoidCallback onHome;
+  final List<HistoryEntry> history;
+  final List<Bookmark> bookmarks;
+  final Widget Function(String tabId) engineViewBuilder;
+
+  @override
+  State<_LazyTabStack> createState() => _LazyTabStackState();
+}
+
+class _LazyTabStackState extends State<_LazyTabStack> {
+  final Map<String, Widget> _builtViews = {};
+
+  @override
+  void didUpdateWidget(covariant _LazyTabStack oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final currentTabIds = widget.tabs.map((t) => t.id).toSet();
+    _builtViews.removeWhere((tabId, _) => !currentTabIds.contains(tabId));
+    if (oldWidget.activeTabId != widget.activeTabId) {
+      setState(() {});
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        for (final tab in widget.tabs)
+          _LazyTabView(
+            key: ValueKey<String>('lazy-tab-${tab.id}'),
+            isActive: tab.id == widget.activeTabId,
+            tab: tab,
+            settings: widget.settings,
+            onSearch: widget.onSearch,
+            onReload: widget.onReload,
+            onHome: widget.onHome,
+            history: widget.history,
+            bookmarks: widget.bookmarks,
+            engineViewBuilder: widget.engineViewBuilder,
+            builtViews: _builtViews,
+          ),
+      ],
+    );
+  }
+}
+
+class _LazyTabView extends StatelessWidget {
+  const _LazyTabView({
+    super.key,
+    required this.isActive,
+    required this.tab,
+    required this.settings,
+    required this.onSearch,
+    required this.onReload,
+    required this.onHome,
+    required this.history,
+    required this.bookmarks,
+    required this.engineViewBuilder,
+    required this.builtViews,
+  });
+
+  final bool isActive;
+  final BrowserTab tab;
+  final AppSettings settings;
+  final ValueChanged<String> onSearch;
+  final VoidCallback onReload;
+  final VoidCallback onHome;
+  final List<HistoryEntry> history;
+  final List<Bookmark> bookmarks;
+  final Widget Function(String tabId) engineViewBuilder;
+  final Map<String, Widget> builtViews;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget content;
+    if (tab.showNewTabPage) {
+      content = NewTabPage(
+        settings: settings,
+        onSearch: onSearch,
+        history: history,
+        bookmarks: bookmarks,
+      );
+    } else if (tab.errorText != null) {
+      content = BrowserErrorView(
+        tab: tab,
+        onReload: onReload,
+        onHome: onHome,
+      );
+    } else {
+      content = builtViews.putIfAbsent(
+        tab.id,
+        () => engineViewBuilder(tab.id),
+      );
+    }
+
+    return Offstage(
+      offstage: !isActive,
+      child: IgnorePointer(
+        ignoring: !isActive,
+        child: AnimatedOpacity(
+          opacity: isActive ? 1.0 : 0.0,
+          duration: const Duration(milliseconds: 150),
+          child: content,
         ),
       ),
     );

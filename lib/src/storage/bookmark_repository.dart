@@ -1,4 +1,5 @@
 import '../core/models/bookmark.dart';
+import '../core/services/fts_search_helper.dart';
 import 'app_database.dart';
 
 class BookmarkRepository {
@@ -11,6 +12,20 @@ class BookmarkRepository {
       'bookmarks',
       orderBy: 'created_at DESC',
     );
+    return rows.map(Bookmark.fromMap).toList();
+  }
+
+  Future<List<Bookmark>> search(String query) async {
+    final sanitized = FtsSearchHelper.escapeAndPrefix(query);
+    if (sanitized.isEmpty) {
+      return listAll();
+    }
+    final rows = await _database.database.rawQuery('''
+      SELECT b.* FROM bookmarks b
+      JOIN bookmarks_fts f ON b.rowid = f.rowid
+      WHERE bookmarks_fts MATCH ?
+      ORDER BY b.created_at DESC
+    ''', [sanitized]);
     return rows.map(Bookmark.fromMap).toList();
   }
 

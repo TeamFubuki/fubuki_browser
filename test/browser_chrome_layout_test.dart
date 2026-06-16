@@ -52,6 +52,7 @@ void main() {
                   onToggleBookmark: null,
                   onOpenMenu: () {},
                   isBookmarked: false,
+                  onSuggestionsRequested: (_) async => [],
                 ),
               ],
             ),

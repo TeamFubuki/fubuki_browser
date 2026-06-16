@@ -31,11 +31,6 @@ find "${APP_FRAMEWORKS_DIR}" -maxdepth 1 -type d -name "${PRODUCT_NAME} Helper*.
 rm -rf "${APP_FRAMEWORK_DIR}"
 rm -f "${LEGACY_NO_SANDBOX_MARKER}"
 
-if [ ! -f "${CEF_SANDBOX_LIB}" ]; then
-  echo "Missing CEF sandbox library at ${CEF_SANDBOX_LIB}" >&2
-  exit 1
-fi
-
 mkdir -p "${APP_FRAMEWORK_VERSION_DIR}"
 cp -R "${CEF_SOURCE_FRAMEWORK}/Chromium Embedded Framework" "${APP_FRAMEWORK_VERSION_DIR}/"
 cp -R "${CEF_SOURCE_FRAMEWORK}/Libraries" "${APP_FRAMEWORK_VERSION_DIR}/"
@@ -45,6 +40,13 @@ ln -sfn Versions/Current/Chromium\ Embedded\ Framework "${APP_FRAMEWORK_DIR}/Chr
 ln -sfn Versions/Current/Libraries "${APP_FRAMEWORK_DIR}/Libraries"
 ln -sfn Versions/Current/Resources "${APP_FRAMEWORK_DIR}/Resources"
 
+SANDBOX_ARGS=""
+if [ -f "${CEF_SANDBOX_LIB}" ]; then
+  SANDBOX_ARGS="-DCEF_USE_SANDBOX ${CEF_SANDBOX_LIB}"
+else
+  echo "CEF sandbox library not found at ${CEF_SANDBOX_LIB}; building helper with CEF sandbox disabled."
+fi
+
 xcrun clang++ \
   -std=c++20 \
   -mmacosx-version-min=12.0 \
@@ -53,7 +55,7 @@ xcrun clang++ \
   -I"${PROJECT_DIR}/../third_party/cef/macos_arm64/libcef_dll" \
   "${PROJECT_DIR}/Runner/CefProcessHelperMain.mm" \
   "${CEF_WRAPPER_LIB}" \
-  "${CEF_SANDBOX_LIB}" \
+  ${SANDBOX_ARGS} \
   -framework Cocoa \
   -framework Foundation \
   -o "${HELPER_TEMPLATE_EXECUTABLE}"

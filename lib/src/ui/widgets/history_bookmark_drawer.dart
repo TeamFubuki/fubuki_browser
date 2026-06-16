@@ -5,7 +5,6 @@ import 'package:provider/provider.dart';
 import '../../core/browser_controller.dart';
 import '../../core/models/bookmark.dart';
 import '../../core/models/history_entry.dart';
-import '../../core/services/library_search_filter.dart';
 import '../localization/app_localizations.dart';
 
 class HistoryBookmarkDrawer extends StatelessWidget {
@@ -76,11 +75,65 @@ class _BookmarkPane extends StatefulWidget {
 
 class _BookmarkPaneState extends State<_BookmarkPane> {
   final TextEditingController _searchController = TextEditingController();
+  List<Bookmark> _filteredBookmarks = [];
+  bool _isSearching = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController.addListener(_onSearchChanged);
+    _loadInitialBookmarks();
+  }
 
   @override
   void dispose() {
+    _searchController.removeListener(_onSearchChanged);
     _searchController.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadInitialBookmarks() async {
+    final controller = context.read<BrowserController>();
+    final bookmarks = await controller.searchBookmarks('');
+    if (mounted) {
+      setState(() {
+        _filteredBookmarks = bookmarks;
+      });
+    }
+  }
+
+  void _onSearchChanged() {
+    final query = _searchController.text.trim();
+    _debouncedSearch(query);
+  }
+
+  Future<void> _debouncedSearch(String query) async {
+    if (_isSearching) return;
+    _isSearching = true;
+    await Future.delayed(const Duration(milliseconds: 150));
+    if (!mounted) {
+      _isSearching = false;
+      return;
+    }
+    final controller = context.read<BrowserController>();
+    final bookmarks = await controller.searchBookmarks(query);
+    if (mounted) {
+      setState(() {
+        _filteredBookmarks = bookmarks;
+      });
+    }
+    _isSearching = false;
+  }
+
+  Future<void> _refreshBookmarks() async {
+    final controller = context.read<BrowserController>();
+    final query = _searchController.text.trim();
+    final bookmarks = await controller.searchBookmarks(query);
+    if (mounted) {
+      setState(() {
+        _filteredBookmarks = bookmarks;
+      });
+    }
   }
 
   @override
@@ -89,14 +142,6 @@ class _BookmarkPaneState extends State<_BookmarkPane> {
     final l10n = AppLocalizations.of(context);
     final format =
         DateFormat('yyyy-MM-dd HH:mm', l10n.isJapanese ? 'ja' : 'en');
-    final query = _searchController.text.trim().toLowerCase();
-    final bookmarks = controller.bookmarks.where((item) {
-      return LibrarySearchFilter.matches(
-        title: item.title,
-        url: item.url,
-        query: query,
-      );
-    }).toList();
 
     return Column(
       children: [
@@ -108,14 +153,14 @@ class _BookmarkPaneState extends State<_BookmarkPane> {
         Expanded(
           child: _EmptyAwareList(
             isSourceEmpty: controller.bookmarks.isEmpty,
-            isFilteredEmpty: bookmarks.isEmpty,
+            isFilteredEmpty: _filteredBookmarks.isEmpty,
             emptyText: l10n.noBookmarks,
             noResultsText: l10n.noSearchResults,
             child: ListView.builder(
               padding: const EdgeInsets.fromLTRB(10, 4, 10, 16),
-              itemCount: bookmarks.length,
+              itemCount: _filteredBookmarks.length,
               itemBuilder: (context, index) {
-                final item = bookmarks[index];
+                final item = _filteredBookmarks[index];
                 return _LibraryTile(
                   title: item.title,
                   url: item.url,
@@ -190,6 +235,7 @@ class _BookmarkPaneState extends State<_BookmarkPane> {
       return;
     }
     await controller.renameBookmark(bookmark.id, nextTitle);
+    await _refreshBookmarks();
   }
 
   Future<void> _deleteBookmark(
@@ -217,6 +263,7 @@ class _BookmarkPaneState extends State<_BookmarkPane> {
     );
     if (shouldDelete == true) {
       await controller.deleteBookmark(bookmark.id);
+      await _refreshBookmarks();
     }
   }
 }
@@ -230,11 +277,65 @@ class _HistoryPane extends StatefulWidget {
 
 class _HistoryPaneState extends State<_HistoryPane> {
   final TextEditingController _searchController = TextEditingController();
+  List<HistoryEntry> _filteredHistory = [];
+  bool _isSearching = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController.addListener(_onSearchChanged);
+    _loadInitialHistory();
+  }
 
   @override
   void dispose() {
+    _searchController.removeListener(_onSearchChanged);
     _searchController.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadInitialHistory() async {
+    final controller = context.read<BrowserController>();
+    final history = await controller.searchHistory('');
+    if (mounted) {
+      setState(() {
+        _filteredHistory = history;
+      });
+    }
+  }
+
+  void _onSearchChanged() {
+    final query = _searchController.text.trim();
+    _debouncedSearch(query);
+  }
+
+  Future<void> _debouncedSearch(String query) async {
+    if (_isSearching) return;
+    _isSearching = true;
+    await Future.delayed(const Duration(milliseconds: 150));
+    if (!mounted) {
+      _isSearching = false;
+      return;
+    }
+    final controller = context.read<BrowserController>();
+    final history = await controller.searchHistory(query);
+    if (mounted) {
+      setState(() {
+        _filteredHistory = history;
+      });
+    }
+    _isSearching = false;
+  }
+
+  Future<void> _refreshHistory() async {
+    final controller = context.read<BrowserController>();
+    final query = _searchController.text.trim();
+    final history = await controller.searchHistory(query);
+    if (mounted) {
+      setState(() {
+        _filteredHistory = history;
+      });
+    }
   }
 
   @override
@@ -243,14 +344,6 @@ class _HistoryPaneState extends State<_HistoryPane> {
     final l10n = AppLocalizations.of(context);
     final format =
         DateFormat('yyyy-MM-dd HH:mm', l10n.isJapanese ? 'ja' : 'en');
-    final query = _searchController.text.trim().toLowerCase();
-    final history = controller.history.where((item) {
-      return LibrarySearchFilter.matches(
-        title: item.title,
-        url: item.url,
-        query: query,
-      );
-    }).toList();
 
     return Column(
       children: [
@@ -286,6 +379,7 @@ class _HistoryPaneState extends State<_HistoryPane> {
                       );
                       if (shouldDelete == true) {
                         await controller.clearHistory();
+                        await _refreshHistory();
                       }
                     },
               icon: const Icon(Icons.delete_sweep_rounded),
@@ -296,14 +390,14 @@ class _HistoryPaneState extends State<_HistoryPane> {
         Expanded(
           child: _EmptyAwareList(
             isSourceEmpty: controller.history.isEmpty,
-            isFilteredEmpty: history.isEmpty,
+            isFilteredEmpty: _filteredHistory.isEmpty,
             emptyText: l10n.noHistory,
             noResultsText: l10n.noSearchResults,
             child: ListView.builder(
               padding: const EdgeInsets.fromLTRB(10, 0, 10, 16),
-              itemCount: history.length,
+              itemCount: _filteredHistory.length,
               itemBuilder: (context, index) {
-                final item = history[index];
+                final item = _filteredHistory[index];
                 return _LibraryTile(
                   title: item.title,
                   url: item.url,
@@ -353,6 +447,7 @@ class _HistoryPaneState extends State<_HistoryPane> {
     );
     if (shouldDelete == true) {
       await controller.deleteHistoryEntry(entry.id);
+      await _refreshHistory();
     }
   }
 }

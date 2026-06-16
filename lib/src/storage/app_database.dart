@@ -21,7 +21,7 @@ class AppDatabase {
     return databaseFactory.openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 4,
+        version: 5,
         onCreate: (db, version) async {
           await db.execute('''
             CREATE TABLE bookmarks (
@@ -56,6 +56,8 @@ class AppDatabase {
               shortcut_bindings TEXT NOT NULL DEFAULT '{}'
             )
           ''');
+          await _createFtsTables(db);
+          await _createFtsTriggers(db);
         },
         onUpgrade: (db, oldVersion, newVersion) async {
           if (oldVersion < 2) {
@@ -91,8 +93,87 @@ class AppDatabase {
               'ALTER TABLE settings ADD COLUMN download_directory_path TEXT',
             );
           }
+          if (oldVersion < 5) {
+            await _createFtsTables(db);
+            await _createFtsTriggers(db);
+            await _populateFtsTables(db);
+          }
         },
       ),
     );
+  }
+
+  static Future<void> _createFtsTables(Database db) async {
+    await db.execute('''
+      CREATE VIRTUAL TABLE IF NOT EXISTS bookmarks_fts USING fts5(
+        title, url, content='bookmarks', content_rowid='rowid'
+      )
+    ''');
+    await db.execute('''
+      CREATE VIRTUAL TABLE IF NOT EXISTS history_entries_fts USING fts5(
+        title, url, content='history_entries', content_rowid='rowid'
+      )
+    ''');
+  }
+
+  static Future<void> _createFtsTriggers(Database db) async {
+    final tables = await db.rawQuery(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('bookmarks', 'history_entries')",
+    );
+    final tableNames = tables.map((t) => t['name'] as String).toSet();
+
+    if (tableNames.contains('bookmarks')) {
+      await db.execute('''
+        CREATE TRIGGER IF NOT EXISTS bookmarks_ai AFTER INSERT ON bookmarks BEGIN
+          INSERT INTO bookmarks_fts(rowid, title, url) VALUES (new.rowid, new.title, new.url);
+        END
+      ''');
+      await db.execute('''
+        CREATE TRIGGER IF NOT EXISTS bookmarks_ad AFTER DELETE ON bookmarks BEGIN
+          INSERT INTO bookmarks_fts(bookmarks_fts, rowid, title, url) VALUES ('delete', old.rowid, old.title, old.url);
+        END
+      ''');
+      await db.execute('''
+        CREATE TRIGGER IF NOT EXISTS bookmarks_au AFTER UPDATE ON bookmarks BEGIN
+          INSERT INTO bookmarks_fts(bookmarks_fts, rowid, title, url) VALUES ('delete', old.rowid, old.title, old.url);
+          INSERT INTO bookmarks_fts(rowid, title, url) VALUES (new.rowid, new.title, new.url);
+        END
+      ''');
+    }
+
+    if (tableNames.contains('history_entries')) {
+      await db.execute('''
+        CREATE TRIGGER IF NOT EXISTS history_ai AFTER INSERT ON history_entries BEGIN
+          INSERT INTO history_entries_fts(rowid, title, url) VALUES (new.rowid, new.title, new.url);
+        END
+      ''');
+      await db.execute('''
+        CREATE TRIGGER IF NOT EXISTS history_ad AFTER DELETE ON history_entries BEGIN
+          INSERT INTO history_entries_fts(history_entries_fts, rowid, title, url) VALUES ('delete', old.rowid, old.title, old.url);
+        END
+      ''');
+      await db.execute('''
+        CREATE TRIGGER IF NOT EXISTS history_au AFTER UPDATE ON history_entries BEGIN
+          INSERT INTO history_entries_fts(history_entries_fts, rowid, title, url) VALUES ('delete', old.rowid, old.title, old.url);
+          INSERT INTO history_entries_fts(rowid, title, url) VALUES (new.rowid, new.title, new.url);
+        END
+      ''');
+    }
+  }
+
+  static Future<void> _populateFtsTables(Database db) async {
+    final tables = await db.rawQuery(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('bookmarks', 'history_entries')",
+    );
+    final tableNames = tables.map((t) => t['name'] as String).toSet();
+
+    if (tableNames.contains('bookmarks')) {
+      await db.execute(
+          'INSERT INTO bookmarks_fts(rowid, title, url) SELECT rowid, title, url FROM bookmarks');
+    }
+    if (tableNames.contains('history_entries')) {
+      await db.execute(
+          'INSERT INTO history_entries_fts(rowid, title, url) SELECT rowid, title, url FROM history_entries');
+    }
   }
 }

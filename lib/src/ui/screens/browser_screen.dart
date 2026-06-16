@@ -225,7 +225,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
     final l10n = AppLocalizations.of(context);
     final activeTab = controller.activeTab;
     final settings = controller.settings ?? AppSettings.defaults();
-    if (activeTab != null && _addressController.text != activeTab.url) {
+    if (!_addressFocusNode.hasFocus &&
+        activeTab != null &&
+        _addressController.text != activeTab.url) {
       _addressController.text = activeTab.url;
       _addressController.selection = TextSelection.collapsed(
         offset: _addressController.text.length,
@@ -703,6 +705,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
                     onOpenMenu: () {
                       _scaffoldKey.currentState?.openEndDrawer();
                     },
+                    onSuggestionsRequested: controller.getAddressSuggestions,
                   ),
                 ),
               ],
@@ -782,6 +785,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
                 onOpenMenu: () {
                   _scaffoldKey.currentState?.openEndDrawer();
                 },
+                onSuggestionsRequested: controller.getAddressSuggestions,
               ),
             ),
             const SizedBox(height: 8),
