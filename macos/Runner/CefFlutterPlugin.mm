@@ -556,12 +556,8 @@ class CefFlutterPluginImpl {
       return false;
     }
 
-    NSString* no_sandbox_marker =
-        [NSBundle.mainBundle.resourcePath stringByAppendingPathComponent:@".fubuki_cef_no_sandbox"];
-
     CefSettings settings;
-    settings.no_sandbox =
-        [NSFileManager.defaultManager fileExistsAtPath:no_sandbox_marker];
+    settings.no_sandbox = false;
     settings.external_message_pump = true;
     settings.windowless_rendering_enabled = false;
     settings.log_severity = LOGSEVERITY_INFO;
