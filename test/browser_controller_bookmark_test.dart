@@ -101,6 +101,9 @@ class _FakePathProviderPlatform extends PathProviderPlatform {
 
 class _FakeWebEngineAdapter implements WebEngineAdapter {
   @override
+  WebEngineCapabilities get capabilities => const WebEngineCapabilities();
+
+  @override
   Future<void> createTab(String tabId) async {}
 
   @override
@@ -110,7 +113,7 @@ class _FakeWebEngineAdapter implements WebEngineAdapter {
   Widget buildView(String tabId) => const SizedBox.shrink();
 
   @override
-  Future<void> chooseDownloadPath(String tabId) async {}
+  Future<String?> pickDownloadDirectory() async => null;
 
   @override
   void dispose() {}
@@ -136,8 +139,12 @@ class _FakeWebEngineAdapter implements WebEngineAdapter {
   Future<void> openDevTools(String tabId) async {}
 
   @override
+  Future<void> revealDownloadInFolder(String path) async {}
+
+  @override
   Future<void> stop(String tabId) async {}
 
   @override
-  Future<void> updateSettings(AppSettings settings) async {}
+  @override
+  void updateSettings(AppSettings settings) {}
 }

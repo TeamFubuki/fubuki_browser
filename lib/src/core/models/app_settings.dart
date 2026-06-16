@@ -319,6 +319,7 @@ class AppSettings {
     required this.localeMode,
     required this.uiFontFamily,
     required this.useVerticalTabs,
+    required this.downloadDirectoryPath,
     required this.shortcutBindings,
   });
 
@@ -330,6 +331,7 @@ class AppSettings {
   final AppLocaleMode localeMode;
   final UiFontFamily uiFontFamily;
   final bool useVerticalTabs;
+  final String? downloadDirectoryPath;
   final Map<BrowserShortcutAction, String> shortcutBindings;
 
   factory AppSettings.defaults() {
@@ -342,6 +344,7 @@ class AppSettings {
       localeMode: AppLocaleMode.system,
       uiFontFamily: UiFontFamily.system,
       useVerticalTabs: false,
+      downloadDirectoryPath: null,
       shortcutBindings: ShortcutCatalog.defaults(),
     );
   }
@@ -355,6 +358,7 @@ class AppSettings {
     AppLocaleMode? localeMode,
     UiFontFamily? uiFontFamily,
     bool? useVerticalTabs,
+    Object? downloadDirectoryPath = _sentinel,
     Map<BrowserShortcutAction, String>? shortcutBindings,
   }) {
     return AppSettings(
@@ -366,6 +370,9 @@ class AppSettings {
       localeMode: localeMode ?? this.localeMode,
       uiFontFamily: uiFontFamily ?? this.uiFontFamily,
       useVerticalTabs: useVerticalTabs ?? this.useVerticalTabs,
+      downloadDirectoryPath: identical(downloadDirectoryPath, _sentinel)
+          ? this.downloadDirectoryPath
+          : downloadDirectoryPath as String?,
       shortcutBindings: shortcutBindings ??
           Map<BrowserShortcutAction, String>.from(this.shortcutBindings),
     );
@@ -399,6 +406,7 @@ class AppSettings {
       'locale_code': localeMode.name,
       'ui_font_family': uiFontFamily.name,
       'vertical_tabs': useVerticalTabs ? 1 : 0,
+      'download_directory_path': downloadDirectoryPath,
       'shortcut_bindings': jsonEncode(
         {
           for (final entry in shortcutBindings.entries)
@@ -454,6 +462,9 @@ class AppSettings {
       ),
       useVerticalTabs:
           _readBool(map['vertical_tabs']) ?? defaults.useVerticalTabs,
+      downloadDirectoryPath:
+          _readNullableString(map['download_directory_path']) ??
+              defaults.downloadDirectoryPath,
       shortcutBindings: {
         ...defaults.shortcutBindings,
         ...decodedBindings,
@@ -466,6 +477,14 @@ class AppSettings {
       return value != 0;
     }
     return null;
+  }
+
+  static String? _readNullableString(Object? value) {
+    if (value is! String) {
+      return null;
+    }
+    final trimmed = value.trim();
+    return trimmed.isEmpty ? null : trimmed;
   }
 
   static Map<BrowserShortcutAction, String> _decodeShortcutBindings(
@@ -496,3 +515,5 @@ class AppSettings {
     }
   }
 }
+
+const Object _sentinel = Object();

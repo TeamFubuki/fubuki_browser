@@ -35,4 +35,21 @@ class BookmarkRepository {
       whereArgs: [url],
     );
   }
+
+  Future<void> delete(String id) async {
+    await _database.database.delete(
+      'bookmarks',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  Future<void> updateTitle(String id, String title) async {
+    await _database.database.update(
+      'bookmarks',
+      {'title': title},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
 }

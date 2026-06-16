@@ -80,10 +80,15 @@ class AppLocalizations {
   String get reload => isJapanese ? '再読み込み' : 'Reload';
   String get menu => isJapanese ? 'メニュー' : 'Menu';
   String get pageLoadFailed =>
-      isJapanese ? 'ページを読み込めませんでした' : 'This page could not be loaded';
+      isJapanese ? 'ページを開けませんでした' : 'The page could not be opened';
   String get tryAnotherAddress => isJapanese
       ? 'アドレスを確認して再読み込みしてください'
       : 'Check the address and try reloading.';
+  String get goHome => isJapanese ? 'ホームへ戻る' : 'Go home';
+  String get copyUrl => isJapanese ? 'URLをコピー' : 'Copy URL';
+  String get urlCopied => isJapanese ? 'URLをコピーしました。' : 'URL copied.';
+  String errorCode(int code) =>
+      isJapanese ? 'エラーコード $code' : 'Error code $code';
   String get openNewTabAction => isJapanese ? '新しいタブを開く' : 'Open new tab';
   String get closeCurrentTabAction =>
       isJapanese ? '現在のタブを閉じる' : 'Close current tab';
@@ -107,6 +112,27 @@ class AppLocalizations {
   String get clear => isJapanese ? '消去' : 'Clear';
   String get browsingHistoryCleared =>
       isJapanese ? '閲覧履歴を消去しました。' : 'Browsing history cleared.';
+  String get searchBookmarks => isJapanese ? 'ブックマークを検索' : 'Search bookmarks';
+  String get searchHistory => isJapanese ? '履歴を検索' : 'Search history';
+  String get noBookmarks =>
+      isJapanese ? 'ブックマークはまだありません。' : 'No bookmarks yet.';
+  String get noHistory => isJapanese ? '履歴はまだありません。' : 'No history yet.';
+  String get noSearchResults =>
+      isJapanese ? '一致する項目はありません。' : 'No matching items.';
+  String get edit => isJapanese ? '編集' : 'Edit';
+  String get editBookmark => isJapanese ? 'ブックマークを編集' : 'Edit bookmark';
+  String get bookmarkTitle => isJapanese ? 'ブックマーク名' : 'Bookmark title';
+  String get deleteBookmarkQuestion =>
+      isJapanese ? 'ブックマークを削除しますか？' : 'Delete bookmark?';
+  String get deleteHistoryQuestion =>
+      isJapanese ? '履歴項目を削除しますか？' : 'Delete history item?';
+  String get recentHistory => isJapanese ? '最近開いた履歴' : 'Recently opened';
+  String get emptyRecentHistory => isJapanese
+      ? 'ページを開くと、ここに最近の履歴が表示されます。'
+      : 'Recently opened pages will appear here.';
+  String get emptyBookmarks => isJapanese
+      ? 'ブックマークすると、ここからすぐ開けます。'
+      : 'Saved bookmarks will appear here.';
   String get chooseSearchAndHomepage => isJapanese
       ? '検索の解決方法と新しいセッションの開始先を選択します。'
       : 'Choose how searches resolve and where a fresh session begins.';
@@ -166,6 +192,71 @@ class AppLocalizations {
       ? 'Chrome 拡張機能のインストールは無効'
       : 'Chrome extension installation disabled';
   String get newTab => isJapanese ? '新しいタブ' : 'New tab';
+  String get search => isJapanese ? '検索' : 'Search';
+  String get newTabAndHome => isJapanese ? '新しいタブ / ホーム' : 'New tab / Home';
+  String get tabs => isJapanese ? 'タブ' : 'Tabs';
+  String get downloads => isJapanese ? 'ダウンロード' : 'Downloads';
+  String get privacy => isJapanese ? 'プライバシー' : 'Privacy';
+  String get developer => isJapanese ? '開発者向け' : 'Developer';
+  String get searchSettings => isJapanese ? '設定を検索' : 'Search settings';
+  String get resetSettings => isJapanese ? '設定をリセット' : 'Reset settings';
+  String get resetSettingsQuestion =>
+      isJapanese ? '設定をリセットしますか？' : 'Reset settings?';
+  String get resetSettingsDescription => isJapanese
+      ? '検索、外観、ホーム、タブ、ショートカット設定を既定値に戻します。'
+      : 'Search, appearance, home, tabs, and shortcut settings will return to defaults.';
+  String get settingsReset => isJapanese ? '設定をリセットしました。' : 'Settings reset.';
+  String get appliedImmediately =>
+      isJapanese ? '変更はすぐに反映されます。' : 'Changes apply immediately.';
+  String get restartRequired =>
+      isJapanese ? '再起動が必要な設定はありません。' : 'No setting here requires restart.';
+  String get noSettingsResults =>
+      isJapanese ? '一致する設定はありません。' : 'No matching settings.';
+  String get downloadsDescription => isJapanese
+      ? 'ダウンロード先と保存動作を確認します。'
+      : 'Review download location and save behavior.';
+  String get downloadLocation => isJapanese ? '保存先フォルダ' : 'Download folder';
+  String get downloadLocationDescription => isJapanese
+      ? 'ダウンロードを保存するフォルダを選択します。'
+      : 'Choose the folder where downloads are saved.';
+  String get downloadLocationDefault =>
+      isJapanese ? 'システム標準のダウンロードフォルダ' : 'System default Downloads folder';
+  String get chooseFolder => isJapanese ? 'フォルダを選択' : 'Choose folder';
+  String get useDefault => isJapanese ? '標準に戻す' : 'Use default';
+  String get downloadLocationUpdated =>
+      isJapanese ? 'ダウンロード保存先を更新しました。' : 'Download folder updated.';
+  String get revealInFinder => isJapanese ? '保存場所を開く' : 'Show in Finder';
+  String get openDownloadFolder => isJapanese ? '保存場所を開く' : 'Open location';
+  String get privacyDescription => isJapanese
+      ? 'ローカルに保存された閲覧データを管理します。'
+      : 'Manage browsing data stored on this device.';
+  String get developerDescription => isJapanese
+      ? '実行環境と開発者向け情報を確認します。'
+      : 'Inspect runtime and developer-facing details.';
+  String get tabsDescription => isJapanese
+      ? 'タブの表示位置と移動方法を調整します。'
+      : 'Adjust tab placement and navigation.';
+  String get downloadLocationManaged => isJapanese
+      ? '保存先を指定しない場合は、システム標準のダウンロードフォルダを使用します。'
+      : 'If no custom folder is selected, the system Downloads folder is used.';
+  String get downloadLocationUnsupported => isJapanese
+      ? 'このエンジンでは保存先フォルダの変更に対応していません。'
+      : 'This engine does not support changing the download folder.';
+  String get downloadInProgress => isJapanese ? 'ダウンロード中' : 'Downloading';
+  String get downloadCompleted => isJapanese ? 'ダウンロード完了' : 'Download complete';
+  String get downloadFailed => isJapanese ? 'ダウンロード失敗' : 'Download failed';
+  String get downloadCanceled => isJapanese ? 'ダウンロードを中止' : 'Download canceled';
+  String get downloadPreparing =>
+      isJapanese ? 'ダウンロードを開始しています…' : 'Starting download...';
+  String get downloadUnknownFile =>
+      isJapanese ? 'ファイル名を取得中' : 'Resolving file name';
+  String get downloadProgressUnknown =>
+      isJapanese ? 'サイズを取得中' : 'Waiting for file size';
+  String get downloadOpenFolderFailed =>
+      isJapanese ? '保存場所を開けませんでした。' : 'Could not open the saved location.';
+  String get downloadOpenFolderUnsupported => isJapanese
+      ? 'このエンジンでは保存場所を開けません。'
+      : 'This engine cannot open the saved location.';
 
   String tabLabel(int index) =>
       isJapanese ? 'タブ ${index + 1}' : 'Tab ${index + 1}';

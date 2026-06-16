@@ -116,12 +116,11 @@ class _FubukiCommandBarState extends State<FubukiCommandBar> {
         _errorText = widget.executionErrorText;
       });
     } finally {
-      if (!mounted) {
-        return;
+      if (mounted) {
+        setState(() {
+          _isExecuting = false;
+        });
       }
-      setState(() {
-        _isExecuting = false;
-      });
     }
   }
 

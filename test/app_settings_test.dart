@@ -24,5 +24,15 @@ void main() {
       expect(settings.usesFubukiStart, isFalse);
       expect(settings.resolvedHomepageUrl, 'https://example.com');
     });
+
+    test('clears download directory when null is passed explicitly', () {
+      final settings = AppSettings.defaults().copyWith(
+        downloadDirectoryPath: '/tmp/downloads',
+      );
+
+      final cleared = settings.copyWith(downloadDirectoryPath: null);
+
+      expect(cleared.downloadDirectoryPath, isNull);
+    });
   });
 }

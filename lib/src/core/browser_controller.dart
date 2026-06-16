@@ -8,6 +8,7 @@ import '../storage/history_repository.dart';
 import '../storage/settings_repository.dart';
 import 'models/app_settings.dart';
 import 'models/bookmark.dart';
+import 'models/browser_download.dart';
 import 'models/browser_tab.dart';
 import 'models/history_entry.dart';
 import 'services/search_query_resolver.dart';
@@ -33,6 +34,8 @@ class BrowserController extends ChangeNotifier {
   final List<HistoryEntry> _history = <HistoryEntry>[];
   final Map<String, StreamSubscription<WebEngineEvent>> _subscriptions =
       <String, StreamSubscription<WebEngineEvent>>{};
+  final Map<String, Map<int, BrowserDownload>> _downloadsByTab =
+      <String, Map<int, BrowserDownload>>{};
   final Set<String> _closingTabIds = <String>{};
 
   AppSettings? _settings;
@@ -43,6 +46,28 @@ class BrowserController extends ChangeNotifier {
   List<HistoryEntry> get history => List<HistoryEntry>.unmodifiable(_history);
   AppSettings? get settings => _settings;
   String? get activeTabId => _activeTabId;
+  List<BrowserDownload> get activeDownloads {
+    final tabId = _activeTabId;
+    if (tabId == null) {
+      return const <BrowserDownload>[];
+    }
+    final downloads =
+        _downloadsByTab[tabId]?.values.toList() ?? <BrowserDownload>[];
+    downloads.sort(_compareDownloads);
+    return List<BrowserDownload>.unmodifiable(downloads);
+  }
+
+  BrowserDownload? get activeDownload {
+    final downloads = activeDownloads;
+    return downloads.isEmpty ? null : downloads.first;
+  }
+
+  bool get canChooseDownloadDirectory =>
+      _engineAdapter.capabilities.supportsCustomDownloadDirectory;
+
+  bool get canRevealDownloadInFolder =>
+      _engineAdapter.capabilities.supportsRevealDownloadInFolder;
+
   bool get isActiveTabBookmarked {
     final tab = activeTab;
     if (tab == null || tab.url.isEmpty) {
@@ -103,20 +128,14 @@ class BrowserController extends ChangeNotifier {
   }
 
   Future<void> closeTab(String tabId) async {
-    _debugLog(
-      'closeTab requested tab=$tabId active=$_activeTabId count=${_tabs.length}',
-    );
     if (_tabs.length == 1) {
-      _debugLog('closeTab ignored because this is the last tab');
       return;
     }
     final tabIndex = _tabs.indexWhere((tab) => tab.id == tabId);
     if (tabIndex == -1) {
-      _debugLog('closeTab ignored because tab was not found');
       return;
     }
     if (!_closingTabIds.add(tabId)) {
-      _debugLog('closeTab ignored because tab is already closing');
       return;
     }
 
@@ -130,15 +149,9 @@ class BrowserController extends ChangeNotifier {
       }
 
       notifyListeners();
-      _debugLog(
-        'closeTab state updated tab=$tabId nextActive=$_activeTabId count=${_tabs.length}',
-      );
-
       await _subscriptions.remove(tabId)?.cancel();
-      _debugLog('closeTab subscription cancelled tab=$tabId');
-
+      _downloadsByTab.remove(tabId);
       await _engineAdapter.closeTab(tabId);
-      _debugLog('closeTab engine close completed tab=$tabId');
     } finally {
       _closingTabIds.remove(tabId);
     }
@@ -174,6 +187,8 @@ class BrowserController extends ChangeNotifier {
         isLoading: true,
         progress: 0,
         showNewTabPage: false,
+        canGoBack: tab.canGoBack,
+        canGoForward: tab.canGoForward,
         errorText: null,
         failedUrl: null,
         errorCode: null,
@@ -228,6 +243,25 @@ class BrowserController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> deleteBookmark(String id) async {
+    await _bookmarkRepository.delete(id);
+    _bookmarks.removeWhere((item) => item.id == id);
+    notifyListeners();
+  }
+
+  Future<void> renameBookmark(String id, String title) async {
+    final nextTitle = title.trim();
+    if (nextTitle.isEmpty) {
+      return;
+    }
+    await _bookmarkRepository.updateTitle(id, nextTitle);
+    final index = _bookmarks.indexWhere((item) => item.id == id);
+    if (index != -1) {
+      _bookmarks[index] = _bookmarks[index].copyWith(title: nextTitle);
+      notifyListeners();
+    }
+  }
+
   Future<void> removeBookmarkByUrl(String url) async {
     if (url.isEmpty) {
       return;
@@ -260,6 +294,60 @@ class BrowserController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<bool> chooseDownloadDirectory() async {
+    if (!canChooseDownloadDirectory) {
+      return false;
+    }
+    final selectedPath = await _engineAdapter.pickDownloadDirectory();
+    if (selectedPath == null) {
+      return false;
+    }
+    final settings = _settings ?? AppSettings.defaults();
+    await updateSettings(
+      settings.copyWith(downloadDirectoryPath: selectedPath),
+    );
+    return true;
+  }
+
+  Future<void> clearDownloadDirectory() async {
+    final settings = _settings ?? AppSettings.defaults();
+    await updateSettings(settings.copyWith(downloadDirectoryPath: null));
+  }
+
+  Future<String?> revealDownloadInFolder(String path) async {
+    if (path.trim().isEmpty) {
+      return null;
+    }
+    if (!canRevealDownloadInFolder) {
+      return 'unsupported';
+    }
+    try {
+      await _engineAdapter.revealDownloadInFolder(path);
+      return null;
+    } catch (_) {
+      return 'failed';
+    }
+  }
+
+  void dismissDownload(int downloadId) {
+    final tabId = _activeTabId;
+    if (tabId == null) {
+      return;
+    }
+    final downloads = _downloadsByTab[tabId];
+    if (downloads == null || downloads.remove(downloadId) == null) {
+      return;
+    }
+    if (downloads.isEmpty) {
+      _downloadsByTab.remove(tabId);
+    }
+    notifyListeners();
+  }
+
+  Future<void> resetSettings() async {
+    await updateSettings(AppSettings.defaults());
+  }
+
   Future<void> openSettingsHome() async {
     final settings = _settings ?? AppSettings.defaults();
     if (settings.usesFubukiStart) {
@@ -277,6 +365,11 @@ class BrowserController extends ChangeNotifier {
           progress: 0,
           showNewTabPage: true,
           title: 'New Tab',
+          canGoBack: false,
+          canGoForward: false,
+          errorText: null,
+          failedUrl: null,
+          errorCode: null,
         ),
       );
       notifyListeners();
@@ -314,6 +407,12 @@ class BrowserController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> deleteHistoryEntry(String id) async {
+    await _historyRepository.delete(id);
+    _history.removeWhere((item) => item.id == id);
+    notifyListeners();
+  }
+
   Widget buildEngineView(String tabId) {
     return _engineAdapter.buildView(tabId);
   }
@@ -347,6 +446,9 @@ class BrowserController extends ChangeNotifier {
               url: event.url ?? tab.url,
               faviconUrl:
                   event.faviconUrl ?? (urlChanged ? '' : tab.faviconUrl),
+              errorText: urlChanged ? null : tab.errorText,
+              failedUrl: urlChanged ? null : tab.failedUrl,
+              errorCode: urlChanged ? null : tab.errorCode,
             );
           },
         );
@@ -365,6 +467,25 @@ class BrowserController extends ChangeNotifier {
             unawaited(_recordHistory(current.url, current.title));
           }
         }
+      case NavigationStateChangedEvent():
+        _updateTab(
+          tabId,
+          (tab) {
+            final urlChanged = event.url != null && event.url != tab.url;
+            final nextUrl = event.url ?? tab.url;
+            return tab.copyWith(
+              url: nextUrl,
+              canGoBack: event.canGoBack ?? tab.canGoBack,
+              canGoForward: event.canGoForward ?? tab.canGoForward,
+              isLoading: event.isLoading ?? tab.isLoading,
+              progress: event.progress ?? tab.progress,
+              faviconUrl: urlChanged ? '' : tab.faviconUrl,
+              errorText: urlChanged ? null : tab.errorText,
+              failedUrl: urlChanged ? null : tab.failedUrl,
+              errorCode: urlChanged ? null : tab.errorCode,
+            );
+          },
+        );
       case LoadErrorEvent():
         _updateTab(
           tabId,
@@ -386,8 +507,32 @@ class BrowserController extends ChangeNotifier {
             ),
           );
         }
+      case DownloadStateChangedEvent():
+        final downloads = _downloadsByTab.putIfAbsent(
+          tabId,
+          () => <int, BrowserDownload>{},
+        );
+        downloads[event.downloadId] = BrowserDownload(
+          id: event.downloadId,
+          fileName: event.fileName,
+          status: event.status,
+          progress: event.progress,
+          receivedBytes: event.receivedBytes,
+          totalBytes: event.totalBytes,
+          fullPath: event.fullPath,
+          message: event.message,
+        );
     }
     notifyListeners();
+  }
+
+  static int _compareDownloads(BrowserDownload a, BrowserDownload b) {
+    final aActive = a.status == BrowserDownloadStatus.inProgress;
+    final bActive = b.status == BrowserDownloadStatus.inProgress;
+    if (aActive != bActive) {
+      return aActive ? -1 : 1;
+    }
+    return b.id.compareTo(a.id);
   }
 
   void _updateTab(String tabId, BrowserTab Function(BrowserTab tab) transform) {
@@ -405,9 +550,5 @@ class BrowserController extends ChangeNotifier {
     }
     _engineAdapter.dispose();
     super.dispose();
-  }
-
-  void _debugLog(String message) {
-    debugPrint('[BrowserController] $message');
   }
 }

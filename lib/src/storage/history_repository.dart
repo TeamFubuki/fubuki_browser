@@ -22,4 +22,12 @@ class HistoryRepository {
   Future<void> clear() async {
     await _database.database.delete('history_entries');
   }
+
+  Future<void> delete(String id) async {
+    await _database.database.delete(
+      'history_entries',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
 }

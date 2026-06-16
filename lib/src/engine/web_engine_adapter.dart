@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
+import '../core/models/browser_download.dart';
 import '../core/models/app_settings.dart';
 
 abstract class WebEngineAdapter {
+  WebEngineCapabilities get capabilities;
   Future<void> createTab(String tabId);
   Future<void> closeTab(String tabId);
   Future<void> loadUrl(String tabId, String url);
@@ -13,11 +15,24 @@ abstract class WebEngineAdapter {
   Future<void> reload(String tabId);
   Future<void> stop(String tabId);
   Future<void> openDevTools(String tabId);
-  Future<void> chooseDownloadPath(String tabId);
+  Future<String?> pickDownloadDirectory();
+  Future<void> revealDownloadInFolder(String path);
   void updateSettings(AppSettings settings);
   Widget buildView(String tabId);
   Stream<WebEngineEvent> eventsFor(String tabId);
   void dispose();
+}
+
+class WebEngineCapabilities {
+  const WebEngineCapabilities({
+    this.supportsCustomDownloadDirectory = false,
+    this.supportsRevealDownloadInFolder = false,
+    this.supportsDownloadEvents = false,
+  });
+
+  final bool supportsCustomDownloadDirectory;
+  final bool supportsRevealDownloadInFolder;
+  final bool supportsDownloadEvents;
 }
 
 sealed class WebEngineEvent {
@@ -36,6 +51,22 @@ class LoadStateChangedEvent extends WebEngineEvent {
   const LoadStateChangedEvent({required this.isLoading, this.progress});
 
   final bool isLoading;
+  final double? progress;
+}
+
+class NavigationStateChangedEvent extends WebEngineEvent {
+  const NavigationStateChangedEvent({
+    this.canGoBack,
+    this.canGoForward,
+    this.url,
+    this.isLoading,
+    this.progress,
+  });
+
+  final bool? canGoBack;
+  final bool? canGoForward;
+  final String? url;
+  final bool? isLoading;
   final double? progress;
 }
 
@@ -59,4 +90,26 @@ class PopupRequestedEvent extends WebEngineEvent {
 
   final String targetUrl;
   final String? frameName;
+}
+
+class DownloadStateChangedEvent extends WebEngineEvent {
+  const DownloadStateChangedEvent({
+    required this.downloadId,
+    required this.status,
+    required this.fileName,
+    this.fullPath,
+    this.progress,
+    this.receivedBytes,
+    this.totalBytes,
+    this.message,
+  });
+
+  final int downloadId;
+  final BrowserDownloadStatus status;
+  final String fileName;
+  final String? fullPath;
+  final double? progress;
+  final int? receivedBytes;
+  final int? totalBytes;
+  final String? message;
 }

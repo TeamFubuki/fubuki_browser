@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/models/browser_download.dart';
 import '../../core/models/app_settings.dart';
 import '../web_engine_adapter.dart';
 
@@ -30,6 +31,13 @@ class CefWebEngineAdapter implements WebEngineAdapter {
       <String, _EngineViewState>{};
 
   StreamSubscription<dynamic>? _eventSubscription;
+
+  @override
+  WebEngineCapabilities get capabilities => const WebEngineCapabilities(
+        supportsCustomDownloadDirectory: true,
+        supportsRevealDownloadInFolder: true,
+        supportsDownloadEvents: true,
+      );
 
   @override
   Future<void> createTab(String tabId) async {
@@ -106,13 +114,31 @@ class CefWebEngineAdapter implements WebEngineAdapter {
   }
 
   @override
-  Future<void> chooseDownloadPath(String tabId) async {}
+  Future<String?> pickDownloadDirectory() async {
+    if (!Platform.isMacOS) {
+      return null;
+    }
+    return _methodChannel.invokeMethod<String>('pickDownloadDirectory');
+  }
+
+  @override
+  Future<void> revealDownloadInFolder(String path) {
+    return _invoke(
+      'revealDownloadInFolder',
+      <String, Object?>{'path': path},
+    );
+  }
 
   @override
   void updateSettings(AppSettings settings) {
     if (!Platform.isMacOS) {
       return;
     }
+    unawaited(
+      _methodChannel.invokeMethod<void>('updateSettings', <String, Object?>{
+        'downloadDirectoryPath': settings.downloadDirectoryPath,
+      }),
+    );
   }
 
   @override
@@ -202,6 +228,16 @@ class CefWebEngineAdapter implements WebEngineAdapter {
             progress: (event['progress'] as num?)?.toDouble(),
           ),
         );
+      case 'navigationStateChanged':
+        _controllers[tabId]?.add(
+          NavigationStateChangedEvent(
+            canGoBack: event['canGoBack'] as bool?,
+            canGoForward: event['canGoForward'] as bool?,
+            url: event['url'] as String?,
+            isLoading: event['isLoading'] as bool?,
+            progress: (event['progress'] as num?)?.toDouble(),
+          ),
+        );
       case 'loadError':
         _viewStates[tabId] = _EngineViewState(
           headline: 'Failed to load the page.',
@@ -222,7 +258,29 @@ class CefWebEngineAdapter implements WebEngineAdapter {
             frameName: event['frameName'] as String?,
           ),
         );
+      case 'downloadStateChanged':
+        _controllers[tabId]?.add(
+          DownloadStateChangedEvent(
+            downloadId: (event['downloadId'] as num?)?.toInt() ?? -1,
+            status: _parseDownloadStatus(event['status'] as String?),
+            fileName: event['fileName'] as String? ?? '',
+            fullPath: event['fullPath'] as String?,
+            progress: (event['progress'] as num?)?.toDouble(),
+            receivedBytes: (event['receivedBytes'] as num?)?.toInt(),
+            totalBytes: (event['totalBytes'] as num?)?.toInt(),
+            message: event['message'] as String?,
+          ),
+        );
     }
+  }
+
+  BrowserDownloadStatus _parseDownloadStatus(String? status) {
+    return switch (status) {
+      'completed' => BrowserDownloadStatus.completed,
+      'failed' => BrowserDownloadStatus.failed,
+      'canceled' => BrowserDownloadStatus.canceled,
+      _ => BrowserDownloadStatus.inProgress,
+    };
   }
 
   void _handleNativeError(Object error) {
