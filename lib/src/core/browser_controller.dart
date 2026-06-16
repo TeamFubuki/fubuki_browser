@@ -444,6 +444,17 @@ class BrowserController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void reorderTab((int, int) move) {
+    final (oldIndex, newIndex) = move;
+    if (oldIndex < 0 || oldIndex >= _tabs.length) return;
+    if (newIndex < 0 || newIndex >= _tabs.length) return;
+    if (oldIndex == newIndex) return;
+
+    final tab = _tabs.removeAt(oldIndex);
+    _tabs.insert(newIndex, tab);
+    notifyListeners();
+  }
+
   Future<void> clearHistory() async {
     await _historyRepository.clear();
     _history.clear();

@@ -40,6 +40,7 @@ void main() {
                   onAddTab: () {},
                   onCloseTab: (_) {},
                   onSelectTab: (_) {},
+                  onReorderTab: null,
                 ),
                 const SizedBox(height: 6),
                 BrowserToolbar(
@@ -92,6 +93,7 @@ void main() {
               onAddTab: () {},
               onCloseTab: (_) {},
               onSelectTab: (_) {},
+              onReorderTab: null,
             ),
           ),
         ),

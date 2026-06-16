@@ -26,6 +26,7 @@ void main() {
             onAddTab: () {},
             onCloseTab: (_) {},
             onSelectTab: (_) {},
+            onReorderTab: null,
           ),
         ),
       ),

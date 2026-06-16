@@ -293,6 +293,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
                   onSelectTab: (tabId) {
                     controller.setActiveTab(tabId);
                   },
+                  onReorderTab: controller.reorderTab,
                 ),
                 const SizedBox(height: 6),
                 Padding(
