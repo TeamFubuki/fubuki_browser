@@ -125,6 +125,17 @@ class _BookmarkPaneState extends State<_BookmarkPane> {
     _isSearching = false;
   }
 
+  Future<void> _refreshBookmarks() async {
+    final controller = context.read<BrowserController>();
+    final query = _searchController.text.trim();
+    final bookmarks = await controller.searchBookmarks(query);
+    if (mounted) {
+      setState(() {
+        _filteredBookmarks = bookmarks;
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<BrowserController>();
@@ -224,6 +235,7 @@ class _BookmarkPaneState extends State<_BookmarkPane> {
       return;
     }
     await controller.renameBookmark(bookmark.id, nextTitle);
+    await _refreshBookmarks();
   }
 
   Future<void> _deleteBookmark(
@@ -251,6 +263,7 @@ class _BookmarkPaneState extends State<_BookmarkPane> {
     );
     if (shouldDelete == true) {
       await controller.deleteBookmark(bookmark.id);
+      await _refreshBookmarks();
     }
   }
 }
@@ -314,6 +327,17 @@ class _HistoryPaneState extends State<_HistoryPane> {
     _isSearching = false;
   }
 
+  Future<void> _refreshHistory() async {
+    final controller = context.read<BrowserController>();
+    final query = _searchController.text.trim();
+    final history = await controller.searchHistory(query);
+    if (mounted) {
+      setState(() {
+        _filteredHistory = history;
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<BrowserController>();
@@ -355,6 +379,7 @@ class _HistoryPaneState extends State<_HistoryPane> {
                       );
                       if (shouldDelete == true) {
                         await controller.clearHistory();
+                        await _refreshHistory();
                       }
                     },
               icon: const Icon(Icons.delete_sweep_rounded),
@@ -422,6 +447,7 @@ class _HistoryPaneState extends State<_HistoryPane> {
     );
     if (shouldDelete == true) {
       await controller.deleteHistoryEntry(entry.id);
+      await _refreshHistory();
     }
   }
 }

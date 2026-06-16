@@ -1,4 +1,5 @@
 import '../core/models/history_entry.dart';
+import '../core/services/fts_search_helper.dart';
 import 'app_database.dart';
 
 class HistoryRepository {
@@ -20,7 +21,7 @@ class HistoryRepository {
   }
 
   Future<List<HistoryEntry>> search(String query) async {
-    final sanitized = _sanitizeFtsQuery(query);
+    final sanitized = FtsSearchHelper.escapeAndPrefix(query);
     if (sanitized.isEmpty) {
       return listRecent();
     }
@@ -43,14 +44,5 @@ class HistoryRepository {
       where: 'id = ?',
       whereArgs: [id],
     );
-  }
-
-  String _sanitizeFtsQuery(String query) {
-    return query
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((term) => term.isNotEmpty)
-        .map((term) => '"$term"*')
-        .join(' ');
   }
 }

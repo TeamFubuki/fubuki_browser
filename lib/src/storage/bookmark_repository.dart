@@ -1,4 +1,5 @@
 import '../core/models/bookmark.dart';
+import '../core/services/fts_search_helper.dart';
 import 'app_database.dart';
 
 class BookmarkRepository {
@@ -15,7 +16,7 @@ class BookmarkRepository {
   }
 
   Future<List<Bookmark>> search(String query) async {
-    final sanitized = _sanitizeFtsQuery(query);
+    final sanitized = FtsSearchHelper.escapeAndPrefix(query);
     if (sanitized.isEmpty) {
       return listAll();
     }
@@ -65,14 +66,5 @@ class BookmarkRepository {
       where: 'id = ?',
       whereArgs: [id],
     );
-  }
-
-  String _sanitizeFtsQuery(String query) {
-    return query
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((term) => term.isNotEmpty)
-        .map((term) => '"$term"*')
-        .join(' ');
   }
 }

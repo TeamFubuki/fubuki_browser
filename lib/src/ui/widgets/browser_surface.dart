@@ -148,6 +148,8 @@ class _LazyTabStackState extends State<_LazyTabStack> {
   @override
   void didUpdateWidget(covariant _LazyTabStack oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final currentTabIds = widget.tabs.map((t) => t.id).toSet();
+    _builtViews.removeWhere((tabId, _) => !currentTabIds.contains(tabId));
     if (oldWidget.activeTabId != widget.activeTabId) {
       setState(() {});
     }
@@ -205,10 +207,6 @@ class _LazyTabView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!isActive) {
-      return const SizedBox.shrink();
-    }
-
     Widget content;
     if (tab.showNewTabPage) {
       content = NewTabPage(
@@ -230,12 +228,15 @@ class _LazyTabView extends StatelessWidget {
       );
     }
 
-    return IgnorePointer(
-      ignoring: !isActive,
-      child: AnimatedOpacity(
-        opacity: isActive ? 1.0 : 0.0,
-        duration: const Duration(milliseconds: 150),
-        child: content,
+    return Offstage(
+      offstage: !isActive,
+      child: IgnorePointer(
+        ignoring: !isActive,
+        child: AnimatedOpacity(
+          opacity: isActive ? 1.0 : 0.0,
+          duration: const Duration(milliseconds: 150),
+          child: content,
+        ),
       ),
     );
   }

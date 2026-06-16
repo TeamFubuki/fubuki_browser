@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/models/address_suggestion.dart';
@@ -41,8 +43,8 @@ class _BrowserToolbarState extends State<BrowserToolbar> {
   final LayerLink _layerLink = LayerLink();
   OverlayEntry? _overlayEntry;
   List<AddressSuggestion> _suggestions = [];
-  bool _isLoadingSuggestions = false;
-  String _lastQuery = '';
+  int _requestId = 0;
+  Timer? _debounceTimer;
   static const Duration _debounceDelay = Duration(milliseconds: 120);
 
   @override
@@ -69,6 +71,7 @@ class _BrowserToolbarState extends State<BrowserToolbar> {
   void dispose() {
     widget.addressController.removeListener(_handleAddressChanged);
     widget.addressFocusNode.removeListener(_handleFocusChanged);
+    _debounceTimer?.cancel();
     _removeOverlay();
     super.dispose();
   }
@@ -88,27 +91,31 @@ class _BrowserToolbarState extends State<BrowserToolbar> {
   }
 
   void _debounceSuggestions(String query) {
-    _lastQuery = query;
-    Future.delayed(_debounceDelay, () {
-      if (_lastQuery == query && mounted) {
+    _debounceTimer?.cancel();
+    _debounceTimer = Timer(_debounceDelay, () {
+      if (mounted) {
         _fetchSuggestions(query);
       }
     });
   }
 
   Future<void> _fetchSuggestions(String query) async {
-    if (_isLoadingSuggestions) return;
-    _isLoadingSuggestions = true;
+    final requestId = ++_requestId;
     try {
       final suggestions = await widget.onSuggestionsRequested(query);
-      if (mounted && _lastQuery == query) {
-        setState(() {
-          _suggestions = suggestions;
-        });
-        _showOverlay();
-      }
-    } finally {
-      _isLoadingSuggestions = false;
+      if (!mounted) return;
+      if (requestId != _requestId) return;
+      setState(() {
+        _suggestions = suggestions;
+      });
+      _showOverlay();
+    } catch (_) {
+      if (!mounted) return;
+      if (requestId != _requestId) return;
+      setState(() {
+        _suggestions = [];
+      });
+      _removeOverlay();
     }
   }
 
