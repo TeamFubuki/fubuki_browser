@@ -21,7 +21,7 @@ class AppDatabase {
     return databaseFactory.openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 5,
+        version: 6,
         onCreate: (db, version) async {
           await db.execute('''
             CREATE TABLE bookmarks (
@@ -53,7 +53,9 @@ class AppDatabase {
               vertical_tabs INTEGER NOT NULL DEFAULT 0,
               download_directory_path TEXT,
               adblock_enabled INTEGER NOT NULL DEFAULT 0,
-              shortcut_bindings TEXT NOT NULL DEFAULT '{}'
+              shortcut_bindings TEXT NOT NULL DEFAULT '{}',
+              command_bar_section_visibility TEXT NOT NULL DEFAULT '{}',
+              command_bar_max_results INTEGER NOT NULL DEFAULT 18
             )
           ''');
           await _createFtsTables(db);
@@ -97,6 +99,14 @@ class AppDatabase {
             await _createFtsTables(db);
             await _createFtsTriggers(db);
             await _populateFtsTables(db);
+          }
+          if (oldVersion < 6) {
+            await db.execute(
+              "ALTER TABLE settings ADD COLUMN command_bar_section_visibility TEXT NOT NULL DEFAULT '{}'",
+            );
+            await db.execute(
+              'ALTER TABLE settings ADD COLUMN command_bar_max_results INTEGER NOT NULL DEFAULT 18',
+            );
           }
         },
       ),

@@ -79,6 +79,14 @@ enum BrowserShortcutAction {
   openSettings;
 }
 
+enum CommandBarSection {
+  commands,
+  tabs,
+  bookmarks,
+  history,
+  actions;
+}
+
 class ShortcutBinding {
   const ShortcutBinding({
     required this.id,
@@ -321,6 +329,8 @@ class AppSettings {
     required this.useVerticalTabs,
     required this.downloadDirectoryPath,
     required this.shortcutBindings,
+    required this.commandBarSectionVisibility,
+    required this.commandBarMaxResults,
   });
 
   final SearchEngine searchEngine;
@@ -333,6 +343,8 @@ class AppSettings {
   final bool useVerticalTabs;
   final String? downloadDirectoryPath;
   final Map<BrowserShortcutAction, String> shortcutBindings;
+  final Map<CommandBarSection, bool> commandBarSectionVisibility;
+  final int commandBarMaxResults;
 
   factory AppSettings.defaults() {
     return AppSettings(
@@ -346,6 +358,10 @@ class AppSettings {
       useVerticalTabs: false,
       downloadDirectoryPath: null,
       shortcutBindings: ShortcutCatalog.defaults(),
+      commandBarSectionVisibility: {
+        for (final section in CommandBarSection.values) section: true,
+      },
+      commandBarMaxResults: 18,
     );
   }
 
@@ -360,6 +376,8 @@ class AppSettings {
     bool? useVerticalTabs,
     Object? downloadDirectoryPath = _sentinel,
     Map<BrowserShortcutAction, String>? shortcutBindings,
+    Map<CommandBarSection, bool>? commandBarSectionVisibility,
+    int? commandBarMaxResults,
   }) {
     return AppSettings(
       searchEngine: searchEngine ?? this.searchEngine,
@@ -375,11 +393,18 @@ class AppSettings {
           : downloadDirectoryPath as String?,
       shortcutBindings: shortcutBindings ??
           Map<BrowserShortcutAction, String>.from(this.shortcutBindings),
+      commandBarSectionVisibility: commandBarSectionVisibility ??
+          Map<CommandBarSection, bool>.from(this.commandBarSectionVisibility),
+      commandBarMaxResults: commandBarMaxResults ?? this.commandBarMaxResults,
     );
   }
 
   ShortcutBinding bindingFor(BrowserShortcutAction action) {
     return ShortcutCatalog.resolve(action, shortcutBindings[action]);
+  }
+
+  bool isCommandBarSectionEnabled(CommandBarSection section) {
+    return commandBarSectionVisibility[section] ?? true;
   }
 
   bool get usesFubukiStart =>
@@ -413,6 +438,13 @@ class AppSettings {
             entry.key.name: entry.value,
         },
       ),
+      'command_bar_section_visibility': jsonEncode(
+        {
+          for (final entry in commandBarSectionVisibility.entries)
+            entry.key.name: entry.value,
+        },
+      ),
+      'command_bar_max_results': commandBarMaxResults,
     };
   }
 
@@ -420,6 +452,9 @@ class AppSettings {
     final defaults = AppSettings.defaults();
     final decodedBindings = _decodeShortcutBindings(
       map['shortcut_bindings'] as String?,
+    );
+    final decodedCommandBarVisibility = _decodeCommandBarSectionVisibility(
+      map['command_bar_section_visibility'] as String?,
     );
 
     final searchEngine = SearchEngine.values.firstWhere(
@@ -469,6 +504,12 @@ class AppSettings {
         ...defaults.shortcutBindings,
         ...decodedBindings,
       },
+      commandBarSectionVisibility: {
+        ...defaults.commandBarSectionVisibility,
+        ...decodedCommandBarVisibility,
+      },
+      commandBarMaxResults: _readPositiveInt(map['command_bar_max_results']) ??
+          defaults.commandBarMaxResults,
     );
   }
 
@@ -485,6 +526,13 @@ class AppSettings {
     }
     final trimmed = value.trim();
     return trimmed.isEmpty ? null : trimmed;
+  }
+
+  static int? _readPositiveInt(Object? value) {
+    if (value is int && value > 0) {
+      return value;
+    }
+    return null;
   }
 
   static Map<BrowserShortcutAction, String> _decodeShortcutBindings(
@@ -512,6 +560,34 @@ class AppSettings {
       return result;
     } catch (_) {
       return <BrowserShortcutAction, String>{};
+    }
+  }
+
+  static Map<CommandBarSection, bool> _decodeCommandBarSectionVisibility(
+    String? raw,
+  ) {
+    if (raw == null || raw.isEmpty) {
+      return <CommandBarSection, bool>{};
+    }
+
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map<String, dynamic>) {
+        return <CommandBarSection, bool>{};
+      }
+      final result = <CommandBarSection, bool>{};
+      for (final entry in decoded.entries) {
+        final section = CommandBarSection.values.where(
+          (item) => item.name == entry.key,
+        );
+        if (section.isEmpty || entry.value is! bool) {
+          continue;
+        }
+        result[section.first] = entry.value as bool;
+      }
+      return result;
+    } catch (_) {
+      return <CommandBarSection, bool>{};
     }
   }
 }

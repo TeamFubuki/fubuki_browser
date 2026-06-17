@@ -12,6 +12,11 @@ void main() {
         settings.resolvedHomepageUrl,
         SearchEngine.duckDuckGo.homeUrl,
       );
+      expect(settings.commandBarMaxResults, 18);
+      expect(
+        CommandBarSection.values.every(settings.isCommandBarSectionEnabled),
+        isTrue,
+      );
     });
 
     test('resolves custom homepage preset', () {
@@ -33,6 +38,27 @@ void main() {
       final cleared = settings.copyWith(downloadDirectoryPath: null);
 
       expect(cleared.downloadDirectoryPath, isNull);
+    });
+
+    test('serializes command bar settings', () {
+      final settings = AppSettings.defaults().copyWith(
+        commandBarSectionVisibility: {
+          ...AppSettings.defaults().commandBarSectionVisibility,
+          CommandBarSection.history: false,
+          CommandBarSection.bookmarks: false,
+        },
+        commandBarMaxResults: 24,
+      );
+
+      final restored = AppSettings.fromMap(settings.toMap());
+
+      expect(restored.isCommandBarSectionEnabled(CommandBarSection.history),
+          isFalse);
+      expect(
+        restored.isCommandBarSectionEnabled(CommandBarSection.bookmarks),
+        isFalse,
+      );
+      expect(restored.commandBarMaxResults, 24);
     });
   });
 }
