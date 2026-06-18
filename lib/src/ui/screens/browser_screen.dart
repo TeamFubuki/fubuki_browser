@@ -68,7 +68,6 @@ class _BrowserScreenState extends State<BrowserScreen> {
   @override
   void initState() {
     super.initState();
-    HardwareKeyboard.instance.addHandler(_handleKeyEvent);
   }
 
   Future<void> _openSettings() async {
@@ -128,6 +127,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
 
   bool _handleKeyEvent(KeyEvent event) {
     if (!mounted) {
+      return false;
+    }
+
+    if (_isCommandBarOpen) {
       return false;
     }
 
@@ -860,7 +863,6 @@ class _BrowserScreenState extends State<BrowserScreen> {
 
   @override
   void dispose() {
-    HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
     _chromeFocusNode.dispose();
     _addressController.dispose();
     _addressFocusNode.dispose();

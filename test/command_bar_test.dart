@@ -1,4 +1,5 @@
 import 'dart:ui';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -291,5 +292,103 @@ void main() {
 
     final scrollable = tester.widget<Scrollable>(find.byType(Scrollable).last);
     expect(scrollable.controller?.position.pixels ?? 0, greaterThan(0));
+  });
+
+  testWidgets('does not execute the same entry repeatedly while running', (
+    WidgetTester tester,
+  ) async {
+    final completer = Completer<void>();
+    var executionCount = 0;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: FubukiCommandBar(
+            title: 'Command Bar',
+            hintText: 'Search',
+            emptyText: 'No results',
+            executionErrorText: 'Execution failed',
+            entriesBuilder: (_) => const [
+              FubukiCommandBarEntry(
+                id: 'first',
+                title: 'First',
+                type: FubukiCommandBarEntryType.command,
+                icon: Icons.looks_one_rounded,
+              ),
+            ],
+            entryTypeLabelBuilder: (type) => type.name,
+            onExecute: (_) async {
+              executionCount += 1;
+              await completer.future;
+            },
+            onClose: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+
+    expect(executionCount, 1);
+
+    completer.complete();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('ignores hover selection immediately after keyboard navigation', (
+    WidgetTester tester,
+  ) async {
+    final executed = <String>[];
+    final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(gesture.removePointer);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: FubukiCommandBar(
+            title: 'Command Bar',
+            hintText: 'Search',
+            emptyText: 'No results',
+            executionErrorText: 'Execution failed',
+            entriesBuilder: (_) => const [
+              FubukiCommandBarEntry(
+                id: 'first',
+                title: 'First',
+                type: FubukiCommandBarEntryType.command,
+                icon: Icons.looks_one_rounded,
+              ),
+              FubukiCommandBarEntry(
+                id: 'second',
+                title: 'Second',
+                type: FubukiCommandBarEntryType.command,
+                icon: Icons.looks_two_rounded,
+              ),
+            ],
+            entryTypeLabelBuilder: (type) => type.name,
+            onExecute: (entry) async {
+              executed.add(entry.id);
+            },
+            onClose: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await gesture.addPointer(location: tester.getCenter(find.text('First')));
+    await tester.pump();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    await gesture.moveTo(tester.getCenter(find.text('First')));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+
+    expect(executed, ['second']);
   });
 }
