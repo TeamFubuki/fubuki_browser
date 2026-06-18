@@ -294,6 +294,59 @@ void main() {
     expect(scrollable.controller?.position.pixels ?? 0, greaterThan(0));
   });
 
+  testWidgets('arrow up scrolls the selected result back into view', (
+    WidgetTester tester,
+  ) async {
+    final entries = List.generate(
+      24,
+      (index) => FubukiCommandBarEntry(
+        id: 'entry_$index',
+        title: 'Entry $index',
+        subtitle: 'https://example.com/$index',
+        type: FubukiCommandBarEntryType.history,
+        icon: Icons.history_rounded,
+      ),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: FubukiCommandBar(
+            title: 'Command Bar',
+            hintText: 'Search',
+            emptyText: 'No results',
+            executionErrorText: 'Execution failed',
+            entriesBuilder: (_) => entries,
+            entryTypeLabelBuilder: (type) => type.name,
+            onExecute: (_) async {},
+            onClose: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    for (var index = 0; index < 12; index++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump(const Duration(milliseconds: 140));
+    }
+
+    final scrollableBefore =
+        tester.widget<Scrollable>(find.byType(Scrollable).last);
+    final pixelsBefore = scrollableBefore.controller?.position.pixels ?? 0;
+    expect(pixelsBefore, greaterThan(0));
+
+    for (var index = 0; index < 5; index++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pump(const Duration(milliseconds: 140));
+    }
+
+    final scrollableAfter =
+        tester.widget<Scrollable>(find.byType(Scrollable).last);
+    final pixelsAfter = scrollableAfter.controller?.position.pixels ?? 0;
+    expect(pixelsAfter, lessThan(pixelsBefore));
+  });
+
   testWidgets('does not execute the same entry repeatedly while running', (
     WidgetTester tester,
   ) async {

@@ -66,6 +66,7 @@ class _FubukiCommandBarState extends State<FubukiCommandBar> {
   bool _isExecuting = false;
   String? _errorText;
   DateTime? _lastKeyboardSelectionAt;
+  _KeyboardScrollDirection? _lastKeyboardScrollDirection;
 
   @override
   void initState() {
@@ -129,9 +130,13 @@ class _FubukiCommandBarState extends State<FubukiCommandBar> {
     }
   }
 
-  void _updateSelectedIndex(int nextIndex) {
+  void _updateSelectedIndex(
+    int nextIndex, {
+    _KeyboardScrollDirection? scrollDirection,
+  }) {
     setState(() {
       _selectedIndex = nextIndex;
+      _lastKeyboardScrollDirection = scrollDirection;
     });
     _scheduleEnsureSelectedVisible();
   }
@@ -159,9 +164,12 @@ class _FubukiCommandBarState extends State<FubukiCommandBar> {
         _hoverSelectionSuppressionDuration;
   }
 
-  void _selectFromKeyboard(int nextIndex) {
+  void _selectFromKeyboard(
+    int nextIndex, {
+    required _KeyboardScrollDirection scrollDirection,
+  }) {
     _lastKeyboardSelectionAt = DateTime.now();
-    _updateSelectedIndex(nextIndex);
+    _updateSelectedIndex(nextIndex, scrollDirection: scrollDirection);
   }
 
   void _selectFromPointer(int nextIndex) {
@@ -187,9 +195,15 @@ class _FubukiCommandBarState extends State<FubukiCommandBar> {
       if (context == null) {
         return;
       }
+      final scrollDirection = _lastKeyboardScrollDirection;
       Scrollable.ensureVisible(
         context,
-        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        alignment: switch (scrollDirection) {
+          _KeyboardScrollDirection.up => 0.0,
+          _KeyboardScrollDirection.down => 1.0,
+          null => 1.0,
+        },
+        alignmentPolicy: ScrollPositionAlignmentPolicy.explicit,
         duration: const Duration(milliseconds: 120),
         curve: Curves.easeOut,
       );
@@ -213,7 +227,10 @@ class _FubukiCommandBarState extends State<FubukiCommandBar> {
       if (entries.isEmpty) {
         return KeyEventResult.handled;
       }
-      _selectFromKeyboard((_selectedIndex + 1) % entries.length);
+      _selectFromKeyboard(
+        (_selectedIndex + 1) % entries.length,
+        scrollDirection: _KeyboardScrollDirection.down,
+      );
       return KeyEventResult.handled;
     }
 
@@ -223,6 +240,7 @@ class _FubukiCommandBarState extends State<FubukiCommandBar> {
       }
       _selectFromKeyboard(
         (_selectedIndex - 1 + entries.length) % entries.length,
+        scrollDirection: _KeyboardScrollDirection.up,
       );
       return KeyEventResult.handled;
     }
@@ -423,7 +441,10 @@ class _FubukiCommandBarState extends State<FubukiCommandBar> {
         if (entries.isEmpty) {
           return KeyEventResult.handled;
         }
-        _selectFromKeyboard((_selectedIndex + 1) % entries.length);
+        _selectFromKeyboard(
+          (_selectedIndex + 1) % entries.length,
+          scrollDirection: _KeyboardScrollDirection.down,
+        );
         return KeyEventResult.handled;
       case _CommandBarKeyAction.previous:
         if (entries.isEmpty) {
@@ -431,6 +452,7 @@ class _FubukiCommandBarState extends State<FubukiCommandBar> {
         }
         _selectFromKeyboard(
           (_selectedIndex - 1 + entries.length) % entries.length,
+          scrollDirection: _KeyboardScrollDirection.up,
         );
         return KeyEventResult.handled;
       case _CommandBarKeyAction.execute:
@@ -444,6 +466,8 @@ class _FubukiCommandBarState extends State<FubukiCommandBar> {
 }
 
 enum _CommandBarKeyAction { close, next, previous, execute }
+
+enum _KeyboardScrollDirection { up, down }
 
 class _CommandBarKeyIntent extends Intent {
   const _CommandBarKeyIntent(this.action);
