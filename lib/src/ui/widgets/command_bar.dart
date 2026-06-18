@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart' as gestures;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 enum FubukiCommandBarEntryType {
@@ -55,8 +57,13 @@ class FubukiCommandBar extends StatefulWidget {
 }
 
 class _FubukiCommandBarState extends State<FubukiCommandBar> {
-  static const Duration _hoverSelectionSuppressionDuration = Duration(
+  static const Duration _keyboardHoverSelectionSuppressionDuration = Duration(
     milliseconds: 250,
+  );
+  static const Duration _pointerScrollHoverSelectionSuppressionDuration =
+      Duration(milliseconds: 180);
+  static const Duration _selectionScrollAnimationDuration = Duration(
+    milliseconds: 120,
   );
 
   final TextEditingController _queryController = TextEditingController();
@@ -66,7 +73,7 @@ class _FubukiCommandBarState extends State<FubukiCommandBar> {
   bool _isExecuting = false;
   String? _errorText;
   DateTime? _lastKeyboardSelectionAt;
-  _KeyboardScrollDirection? _lastKeyboardScrollDirection;
+  DateTime? _lastPointerScrollAt;
 
   @override
   void initState() {
@@ -96,7 +103,7 @@ class _FubukiCommandBarState extends State<FubukiCommandBar> {
       _selectedIndex = 0;
       _errorText = null;
     });
-    _scheduleEnsureSelectedVisible();
+    _scheduleRevealSelectedEntry();
   }
 
   bool get _isComposing {
@@ -136,9 +143,8 @@ class _FubukiCommandBarState extends State<FubukiCommandBar> {
   }) {
     setState(() {
       _selectedIndex = nextIndex;
-      _lastKeyboardScrollDirection = scrollDirection;
     });
-    _scheduleEnsureSelectedVisible();
+    _scheduleRevealSelectedEntry(scrollDirection: scrollDirection);
   }
 
   void _syncSelectedIndex(int entryCount) {
@@ -157,11 +163,18 @@ class _FubukiCommandBarState extends State<FubukiCommandBar> {
 
   bool _shouldIgnoreHoverSelection() {
     final lastKeyboardSelectionAt = _lastKeyboardSelectionAt;
-    if (lastKeyboardSelectionAt == null) {
-      return false;
+    if (lastKeyboardSelectionAt != null &&
+        DateTime.now().difference(lastKeyboardSelectionAt) <
+            _keyboardHoverSelectionSuppressionDuration) {
+      return true;
     }
-    return DateTime.now().difference(lastKeyboardSelectionAt) <
-        _hoverSelectionSuppressionDuration;
+    final lastPointerScrollAt = _lastPointerScrollAt;
+    if (lastPointerScrollAt != null &&
+        DateTime.now().difference(lastPointerScrollAt) <
+            _pointerScrollHoverSelectionSuppressionDuration) {
+      return true;
+    }
+    return false;
   }
 
   void _selectFromKeyboard(
@@ -179,7 +192,13 @@ class _FubukiCommandBarState extends State<FubukiCommandBar> {
     _updateSelectedIndex(nextIndex);
   }
 
-  void _scheduleEnsureSelectedVisible() {
+  void _markPointerScrollActivity() {
+    _lastPointerScrollAt = DateTime.now();
+  }
+
+  void _scheduleRevealSelectedEntry({
+    _KeyboardScrollDirection? scrollDirection,
+  }) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) {
         return;
@@ -191,70 +210,52 @@ class _FubukiCommandBarState extends State<FubukiCommandBar> {
         return;
       }
       final key = _entryKeys[entries[_selectedIndex].id];
-      final context = key?.currentContext;
-      if (context == null) {
+      final itemContext = key?.currentContext;
+      if (itemContext == null || !_resultsScrollController.hasClients) {
         return;
       }
-      final scrollDirection = _lastKeyboardScrollDirection;
-      Scrollable.ensureVisible(
-        context,
-        alignment: switch (scrollDirection) {
-          _KeyboardScrollDirection.up => 0.0,
-          _KeyboardScrollDirection.down => 1.0,
-          null => 1.0,
-        },
-        alignmentPolicy: ScrollPositionAlignmentPolicy.explicit,
-        duration: const Duration(milliseconds: 120),
+      final itemRenderObject = itemContext.findRenderObject();
+      if (itemRenderObject is! RenderObject) {
+        return;
+      }
+      final viewport = RenderAbstractViewport.maybeOf(itemRenderObject);
+      if (viewport == null) {
+        return;
+      }
+      final currentOffset = _resultsScrollController.offset;
+      final leadingOffset =
+          viewport.getOffsetToReveal(itemRenderObject, 0.0).offset;
+      final trailingOffset =
+          viewport.getOffsetToReveal(itemRenderObject, 1.0).offset;
+      var nextOffset = currentOffset;
+
+      if (scrollDirection == _KeyboardScrollDirection.up) {
+        nextOffset = leadingOffset;
+      } else if (scrollDirection == _KeyboardScrollDirection.down) {
+        nextOffset = trailingOffset;
+      } else {
+        if (leadingOffset < currentOffset) {
+          nextOffset = leadingOffset;
+        } else if (trailingOffset > currentOffset) {
+          nextOffset = trailingOffset;
+        }
+      }
+
+      final position = _resultsScrollController.position;
+      final clampedOffset = (nextOffset.clamp(
+        position.minScrollExtent,
+        position.maxScrollExtent,
+      ) as num)
+          .toDouble();
+      if ((clampedOffset - currentOffset).abs() < 0.5) {
+        return;
+      }
+      _resultsScrollController.animateTo(
+        clampedOffset,
+        duration: _selectionScrollAnimationDuration,
         curve: Curves.easeOut,
       );
     });
-  }
-
-  KeyEventResult _handleKeyEvent(
-    KeyEvent event,
-    List<FubukiCommandBarEntry> entries,
-  ) {
-    if (event is! KeyDownEvent) {
-      return KeyEventResult.ignored;
-    }
-
-    if (event.logicalKey == LogicalKeyboardKey.escape) {
-      widget.onClose();
-      return KeyEventResult.handled;
-    }
-
-    if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
-      if (entries.isEmpty) {
-        return KeyEventResult.handled;
-      }
-      _selectFromKeyboard(
-        (_selectedIndex + 1) % entries.length,
-        scrollDirection: _KeyboardScrollDirection.down,
-      );
-      return KeyEventResult.handled;
-    }
-
-    if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
-      if (entries.isEmpty) {
-        return KeyEventResult.handled;
-      }
-      _selectFromKeyboard(
-        (_selectedIndex - 1 + entries.length) % entries.length,
-        scrollDirection: _KeyboardScrollDirection.up,
-      );
-      return KeyEventResult.handled;
-    }
-
-    if (event.logicalKey == LogicalKeyboardKey.enter ||
-        event.logicalKey == LogicalKeyboardKey.numpadEnter) {
-      if (entries.isEmpty || _isComposing) {
-        return KeyEventResult.handled;
-      }
-      unawaited(_executeEntry(entries[_selectedIndex]));
-      return KeyEventResult.handled;
-    }
-
-    return KeyEventResult.ignored;
   }
 
   @override
@@ -395,28 +396,53 @@ class _FubukiCommandBarState extends State<FubukiCommandBar> {
                                 ),
                               ),
                             )
-                          : ListView.builder(
-                              controller: _resultsScrollController,
-                              padding: EdgeInsets.zero,
-                              shrinkWrap: true,
-                              itemCount: entries.length,
-                              itemBuilder: (context, index) {
-                                final entry = entries[index];
-                                final selected = index == _selectedIndex;
-                                final entryKey = _entryKeys.putIfAbsent(
-                                  entry.id,
-                                  GlobalKey.new,
-                                );
-                                return _CommandBarListTile(
-                                  key: entryKey,
-                                  entry: entry,
-                                  selected: selected,
-                                  typeLabel:
-                                      widget.entryTypeLabelBuilder(entry.type),
-                                  onHover: () => _selectFromPointer(index),
-                                  onTap: () => unawaited(_executeEntry(entry)),
-                                );
+                          : Listener(
+                              onPointerSignal: (event) {
+                                if (event is gestures.PointerSignalEvent) {
+                                  _markPointerScrollActivity();
+                                }
                               },
+                              child: NotificationListener<ScrollNotification>(
+                                onNotification: (notification) {
+                                  if ((notification
+                                              is ScrollStartNotification &&
+                                          notification.dragDetails != null) ||
+                                      (notification
+                                              is ScrollUpdateNotification &&
+                                          notification.dragDetails != null)) {
+                                    _markPointerScrollActivity();
+                                  }
+                                  return false;
+                                },
+                                child: ListView.builder(
+                                  controller: _resultsScrollController,
+                                  primary: false,
+                                  padding: EdgeInsets.zero,
+                                  shrinkWrap: true,
+                                  itemCount: entries.length,
+                                  itemBuilder: (context, index) {
+                                    final entry = entries[index];
+                                    final selected = index == _selectedIndex;
+                                    final entryKey = _entryKeys.putIfAbsent(
+                                      entry.id,
+                                      GlobalKey.new,
+                                    );
+                                    return _CommandBarListTile(
+                                      key: entryKey,
+                                      entry: entry,
+                                      selected: selected,
+                                      typeLabel: widget.entryTypeLabelBuilder(
+                                        entry.type,
+                                      ),
+                                      onHover: () => _selectFromPointer(index),
+                                      onTap: () {
+                                        _updateSelectedIndex(index);
+                                        unawaited(_executeEntry(entry));
+                                      },
+                                    );
+                                  },
+                                ),
+                              ),
                             ),
                     ),
                   ],

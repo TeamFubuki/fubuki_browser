@@ -1,6 +1,7 @@
-import 'dart:ui';
+import 'dart:ui' as ui;
 import 'dart:async';
 
+import 'package:flutter/gestures.dart' as gestures;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -200,7 +201,8 @@ void main() {
     WidgetTester tester,
   ) async {
     final executed = <String>[];
-    final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    final gesture =
+        await tester.createGesture(kind: ui.PointerDeviceKind.mouse);
     addTearDown(gesture.removePointer);
 
     await tester.pumpWidget(
@@ -294,7 +296,7 @@ void main() {
     expect(scrollable.controller?.position.pixels ?? 0, greaterThan(0));
   });
 
-  testWidgets('arrow up scrolls the selected result back into view', (
+  testWidgets('arrow up keeps the selected result reachable', (
     WidgetTester tester,
   ) async {
     final entries = List.generate(
@@ -344,7 +346,12 @@ void main() {
     final scrollableAfter =
         tester.widget<Scrollable>(find.byType(Scrollable).last);
     final pixelsAfter = scrollableAfter.controller?.position.pixels ?? 0;
-    expect(pixelsAfter, lessThan(pixelsBefore));
+    final listRect = tester.getRect(find.byType(ListView));
+    final entryRect = tester.getRect(find.text('Entry 7'));
+
+    expect(pixelsAfter, lessThanOrEqualTo(pixelsBefore));
+    expect(entryRect.top, greaterThanOrEqualTo(listRect.top));
+    expect(entryRect.bottom, lessThanOrEqualTo(listRect.bottom));
   });
 
   testWidgets('does not execute the same entry repeatedly while running', (
@@ -396,7 +403,8 @@ void main() {
     WidgetTester tester,
   ) async {
     final executed = <String>[];
-    final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    final gesture =
+        await tester.createGesture(kind: ui.PointerDeviceKind.mouse);
     addTearDown(gesture.removePointer);
 
     await tester.pumpWidget(
@@ -443,5 +451,62 @@ void main() {
     await tester.pump();
 
     expect(executed, ['second']);
+  });
+
+  testWidgets('keeps the current selection stable while pointer scrolling', (
+    WidgetTester tester,
+  ) async {
+    final entries = List.generate(
+      24,
+      (index) => FubukiCommandBarEntry(
+        id: 'entry_$index',
+        title: 'Entry $index',
+        subtitle: 'https://example.com/$index',
+        type: FubukiCommandBarEntryType.history,
+        icon: Icons.history_rounded,
+      ),
+    );
+    final executed = <String>[];
+    final gesture =
+        await tester.createGesture(kind: ui.PointerDeviceKind.mouse);
+    addTearDown(gesture.removePointer);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: FubukiCommandBar(
+            title: 'Command Bar',
+            hintText: 'Search',
+            emptyText: 'No results',
+            executionErrorText: 'Execution failed',
+            entriesBuilder: (_) => entries,
+            entryTypeLabelBuilder: (type) => type.name,
+            onExecute: (entry) async {
+              executed.add(entry.id);
+            },
+            onClose: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await gesture.addPointer(location: tester.getCenter(find.text('Entry 0')));
+    await gesture.moveTo(tester.getCenter(find.text('Entry 0')));
+    await tester.pumpAndSettle();
+
+    tester.binding.handlePointerEvent(
+      gestures.PointerScrollEvent(
+        position: tester.getCenter(find.byType(ListView)),
+        scrollDelta: const Offset(0, 360),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+
+    expect(executed, ['entry_0']);
   });
 }
