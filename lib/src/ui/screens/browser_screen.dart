@@ -9,6 +9,7 @@ import '../../core/browser_controller.dart';
 import '../../core/models/app_settings.dart';
 import '../../core/models/browser_download.dart';
 import '../../core/models/browser_tab.dart';
+import '../../core/models/history_entry.dart';
 import '../../core/services/search_query_resolver.dart';
 import '../localization/app_localizations.dart';
 import 'settings_screen.dart';
@@ -48,6 +49,18 @@ class BrowserChromeMetrics {
   static double verticalToolbarTopInset({required bool isMacOS}) {
     return isMacOS ? macOsVerticalToolbarTopInset : 0.0;
   }
+}
+
+FubukiCommandBarEntry buildHistoryCommandBarEntry(HistoryEntry item) {
+  return FubukiCommandBarEntry(
+    // History URLs can repeat across visits, so the command bar entry id must
+    // stay unique per stored row to avoid key collisions in the list.
+    id: 'history:${item.id}',
+    title: item.title,
+    subtitle: item.url,
+    type: FubukiCommandBarEntryType.history,
+    icon: Icons.history_rounded,
+  );
 }
 
 class BrowserScreen extends StatefulWidget {
@@ -394,13 +407,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
       items: controller.history,
       scoreForIndex: (index) => 500 - index,
       searchTerms: (item) => [item.title, item.url],
-      entryBuilder: (item) => FubukiCommandBarEntry(
-        id: 'history:${item.url}',
-        title: item.title,
-        subtitle: item.url,
-        type: FubukiCommandBarEntryType.history,
-        icon: Icons.history_rounded,
-      ),
+      entryBuilder: buildHistoryCommandBarEntry,
     );
 
     final trimmedQuery = query.trim();
@@ -628,7 +635,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
     }
 
     if (entry.id.startsWith('history:')) {
-      await controller.submitAddress(entry.id.substring('history:'.length));
+      if (entry.subtitle == null || entry.subtitle!.isEmpty) {
+        return;
+      }
+      await controller.submitAddress(entry.subtitle!);
       return;
     }
 
