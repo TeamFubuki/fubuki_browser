@@ -700,7 +700,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     _StatChip(
                       label: l10n.enabledSources,
-                      value: '${enabledSections.length}',
+                      value: '${settings.enabledCommandBarSections.length}',
                     ),
                   ],
                 ),
@@ -738,12 +738,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             title: Text(enabled ? l10n.enabled : l10n.disabled),
             onChanged: (value) {
               controller.updateSettings(
-                settings.copyWith(
-                  commandBarSectionVisibility: {
-                    ...settings.commandBarSectionVisibility,
-                    section: value,
-                  },
-                ),
+                settings.copyWithCommandBarSectionEnabled(section, value),
               );
             },
           ),

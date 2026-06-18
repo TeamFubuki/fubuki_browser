@@ -335,96 +335,70 @@ class _BrowserScreenState extends State<BrowserScreen> {
     final scoredEntries = <_ScoredCommandBarEntry>[];
     final settings = controller.settings ?? AppSettings.defaults();
 
-    if (settings.isCommandBarSectionEnabled(CommandBarSection.commands)) {
-      for (final command in _commandDefinitions(l10n)) {
-        final score = _matchScore(
-          normalizedQuery,
-          [
-            command.title,
-            if (command.subtitle != null) command.subtitle!,
-            ...command.keywords,
-          ],
-        );
-        if (score != null) {
-          scoredEntries.add(
-            _ScoredCommandBarEntry(
-              score: score + 1200,
-              entry: FubukiCommandBarEntry(
-                id: 'command:${command.id}',
-                title: command.title,
-                subtitle: command.subtitle,
-                type: FubukiCommandBarEntryType.command,
-                icon: command.icon,
-              ),
-            ),
-          );
-        }
-      }
-    }
-
-    if (settings.isCommandBarSectionEnabled(CommandBarSection.tabs)) {
-      for (var index = 0; index < controller.tabs.length; index++) {
-        final tab = controller.tabs[index];
-        final score = _matchScore(normalizedQuery, [tab.title, tab.url]);
-        if (score != null) {
-          scoredEntries.add(
-            _ScoredCommandBarEntry(
-              score: score + 900 - index,
-              entry: FubukiCommandBarEntry(
-                id: 'tab:${tab.id}',
-                title: tab.title,
-                subtitle: tab.url,
-                type: FubukiCommandBarEntryType.tab,
-                icon: Icons.tab_rounded,
-              ),
-            ),
-          );
-        }
-      }
-    }
-
-    if (settings.isCommandBarSectionEnabled(CommandBarSection.bookmarks)) {
-      for (var index = 0; index < controller.bookmarks.length; index++) {
-        final bookmark = controller.bookmarks[index];
-        final score =
-            _matchScore(normalizedQuery, [bookmark.title, bookmark.url]);
-        if (score != null) {
-          scoredEntries.add(
-            _ScoredCommandBarEntry(
-              score: score + 700 - index,
-              entry: FubukiCommandBarEntry(
-                id: 'bookmark:${bookmark.url}',
-                title: bookmark.title,
-                subtitle: bookmark.url,
-                type: FubukiCommandBarEntryType.bookmark,
-                icon: Icons.bookmark_rounded,
-              ),
-            ),
-          );
-        }
-      }
-    }
-
-    if (settings.isCommandBarSectionEnabled(CommandBarSection.history)) {
-      for (var index = 0; index < controller.history.length; index++) {
-        final item = controller.history[index];
-        final score = _matchScore(normalizedQuery, [item.title, item.url]);
-        if (score != null) {
-          scoredEntries.add(
-            _ScoredCommandBarEntry(
-              score: score + 500 - index,
-              entry: FubukiCommandBarEntry(
-                id: 'history:${item.url}',
-                title: item.title,
-                subtitle: item.url,
-                type: FubukiCommandBarEntryType.history,
-                icon: Icons.history_rounded,
-              ),
-            ),
-          );
-        }
-      }
-    }
+    _addIndexedCommandBarEntries(
+      scoredEntries: scoredEntries,
+      normalizedQuery: normalizedQuery,
+      enabled: settings.isCommandBarSectionEnabled(CommandBarSection.commands),
+      items: _commandDefinitions(l10n),
+      scoreForIndex: (index) => 1200,
+      searchTerms: (command) => [
+        command.title,
+        if (command.subtitle != null) command.subtitle!,
+        ...command.keywords,
+      ],
+      entryBuilder: (command) => FubukiCommandBarEntry(
+        id: 'command:${command.id}',
+        title: command.title,
+        subtitle: command.subtitle,
+        type: FubukiCommandBarEntryType.command,
+        icon: command.icon,
+      ),
+    );
+    _addIndexedCommandBarEntries(
+      scoredEntries: scoredEntries,
+      normalizedQuery: normalizedQuery,
+      enabled: settings.isCommandBarSectionEnabled(CommandBarSection.tabs),
+      items: controller.tabs,
+      scoreForIndex: (index) => 900 - index,
+      searchTerms: (tab) => [tab.title, tab.url],
+      entryBuilder: (tab) => FubukiCommandBarEntry(
+        id: 'tab:${tab.id}',
+        title: tab.title,
+        subtitle: tab.url,
+        type: FubukiCommandBarEntryType.tab,
+        icon: Icons.tab_rounded,
+      ),
+    );
+    _addIndexedCommandBarEntries(
+      scoredEntries: scoredEntries,
+      normalizedQuery: normalizedQuery,
+      enabled: settings.isCommandBarSectionEnabled(CommandBarSection.bookmarks),
+      items: controller.bookmarks,
+      scoreForIndex: (index) => 700 - index,
+      searchTerms: (bookmark) => [bookmark.title, bookmark.url],
+      entryBuilder: (bookmark) => FubukiCommandBarEntry(
+        id: 'bookmark:${bookmark.url}',
+        title: bookmark.title,
+        subtitle: bookmark.url,
+        type: FubukiCommandBarEntryType.bookmark,
+        icon: Icons.bookmark_rounded,
+      ),
+    );
+    _addIndexedCommandBarEntries(
+      scoredEntries: scoredEntries,
+      normalizedQuery: normalizedQuery,
+      enabled: settings.isCommandBarSectionEnabled(CommandBarSection.history),
+      items: controller.history,
+      scoreForIndex: (index) => 500 - index,
+      searchTerms: (item) => [item.title, item.url],
+      entryBuilder: (item) => FubukiCommandBarEntry(
+        id: 'history:${item.url}',
+        title: item.title,
+        subtitle: item.url,
+        type: FubukiCommandBarEntryType.history,
+        icon: Icons.history_rounded,
+      ),
+    );
 
     final trimmedQuery = query.trim();
     if (trimmedQuery.isNotEmpty &&
@@ -469,6 +443,34 @@ class _BrowserScreenState extends State<BrowserScreen> {
         .take(settings.commandBarMaxResults)
         .map((item) => item.entry)
         .toList();
+  }
+
+  void _addIndexedCommandBarEntries<T>({
+    required List<_ScoredCommandBarEntry> scoredEntries,
+    required String normalizedQuery,
+    required bool enabled,
+    required List<T> items,
+    required int Function(int index) scoreForIndex,
+    required List<String> Function(T item) searchTerms,
+    required FubukiCommandBarEntry Function(T item) entryBuilder,
+  }) {
+    if (!enabled) {
+      return;
+    }
+
+    for (var index = 0; index < items.length; index++) {
+      final item = items[index];
+      final score = _matchScore(normalizedQuery, searchTerms(item));
+      if (score == null) {
+        continue;
+      }
+      scoredEntries.add(
+        _ScoredCommandBarEntry(
+          score: score + scoreForIndex(index),
+          entry: entryBuilder(item),
+        ),
+      );
+    }
   }
 
   List<_CommandBarCommandDefinition> _commandDefinitions(

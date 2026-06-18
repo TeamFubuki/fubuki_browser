@@ -60,5 +60,28 @@ void main() {
       );
       expect(restored.commandBarMaxResults, 24);
     });
+
+    test('restores default command bar sources when all are disabled', () {
+      final settings = AppSettings.defaults().copyWith(
+        commandBarSectionVisibility: {
+          for (final section in CommandBarSection.values) section: false,
+        },
+      );
+
+      expect(
+        CommandBarSection.values.every(settings.isCommandBarSectionEnabled),
+        isTrue,
+      );
+    });
+
+    test('keeps at least one command bar source enabled when toggling', () {
+      var settings = AppSettings.defaults();
+
+      for (final section in CommandBarSection.values) {
+        settings = settings.copyWithCommandBarSectionEnabled(section, false);
+      }
+
+      expect(settings.enabledCommandBarSections, [CommandBarSection.actions]);
+    });
   });
 }

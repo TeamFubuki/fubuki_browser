@@ -318,6 +318,8 @@ class ShortcutCatalog {
 }
 
 class AppSettings {
+  static const int defaultCommandBarMaxResults = 18;
+
   const AppSettings({
     required this.searchEngine,
     required this.homepage,
@@ -358,10 +360,8 @@ class AppSettings {
       useVerticalTabs: false,
       downloadDirectoryPath: null,
       shortcutBindings: ShortcutCatalog.defaults(),
-      commandBarSectionVisibility: {
-        for (final section in CommandBarSection.values) section: true,
-      },
-      commandBarMaxResults: 18,
+      commandBarSectionVisibility: _defaultCommandBarSectionVisibility(),
+      commandBarMaxResults: defaultCommandBarMaxResults,
     );
   }
 
@@ -393,9 +393,12 @@ class AppSettings {
           : downloadDirectoryPath as String?,
       shortcutBindings: shortcutBindings ??
           Map<BrowserShortcutAction, String>.from(this.shortcutBindings),
-      commandBarSectionVisibility: commandBarSectionVisibility ??
-          Map<CommandBarSection, bool>.from(this.commandBarSectionVisibility),
-      commandBarMaxResults: commandBarMaxResults ?? this.commandBarMaxResults,
+      commandBarSectionVisibility: _normalizeCommandBarSectionVisibility(
+        commandBarSectionVisibility ?? this.commandBarSectionVisibility,
+      ),
+      commandBarMaxResults: _normalizeCommandBarMaxResults(
+        commandBarMaxResults ?? this.commandBarMaxResults,
+      ),
     );
   }
 
@@ -405,6 +408,31 @@ class AppSettings {
 
   bool isCommandBarSectionEnabled(CommandBarSection section) {
     return commandBarSectionVisibility[section] ?? true;
+  }
+
+  List<CommandBarSection> get enabledCommandBarSections {
+    return [
+      for (final section in CommandBarSection.values)
+        if (isCommandBarSectionEnabled(section)) section,
+    ];
+  }
+
+  AppSettings copyWithCommandBarSectionEnabled(
+    CommandBarSection section,
+    bool isEnabled,
+  ) {
+    final nextVisibility = {
+      for (final item in CommandBarSection.values)
+        item: commandBarSectionVisibility[item] ?? true,
+    };
+    nextVisibility[section] = isEnabled;
+    if (!nextVisibility.values.any((value) => value)) {
+      nextVisibility[section] = true;
+    }
+
+    return copyWith(
+      commandBarSectionVisibility: nextVisibility,
+    );
   }
 
   bool get usesFubukiStart =>
@@ -504,13 +532,38 @@ class AppSettings {
         ...defaults.shortcutBindings,
         ...decodedBindings,
       },
-      commandBarSectionVisibility: {
+      commandBarSectionVisibility: _normalizeCommandBarSectionVisibility({
         ...defaults.commandBarSectionVisibility,
         ...decodedCommandBarVisibility,
-      },
-      commandBarMaxResults: _readPositiveInt(map['command_bar_max_results']) ??
-          defaults.commandBarMaxResults,
+      }),
+      commandBarMaxResults: _normalizeCommandBarMaxResults(
+        _readPositiveInt(map['command_bar_max_results']) ??
+            defaults.commandBarMaxResults,
+      ),
     );
+  }
+
+  static Map<CommandBarSection, bool> _defaultCommandBarSectionVisibility() {
+    return {
+      for (final section in CommandBarSection.values) section: true,
+    };
+  }
+
+  static Map<CommandBarSection, bool> _normalizeCommandBarSectionVisibility(
+    Map<CommandBarSection, bool> raw,
+  ) {
+    final normalized = <CommandBarSection, bool>{
+      for (final section in CommandBarSection.values)
+        section: raw[section] ?? true,
+    };
+    if (!normalized.values.any((value) => value)) {
+      return _defaultCommandBarSectionVisibility();
+    }
+    return normalized;
+  }
+
+  static int _normalizeCommandBarMaxResults(int value) {
+    return value > 0 ? value : defaultCommandBarMaxResults;
   }
 
   static bool? _readBool(Object? value) {
