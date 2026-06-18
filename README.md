@@ -30,6 +30,12 @@ Fubuki Browser は、Flutter/Dart で作られているデスクトップ向け�
 
 そのため、見た目は共通でも、Web コンテンツの表示方式は完全には同一ではありません。
 
+### Windows / Linux の WebView 制限
+
+- Web コンテンツは Flutter ウィンドウ内ではなく、タブごとに別ネイティブウィンドウで開きます
+- 利用する実体ランタイムは OS 依存です。`Windows` は WebView2、`Linux` は WebKitGTK 系ランタイムが必要です
+- 現在の `desktop_webview_window` ベース実装では、ダウンロード保存先の選択や保存後ファイルの表示には対応していません
+
 ## 主な機能
 
 ### ブラウジング
@@ -110,13 +116,19 @@ flutter test
 - `Windows` は WebView2 Runtime が必要になる場合があります
 - `Linux` は WebKitGTK などのランタイムが必要になる場合があります
 
+## 現在の制限事項
+
+- CEF ベースのアプリ内表示は現状 `macOS` のみです
+- `Windows / Linux` は統合埋め込み表示ではなく、外部ネイティブ WebView ウィンドウ方式です
+- `Windows / Linux` では一部のダウンロード関連操作に未対応です
+
 ## 主要ファイル
 
-- [docs/mvp-spec.md](/Users/yuki319jp/develop/fubuki_browser/docs/mvp-spec.md)
-- [docs/architecture.md](/Users/yuki319jp/develop/fubuki_browser/docs/architecture.md)
-- [lib/main.dart](/Users/yuki319jp/develop/fubuki_browser/lib/main.dart)
-- [lib/src/core/browser_controller.dart](/Users/yuki319jp/develop/fubuki_browser/lib/src/core/browser_controller.dart)
-- [lib/src/engine/web_engine_adapter.dart](/Users/yuki319jp/develop/fubuki_browser/lib/src/engine/web_engine_adapter.dart)
+- [docs/mvp-spec.md](docs/mvp-spec.md)
+- [docs/architecture.md](docs/architecture.md)
+- [lib/main.dart](lib/main.dart)
+- [lib/src/core/browser_controller.dart](lib/src/core/browser_controller.dart)
+- [lib/src/engine/web_engine_adapter.dart](lib/src/engine/web_engine_adapter.dart)
 
 ## ライセンス
 
