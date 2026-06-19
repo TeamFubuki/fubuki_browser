@@ -398,7 +398,9 @@ class _FubukiCommandBarState extends State<FubukiCommandBar> {
                             )
                           : Listener(
                               onPointerSignal: (event) {
-                                _markPointerScrollActivity();
+                                if (event is gestures.PointerScrollEvent) {
+                                  _markPointerScrollActivity();
+                                }
                               },
                               child: NotificationListener<ScrollNotification>(
                                 onNotification: (notification) {
