@@ -238,9 +238,7 @@ class AppLocalizations {
   String get tabsDescription => isJapanese
       ? 'タブの表示位置と移動方法を調整します。'
       : 'Adjust tab placement and navigation.';
-  String get webRequestLanguage => isJapanese
-      ? 'リクエスト言語'
-      : 'Request Language';
+  String get webRequestLanguage => isJapanese ? 'リクエスト言語' : 'Request Language';
   String get webRequestLanguageDescription => isJapanese
       ? 'Webページへのリクエスト時に送信する言語を設定します。'
       : 'Set the language sent in requests to web pages.';
