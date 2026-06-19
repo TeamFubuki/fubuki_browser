@@ -198,6 +198,9 @@ class _BlockingWebEngineAdapter implements WebEngineAdapter {
   WebEngineCapabilities get capabilities => const WebEngineCapabilities();
 
   @override
+  String get runtimeName => 'Test Engine';
+
+  @override
   Future<void> createTab(String tabId) async {
     _controllers.putIfAbsent(
       tabId,
