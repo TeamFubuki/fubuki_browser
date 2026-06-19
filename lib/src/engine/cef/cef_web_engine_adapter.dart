@@ -140,6 +140,7 @@ class CefWebEngineAdapter implements WebEngineAdapter {
     unawaited(
       _methodChannel.invokeMethod<void>('updateSettings', <String, Object?>{
         'downloadDirectoryPath': settings.downloadDirectoryPath,
+        'webRequestLanguage': settings.webRequestLanguage.name,
       }),
     );
   }

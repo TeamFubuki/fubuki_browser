@@ -186,6 +186,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           l10n.language,
           l10n.font,
           l10n.grayMode,
+          l10n.webRequestLanguage,
         ],
         child: Column(
           children: [
@@ -247,6 +248,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   if (value != null) {
                     controller.updateSettings(
                       settings.copyWith(uiFontFamily: value),
+                    );
+                  }
+                },
+              ),
+            ),
+            _SettingBlock(
+              title: l10n.webRequestLanguage,
+              description: l10n.webRequestLanguageDescription,
+              control: DropdownButtonFormField<WebRequestLanguage>(
+                initialValue: settings.webRequestLanguage,
+                decoration: _fieldDecoration(l10n.webRequestLanguage),
+                borderRadius: BorderRadius.circular(AppTheme.controlRadius),
+                items: WebRequestLanguage.values.map((lang) {
+                  return DropdownMenuItem(
+                    value: lang,
+                    child: Text(l10n.webRequestLanguageLabel(lang)),
+                  );
+                }).toList(),
+                onChanged: (value) {
+                  if (value != null) {
+                    controller.updateSettings(
+                      settings.copyWith(webRequestLanguage: value),
                     );
                   }
                 },

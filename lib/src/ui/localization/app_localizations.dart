@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/models/app_settings.dart';
+
 enum AppLocaleMode {
   system,
   japanese,
@@ -236,6 +238,12 @@ class AppLocalizations {
   String get tabsDescription => isJapanese
       ? 'タブの表示位置と移動方法を調整します。'
       : 'Adjust tab placement and navigation.';
+  String get webRequestLanguage => isJapanese
+      ? 'リクエスト言語'
+      : 'Request Language';
+  String get webRequestLanguageDescription => isJapanese
+      ? 'Webページへのリクエスト時に送信する言語を設定します。'
+      : 'Set the language sent in requests to web pages.';
   String get downloadLocationManaged => isJapanese
       ? '保存先を指定しない場合は、システム標準のダウンロードフォルダを使用します。'
       : 'If no custom folder is selected, the system Downloads folder is used.';
@@ -265,6 +273,18 @@ class AppLocalizations {
         AppLocaleMode.system => system,
         AppLocaleMode.japanese => '日本語',
         AppLocaleMode.english => 'English',
+      };
+
+  String webRequestLanguageLabel(WebRequestLanguage lang) => switch (lang) {
+        WebRequestLanguage.system => system,
+        WebRequestLanguage.japanese => '日本語 (ja)',
+        WebRequestLanguage.english => 'English (en)',
+        WebRequestLanguage.chineseSimplified => '简体中文 (zh-CN)',
+        WebRequestLanguage.chineseTraditional => '繁體中文 (zh-TW)',
+        WebRequestLanguage.korean => '한국어 (ko)',
+        WebRequestLanguage.french => 'Français (fr)',
+        WebRequestLanguage.german => 'Deutsch (de)',
+        WebRequestLanguage.spanish => 'Español (es)',
       };
 }
 
