@@ -620,7 +620,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 size: 18,
                 color: colorScheme.onSurfaceVariant,
               ),
-              text: '${l10n.runtime}: Flutter / desktop WebView adapter',
+              text: '${l10n.runtime}: ${controller.engineRuntimeName}',
             ),
             const SizedBox(height: 10),
             _InfoLine(

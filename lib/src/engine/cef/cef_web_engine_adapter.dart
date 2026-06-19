@@ -40,6 +40,9 @@ class CefWebEngineAdapter implements WebEngineAdapter {
       );
 
   @override
+  String get runtimeName => 'Flutter / CEF (Chromium Embedded Framework)';
+
+  @override
   Future<void> createTab(String tabId) async {
     debugPrint('[CefWebEngineAdapter] createTab tab=$tabId');
     _controllers.putIfAbsent(
