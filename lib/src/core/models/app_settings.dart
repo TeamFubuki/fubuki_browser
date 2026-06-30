@@ -67,6 +67,18 @@ enum UiFontFamily {
   monospace;
 }
 
+enum WebRequestLanguage {
+  system,
+  japanese,
+  english,
+  chineseSimplified,
+  chineseTraditional,
+  korean,
+  french,
+  german,
+  spanish;
+}
+
 enum BrowserShortcutAction {
   openCommandBar,
   newTab,
@@ -321,6 +333,7 @@ class AppSettings {
     required this.useVerticalTabs,
     required this.downloadDirectoryPath,
     required this.shortcutBindings,
+    required this.webRequestLanguage,
   });
 
   final SearchEngine searchEngine;
@@ -333,6 +346,7 @@ class AppSettings {
   final bool useVerticalTabs;
   final String? downloadDirectoryPath;
   final Map<BrowserShortcutAction, String> shortcutBindings;
+  final WebRequestLanguage webRequestLanguage;
 
   factory AppSettings.defaults() {
     return AppSettings(
@@ -346,6 +360,7 @@ class AppSettings {
       useVerticalTabs: false,
       downloadDirectoryPath: null,
       shortcutBindings: ShortcutCatalog.defaults(),
+      webRequestLanguage: WebRequestLanguage.system,
     );
   }
 
@@ -360,6 +375,7 @@ class AppSettings {
     bool? useVerticalTabs,
     Object? downloadDirectoryPath = _sentinel,
     Map<BrowserShortcutAction, String>? shortcutBindings,
+    WebRequestLanguage? webRequestLanguage,
   }) {
     return AppSettings(
       searchEngine: searchEngine ?? this.searchEngine,
@@ -375,6 +391,7 @@ class AppSettings {
           : downloadDirectoryPath as String?,
       shortcutBindings: shortcutBindings ??
           Map<BrowserShortcutAction, String>.from(this.shortcutBindings),
+      webRequestLanguage: webRequestLanguage ?? this.webRequestLanguage,
     );
   }
 
@@ -413,6 +430,7 @@ class AppSettings {
             entry.key.name: entry.value,
         },
       ),
+      'web_request_language': webRequestLanguage.name,
     };
   }
 
@@ -469,6 +487,10 @@ class AppSettings {
         ...defaults.shortcutBindings,
         ...decodedBindings,
       },
+      webRequestLanguage: WebRequestLanguage.values.firstWhere(
+        (item) => item.name == map['web_request_language'],
+        orElse: () => defaults.webRequestLanguage,
+      ),
     );
   }
 

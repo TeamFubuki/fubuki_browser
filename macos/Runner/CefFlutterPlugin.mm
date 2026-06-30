@@ -276,7 +276,7 @@ class TabClientHandler final : public CefClient,
                                public CefResourceRequestHandler {
  public:
   TabClientHandler(CefBrowserManager* plugin, std::string tab_id)
-      : plugin_(plugin), tab_id_(std::move(tab_id)) {}
+      : plugin_(plugin), tab_id_(std::move(tab_id)), web_request_language_("system") {}
 
   CefRefPtr<CefDisplayHandler> GetDisplayHandler() override { return this; }
   CefRefPtr<CefDownloadHandler> GetDownloadHandler() override { return this; }
@@ -284,6 +284,10 @@ class TabClientHandler final : public CefClient,
   CefRefPtr<CefLoadHandler> GetLoadHandler() override { return this; }
   CefRefPtr<CefPermissionHandler> GetPermissionHandler() override { return this; }
   CefRefPtr<CefRequestHandler> GetRequestHandler() override { return this; }
+
+  void SetWebRequestLanguage(const std::string& language) {
+    web_request_language_ = language;
+  }
 
   void OnAddressChange(CefRefPtr<CefBrowser> browser,
                        CefRefPtr<CefFrame> frame,
@@ -349,6 +353,7 @@ class TabClientHandler final : public CefClient,
  private:
   CefBrowserManager* plugin_;
   const std::string tab_id_;
+  std::string web_request_language_;
 
   IMPLEMENT_REFCOUNTING(TabClientHandler);
 };
@@ -818,6 +823,16 @@ class CefFlutterPluginImpl {
     } else if (download_directory_value == nil || download_directory_value == NSNull.null) {
       download_directory_path_.clear();
     }
+
+    id web_request_language_value = settings[@"webRequestLanguage"];
+    if ([web_request_language_value isKindOfClass:[NSString class]]) {
+      web_request_language_ = ToStdString(web_request_language_value);
+      for (auto& entry : tabs_) {
+        if (entry.second->handler) {
+          entry.second->handler->SetWebRequestLanguage(web_request_language_);
+        }
+      }
+    }
   }
 
   NSString* DownloadPathForSuggestedName(NSString* suggested_name) const {
@@ -998,6 +1013,7 @@ class CefFlutterPluginImpl {
   bool adblock_enabled_ = false;
   std::vector<AdblockFilterRule> adblock_rules_;
   std::string download_directory_path_;
+  std::string web_request_language_ = "system";
 };
 
 void FlutterCefApp::OnScheduleMessagePumpWork(int64_t delay_ms) {
@@ -1215,30 +1231,59 @@ bool TabClientHandler::OnBeforePopup(CefRefPtr<CefBrowser> browser,
   return true;
 }
 
-CefRefPtr<CefResourceRequestHandler> TabClientHandler::GetResourceRequestHandler(
-    CefRefPtr<CefBrowser> browser,
-    CefRefPtr<CefFrame> frame,
-    CefRefPtr<CefRequest> request,
-    bool is_navigation,
-    bool is_download,
-    const CefString& request_initiator,
-    bool& disable_default_handling) {
-  return this;
-}
+  CefRefPtr<CefResourceRequestHandler> TabClientHandler::GetResourceRequestHandler(
+      CefRefPtr<CefBrowser> browser,
+      CefRefPtr<CefFrame> frame,
+      CefRefPtr<CefRequest> request,
+      bool is_navigation,
+      bool is_download,
+      const CefString& request_initiator,
+      bool& disable_default_handling) {
+    return this;
+  }
 
-cef_return_value_t TabClientHandler::OnBeforeResourceLoad(CefRefPtr<CefBrowser> browser,
-                                                          CefRefPtr<CefFrame> frame,
-                                                          CefRefPtr<CefRequest> request,
-                                                          CefRefPtr<CefCallback> callback) {
-  if (frame && frame->IsMain()) {
-    return RV_CONTINUE;
+  cef_return_value_t TabClientHandler::OnBeforeResourceLoad(CefRefPtr<CefBrowser> browser,
+                                                            CefRefPtr<CefFrame> frame,
+                                                            CefRefPtr<CefRequest> request,
+                                                            CefRefPtr<CefCallback> callback) {
+    if (web_request_language_ != "system" && request) {
+      CefRequest::HeaderMap headers;
+      request->GetHeaderMap(headers);
+      
+      std::string accept_language;
+      if (web_request_language_ == "japanese") {
+        accept_language = "ja,en-US;q=0.9,en;q=0.8";
+      } else if (web_request_language_ == "english") {
+        accept_language = "en-US,en;q=0.9";
+      } else if (web_request_language_ == "chineseSimplified") {
+        accept_language = "zh-CN,zh;q=0.9,en;q=0.8";
+      } else if (web_request_language_ == "chineseTraditional") {
+        accept_language = "zh-TW,zh;q=0.9,en;q=0.8";
+      } else if (web_request_language_ == "korean") {
+        accept_language = "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7";
+      } else if (web_request_language_ == "french") {
+        accept_language = "fr-FR,fr;q=0.9,en-US;q=0.8,en;q=0.7";
+      } else if (web_request_language_ == "german") {
+        accept_language = "de-DE,de;q=0.9,en-US;q=0.8,en;q=0.7";
+      } else if (web_request_language_ == "spanish") {
+        accept_language = "es-ES,es;q=0.9,en-US;q=0.8,en;q=0.7";
+      }
+      
+      if (!accept_language.empty()) {
+        headers.insert(std::make_pair(CefString("Accept-Language"), CefString(accept_language)));
+        request->SetHeaderMap(headers);
+      }
+    }
+
+    if (frame && frame->IsMain()) {
+      return RV_CONTINUE;
+    }
+    const std::string target_url = request ? request->GetURL().ToString() : std::string();
+    if (![plugin_ shouldBlockRequestUrl:target_url isMainFrame:frame && frame->IsMain()]) {
+      return RV_CONTINUE;
+    }
+    return RV_CANCEL;
   }
-  const std::string target_url = request ? request->GetURL().ToString() : std::string();
-  if (![plugin_ shouldBlockRequestUrl:target_url isMainFrame:frame && frame->IsMain()]) {
-    return RV_CONTINUE;
-  }
-  return RV_CANCEL;
-}
 
 void TabClientHandler::OnAfterCreated(CefRefPtr<CefBrowser> browser) {
   LOG(INFO) << "OnAfterCreated tab=" << tab_id_;

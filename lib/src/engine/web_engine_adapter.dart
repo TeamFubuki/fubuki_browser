@@ -7,6 +7,7 @@ import '../core/models/app_settings.dart';
 
 abstract class WebEngineAdapter {
   WebEngineCapabilities get capabilities;
+  String get runtimeName;
   Future<void> createTab(String tabId);
   Future<void> closeTab(String tabId);
   Future<void> loadUrl(String tabId, String url);

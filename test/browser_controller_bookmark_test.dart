@@ -104,6 +104,9 @@ class _FakeWebEngineAdapter implements WebEngineAdapter {
   WebEngineCapabilities get capabilities => const WebEngineCapabilities();
 
   @override
+  String get runtimeName => 'Test Engine';
+
+  @override
   Future<void> createTab(String tabId) async {}
 
   @override
