@@ -38,6 +38,9 @@ class DesktopWebviewWindowAdapter implements WebEngineAdapter {
   WebEngineCapabilities get capabilities => const WebEngineCapabilities();
 
   @override
+  String get runtimeName => 'Flutter / desktop WebView adapter';
+
+  @override
   Future<void> createTab(String tabId) async {
     _controllers.putIfAbsent(
       tabId,

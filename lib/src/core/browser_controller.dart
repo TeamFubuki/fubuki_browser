@@ -58,6 +58,8 @@ class BrowserController extends ChangeNotifier {
     return List<BrowserDownload>.unmodifiable(downloads);
   }
 
+  String get engineRuntimeName => _engineAdapter.runtimeName;
+
   BrowserDownload? get activeDownload {
     final downloads = activeDownloads;
     return downloads.isEmpty ? null : downloads.first;

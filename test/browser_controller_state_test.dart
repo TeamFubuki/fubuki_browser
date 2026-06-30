@@ -290,6 +290,9 @@ class _FakeWebEngineAdapter implements WebEngineAdapter {
       );
 
   @override
+  String get runtimeName => 'Test Engine';
+
+  @override
   Future<void> createTab(String tabId) async {
     _controllers.putIfAbsent(
       tabId,
