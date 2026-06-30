@@ -9,6 +9,7 @@ import '../../core/browser_controller.dart';
 import '../../core/models/app_settings.dart';
 import '../../core/models/browser_download.dart';
 import '../../core/models/browser_tab.dart';
+import '../../core/models/history_entry.dart';
 import '../../core/services/search_query_resolver.dart';
 import '../localization/app_localizations.dart';
 import 'settings_screen.dart';
@@ -50,6 +51,18 @@ class BrowserChromeMetrics {
   }
 }
 
+FubukiCommandBarEntry buildHistoryCommandBarEntry(HistoryEntry item) {
+  return FubukiCommandBarEntry(
+    // History URLs can repeat across visits, so the command bar entry id must
+    // stay unique per stored row to avoid key collisions in the list.
+    id: 'history:${item.id}',
+    title: item.title,
+    subtitle: item.url,
+    type: FubukiCommandBarEntryType.history,
+    icon: Icons.history_rounded,
+  );
+}
+
 class BrowserScreen extends StatefulWidget {
   const BrowserScreen({super.key});
 
@@ -68,7 +81,6 @@ class _BrowserScreenState extends State<BrowserScreen> {
   @override
   void initState() {
     super.initState();
-    HardwareKeyboard.instance.addHandler(_handleKeyEvent);
   }
 
   Future<void> _openSettings() async {
@@ -128,6 +140,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
 
   bool _handleKeyEvent(KeyEvent event) {
     if (!mounted) {
+      return false;
+    }
+
+    if (_isCommandBarOpen) {
       return false;
     }
 
@@ -333,92 +349,70 @@ class _BrowserScreenState extends State<BrowserScreen> {
   ) {
     final normalizedQuery = query.trim().toLowerCase();
     final scoredEntries = <_ScoredCommandBarEntry>[];
+    final settings = controller.settings ?? AppSettings.defaults();
 
-    for (final command in _commandDefinitions(l10n)) {
-      final score = _matchScore(
-        normalizedQuery,
-        [
-          command.title,
-          if (command.subtitle != null) command.subtitle!,
-          ...command.keywords,
-        ],
-      );
-      if (score != null) {
-        scoredEntries.add(
-          _ScoredCommandBarEntry(
-            score: score + 1200,
-            entry: FubukiCommandBarEntry(
-              id: 'command:${command.id}',
-              title: command.title,
-              subtitle: command.subtitle,
-              type: FubukiCommandBarEntryType.command,
-              icon: command.icon,
-            ),
-          ),
-        );
-      }
-    }
-
-    for (var index = 0; index < controller.tabs.length; index++) {
-      final tab = controller.tabs[index];
-      final score = _matchScore(normalizedQuery, [tab.title, tab.url]);
-      if (score != null) {
-        scoredEntries.add(
-          _ScoredCommandBarEntry(
-            score: score + 900 - index,
-            entry: FubukiCommandBarEntry(
-              id: 'tab:${tab.id}',
-              title: tab.title,
-              subtitle: tab.url,
-              type: FubukiCommandBarEntryType.tab,
-              icon: Icons.tab_rounded,
-            ),
-          ),
-        );
-      }
-    }
-
-    for (var index = 0; index < controller.bookmarks.length; index++) {
-      final bookmark = controller.bookmarks[index];
-      final score =
-          _matchScore(normalizedQuery, [bookmark.title, bookmark.url]);
-      if (score != null) {
-        scoredEntries.add(
-          _ScoredCommandBarEntry(
-            score: score + 700 - index,
-            entry: FubukiCommandBarEntry(
-              id: 'bookmark:${bookmark.url}',
-              title: bookmark.title,
-              subtitle: bookmark.url,
-              type: FubukiCommandBarEntryType.bookmark,
-              icon: Icons.bookmark_rounded,
-            ),
-          ),
-        );
-      }
-    }
-
-    for (var index = 0; index < controller.history.length; index++) {
-      final item = controller.history[index];
-      final score = _matchScore(normalizedQuery, [item.title, item.url]);
-      if (score != null) {
-        scoredEntries.add(
-          _ScoredCommandBarEntry(
-            score: score + 500 - index,
-            entry: FubukiCommandBarEntry(
-              id: 'history:${item.url}',
-              title: item.title,
-              subtitle: item.url,
-              type: FubukiCommandBarEntryType.history,
-              icon: Icons.history_rounded,
-            ),
-          ),
-        );
-      }
-    }
+    _addIndexedCommandBarEntries(
+      scoredEntries: scoredEntries,
+      normalizedQuery: normalizedQuery,
+      enabled: settings.isCommandBarSectionEnabled(CommandBarSection.commands),
+      items: _commandDefinitions(l10n),
+      scoreForIndex: (index) => 1200,
+      searchTerms: (command) => [
+        command.title,
+        if (command.subtitle != null) command.subtitle!,
+        ...command.keywords,
+      ],
+      entryBuilder: (command) => FubukiCommandBarEntry(
+        id: 'command:${command.id}',
+        title: command.title,
+        subtitle: command.subtitle,
+        type: FubukiCommandBarEntryType.command,
+        icon: command.icon,
+      ),
+    );
+    _addIndexedCommandBarEntries(
+      scoredEntries: scoredEntries,
+      normalizedQuery: normalizedQuery,
+      enabled: settings.isCommandBarSectionEnabled(CommandBarSection.tabs),
+      items: controller.tabs,
+      scoreForIndex: (index) => 900 - index,
+      searchTerms: (tab) => [tab.title, tab.url],
+      entryBuilder: (tab) => FubukiCommandBarEntry(
+        id: 'tab:${tab.id}',
+        title: tab.title,
+        subtitle: tab.url,
+        type: FubukiCommandBarEntryType.tab,
+        icon: Icons.tab_rounded,
+      ),
+    );
+    _addIndexedCommandBarEntries(
+      scoredEntries: scoredEntries,
+      normalizedQuery: normalizedQuery,
+      enabled: settings.isCommandBarSectionEnabled(CommandBarSection.bookmarks),
+      items: controller.bookmarks,
+      scoreForIndex: (index) => 700 - index,
+      searchTerms: (bookmark) => [bookmark.title, bookmark.url],
+      entryBuilder: (bookmark) => FubukiCommandBarEntry(
+        id: 'bookmark:${bookmark.url}',
+        title: bookmark.title,
+        subtitle: bookmark.url,
+        type: FubukiCommandBarEntryType.bookmark,
+        icon: Icons.bookmark_rounded,
+      ),
+    );
+    _addIndexedCommandBarEntries(
+      scoredEntries: scoredEntries,
+      normalizedQuery: normalizedQuery,
+      enabled: settings.isCommandBarSectionEnabled(CommandBarSection.history),
+      items: controller.history,
+      scoreForIndex: (index) => 500 - index,
+      searchTerms: (item) => [item.title, item.url],
+      entryBuilder: buildHistoryCommandBarEntry,
+    );
 
     final trimmedQuery = query.trim();
-    if (trimmedQuery.isNotEmpty) {
+    if (trimmedQuery.isNotEmpty &&
+        settings.isCommandBarSectionEnabled(CommandBarSection.actions)) {
       if (SearchQueryResolver.looksLikeUrl(trimmedQuery)) {
         scoredEntries.add(
           _ScoredCommandBarEntry(
@@ -455,7 +449,38 @@ class _BrowserScreenState extends State<BrowserScreen> {
       }
       return a.entry.title.toLowerCase().compareTo(b.entry.title.toLowerCase());
     });
-    return scoredEntries.take(18).map((item) => item.entry).toList();
+    return scoredEntries
+        .take(settings.commandBarMaxResults)
+        .map((item) => item.entry)
+        .toList();
+  }
+
+  void _addIndexedCommandBarEntries<T>({
+    required List<_ScoredCommandBarEntry> scoredEntries,
+    required String normalizedQuery,
+    required bool enabled,
+    required List<T> items,
+    required int Function(int index) scoreForIndex,
+    required List<String> Function(T item) searchTerms,
+    required FubukiCommandBarEntry Function(T item) entryBuilder,
+  }) {
+    if (!enabled) {
+      return;
+    }
+
+    for (var index = 0; index < items.length; index++) {
+      final item = items[index];
+      final score = _matchScore(normalizedQuery, searchTerms(item));
+      if (score == null) {
+        continue;
+      }
+      scoredEntries.add(
+        _ScoredCommandBarEntry(
+          score: score + scoreForIndex(index),
+          entry: entryBuilder(item),
+        ),
+      );
+    }
   }
 
   List<_CommandBarCommandDefinition> _commandDefinitions(
@@ -610,7 +635,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
     }
 
     if (entry.id.startsWith('history:')) {
-      await controller.submitAddress(entry.id.substring('history:'.length));
+      if (entry.subtitle == null || entry.subtitle!.isEmpty) {
+        return;
+      }
+      await controller.submitAddress(entry.subtitle!);
       return;
     }
 
@@ -845,7 +873,6 @@ class _BrowserScreenState extends State<BrowserScreen> {
 
   @override
   void dispose() {
-    HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
     _chromeFocusNode.dispose();
     _addressController.dispose();
     _addressFocusNode.dispose();
