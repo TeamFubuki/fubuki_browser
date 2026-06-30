@@ -88,19 +88,10 @@ jobs:
       - name: Run tests when present
         run: |
           if [ -d test ]; then
-            flutter test --coverage
+            flutter test
           else
             echo "::notice::test/ directory not found; skipping flutter test."
           fi
-
-      - name: Upload coverage artifact
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: coverage-lcov
-          path: coverage/lcov.info
-          if-no-files-found: ignore
-          retention-days: 7
 
   linux-build:
     name: Build Linux desktop app
@@ -154,11 +145,3 @@ jobs:
           else
             echo "::notice::linux/ directory not found; skipping Linux build."
           fi
-
-      - name: Upload Linux build artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: fubuki-browser-linux-${{ github.sha }}
-          path: build/linux/x64/release/bundle/**
-          if-no-files-found: ignore
-          retention-days: 14
