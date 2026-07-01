@@ -12,6 +12,11 @@ void main() {
         settings.resolvedHomepageUrl,
         SearchEngine.duckDuckGo.homeUrl,
       );
+      expect(settings.commandBarMaxResults, 18);
+      expect(
+        CommandBarSection.values.every(settings.isCommandBarSectionEnabled),
+        isTrue,
+      );
     });
 
     test('resolves custom homepage preset', () {
@@ -33,6 +38,50 @@ void main() {
       final cleared = settings.copyWith(downloadDirectoryPath: null);
 
       expect(cleared.downloadDirectoryPath, isNull);
+    });
+
+    test('serializes command bar settings', () {
+      final settings = AppSettings.defaults().copyWith(
+        commandBarSectionVisibility: {
+          ...AppSettings.defaults().commandBarSectionVisibility,
+          CommandBarSection.history: false,
+          CommandBarSection.bookmarks: false,
+        },
+        commandBarMaxResults: 24,
+      );
+
+      final restored = AppSettings.fromMap(settings.toMap());
+
+      expect(restored.isCommandBarSectionEnabled(CommandBarSection.history),
+          isFalse);
+      expect(
+        restored.isCommandBarSectionEnabled(CommandBarSection.bookmarks),
+        isFalse,
+      );
+      expect(restored.commandBarMaxResults, 24);
+    });
+
+    test('restores default command bar sources when all are disabled', () {
+      final settings = AppSettings.defaults().copyWith(
+        commandBarSectionVisibility: {
+          for (final section in CommandBarSection.values) section: false,
+        },
+      );
+
+      expect(
+        CommandBarSection.values.every(settings.isCommandBarSectionEnabled),
+        isTrue,
+      );
+    });
+
+    test('keeps at least one command bar source enabled when toggling', () {
+      var settings = AppSettings.defaults();
+
+      for (final section in CommandBarSection.values) {
+        settings = settings.copyWithCommandBarSectionEnabled(section, false);
+      }
+
+      expect(settings.enabledCommandBarSections, [CommandBarSection.actions]);
     });
   });
 }
