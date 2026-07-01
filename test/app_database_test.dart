@@ -9,8 +9,7 @@ import 'package:fubuki_browser/src/storage/app_database.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('migrates version 3 settings to include download_directory_path',
-      () async {
+  test('migrates version 5 settings to include command bar settings', () async {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
 
@@ -21,7 +20,7 @@ void main() {
     final legacyDb = await databaseFactory.openDatabase(
       dbPath,
       options: OpenDatabaseOptions(
-        version: 3,
+        version: 5,
         onCreate: (db, version) async {
           await db.execute('''
             CREATE TABLE settings (
@@ -35,6 +34,7 @@ void main() {
               locale_code TEXT NOT NULL DEFAULT 'system',
               ui_font_family TEXT NOT NULL DEFAULT 'system',
               vertical_tabs INTEGER NOT NULL DEFAULT 0,
+              download_directory_path TEXT,
               adblock_enabled INTEGER NOT NULL DEFAULT 0,
               shortcut_bindings TEXT NOT NULL DEFAULT '{}'
             )
@@ -51,5 +51,7 @@ void main() {
     final columnNames = columns.map((row) => row['name'] as String).toSet();
 
     expect(columnNames, contains('download_directory_path'));
+    expect(columnNames, contains('command_bar_section_visibility'));
+    expect(columnNames, contains('command_bar_max_results'));
   });
 }

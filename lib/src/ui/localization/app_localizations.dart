@@ -37,6 +37,8 @@ class AppLocalizations {
 
   String get appTitle => isJapanese ? 'Fubuki Browser' : 'Fubuki Browser';
   String get settings => isJapanese ? '設定' : 'Settings';
+  String get general => isJapanese ? '一般' : 'General';
+  String get information => isJapanese ? '情報' : 'Information';
   String get version => isJapanese ? 'バージョン' : 'Version';
   String get browsing => isJapanese ? 'ブラウジング' : 'Browsing';
   String get appearance => isJapanese ? '外観' : 'Appearance';
@@ -53,6 +55,71 @@ class AppLocalizations {
   String get bookmarkRemoved =>
       isJapanese ? 'ブックマークを削除しました。' : 'Bookmark removed.';
   String get commandBar => isJapanese ? 'Command Bar' : 'Command Bar';
+  String get commandBarSettings =>
+      isJapanese ? 'Command Bar 設定' : 'Command Bar settings';
+  String get commandBarDescription => isJapanese
+      ? '候補ソース、表示数、起動方法を調整します。'
+      : 'Adjust result sources, density, and how the palette opens.';
+  String get commandBarPreviewDescription => isJapanese
+      ? 'Command Bar が集約するソースとショートカットを確認できます。'
+      : 'Review the sources and shortcut that drive the command palette.';
+  String get commandBarSources => isJapanese ? '候補ソース' : 'Result sources';
+  String get commandBarSourcesDescription => isJapanese
+      ? '検索対象に含める項目を切り替えます。'
+      : 'Choose which content types appear in results.';
+  String get commandBarDensity => isJapanese ? '表示件数' : 'Result density';
+  String get commandBarDensityDescription => isJapanese
+      ? '1 回の検索で表示する最大件数を選択します。'
+      : 'Choose the maximum number of results shown per query.';
+  String get commandBarOpenShortcut =>
+      isJapanese ? '起動ショートカット' : 'Open shortcut';
+  String get commandBarOpenShortcutDescription => isJapanese
+      ? 'ショートカットの変更は下のショートカット設定から行えます。'
+      : 'Change the key binding from the shortcut controls below.';
+  String get commandBarSourceCommands => isJapanese ? 'コマンド' : 'Commands';
+  String get commandBarSourceTabs => isJapanese ? 'タブ' : 'Tabs';
+  String get commandBarSourceBookmarks => isJapanese ? 'ブックマーク' : 'Bookmarks';
+  String get commandBarSourceHistory => isJapanese ? '履歴' : 'History';
+  String get commandBarSourceActions =>
+      isJapanese ? 'URL / 検索' : 'URL / Search';
+  String get commandBarSourceCommandsDescription => isJapanese
+      ? '新しいタブや設定などのアクションを表示します。'
+      : 'Show built-in browser actions such as opening tabs or settings.';
+  String get commandBarSourceTabsDescription => isJapanese
+      ? '現在開いているタブを検索対象に含めます。'
+      : 'Include currently open tabs in search results.';
+  String get commandBarSourceBookmarksDescription => isJapanese
+      ? '保存済みブックマークを候補に含めます。'
+      : 'Include saved bookmarks in the result list.';
+  String get commandBarSourceHistoryDescription => isJapanese
+      ? '最近の履歴を候補に含めます。'
+      : 'Include recent browsing history in results.';
+  String get commandBarSourceActionsDescription => isJapanese
+      ? '入力した URL を直接開く候補と Web 検索候補を表示します。'
+      : 'Show direct URL-open and web-search actions for typed input.';
+  String commandBarResultsCount(int count) =>
+      isJapanese ? '$count 件を表示' : 'Show $count results';
+  String get informationDescription => isJapanese
+      ? 'アプリのバージョン、実行環境、現在の構成を確認します。'
+      : 'Review the app version, runtime, and current configuration.';
+  String get informationHeroTitle =>
+      isJapanese ? 'Fubuki Browser 情報' : 'Fubuki Browser information';
+  String get informationHeroBody => isJapanese
+      ? '現在のビルドと実行環境を、設定とあわせて確認できます。'
+      : 'See the active build, runtime, and current setup in one place.';
+  String get buildNumberLabel => isJapanese ? 'ビルド番号' : 'Build number';
+  String get runtimeDesktopAdapter => isJapanese
+      ? 'Flutter / desktop WebView adapter'
+      : 'Flutter / desktop WebView adapter';
+  String get configuration => isJapanese ? '構成' : 'Configuration';
+  String get currentPlatform => isJapanese ? 'プラットフォーム' : 'Platform';
+  String get currentTheme => isJapanese ? '現在のテーマ' : 'Current theme';
+  String get currentLocale => isJapanese ? '現在の言語' : 'Current language';
+  String get currentTabLayout => isJapanese ? 'タブレイアウト' : 'Tab layout';
+  String get currentCommandBar =>
+      isJapanese ? 'Command Bar 構成' : 'Command Bar configuration';
+  String get horizontalTabs => isJapanese ? '水平タブ' : 'Horizontal tabs';
+  String get enabledSources => isJapanese ? '有効ソース' : 'Enabled sources';
   String get commandBarHint => isJapanese
       ? 'コマンド、タブ、履歴、ブックマークを検索'
       : 'Search commands, tabs, history, and bookmarks';
@@ -139,6 +206,9 @@ class AppLocalizations {
   String get appearanceDescription => isJapanese
       ? 'テーマ、言語、フォント、タブ配置を調整します。'
       : 'Adjust theme, language, font, and tab layout.';
+  String get generalDescription => isJapanese
+      ? '見た目、言語、タブ表示など、毎日使う設定をまとめています。'
+      : 'Collects the visual and day-to-day browser settings in one place.';
   String get shortcutsDescription => isJapanese
       ? '主要アクションのキー割り当てを変更できます。'
       : 'Customize key bindings for common browser actions.';
