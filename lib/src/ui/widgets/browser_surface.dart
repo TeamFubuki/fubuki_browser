@@ -176,19 +176,21 @@ class _LazyTabStackState extends State<_LazyTabStack> {
       return const SizedBox.shrink();
     }
 
+    final resolvedActiveTab = activeTab;
     final shouldBuildEngineView =
-        !activeTab.showNewTabPage && activeTab.errorText == null;
+        !resolvedActiveTab.showNewTabPage &&
+        resolvedActiveTab.errorText == null;
     final engineView = shouldBuildEngineView
         ? _builtViews.putIfAbsent(
-            activeTab.id,
-            () => widget.engineViewBuilder(activeTab.id),
+            resolvedActiveTab.id,
+            () => widget.engineViewBuilder(resolvedActiveTab.id),
           )
         : const SizedBox.shrink();
 
     return KeyedSubtree(
-      key: ValueKey<String>('active-tab-${activeTab.id}'),
+      key: ValueKey<String>('active-tab-${resolvedActiveTab.id}'),
       child: BrowserSurfaceContent(
-        tab: activeTab,
+        tab: resolvedActiveTab,
         settings: widget.settings,
         onSearch: widget.onSearch,
         onReload: widget.onReload,
