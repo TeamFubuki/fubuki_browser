@@ -177,8 +177,7 @@ class _LazyTabStackState extends State<_LazyTabStack> {
     }
 
     final resolvedActiveTab = activeTab;
-    final shouldBuildEngineView =
-        !resolvedActiveTab.showNewTabPage &&
+    final shouldBuildEngineView = !resolvedActiveTab.showNewTabPage &&
         resolvedActiveTab.errorText == null;
     final engineView = shouldBuildEngineView
         ? _builtViews.putIfAbsent(
