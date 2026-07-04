@@ -115,6 +115,10 @@ class BrowserSurface extends StatelessWidget {
   }
 }
 
+/// Keeps each engine view available for its tab, but only mounts the active
+/// tab in the Flutter tree. This is especially important for native platform
+/// views such as CEF: an inactive WebGL/Canvas page should not remain in the
+/// compositing tree merely because the browser keeps its session alive.
 class _LazyTabStack extends StatefulWidget {
   const _LazyTabStack({
     required this.tabs,
@@ -143,100 +147,52 @@ class _LazyTabStack extends StatefulWidget {
 }
 
 class _LazyTabStackState extends State<_LazyTabStack> {
-  final Map<String, Widget> _builtViews = {};
+  /// Cache widget configurations so normal browser-state updates do not
+  /// recreate the active platform view. Inactive views are deliberately not
+  /// inserted in the widget tree; their native browser sessions remain owned
+  /// by the engine adapter.
+  final Map<String, Widget> _builtViews = <String, Widget>{};
 
   @override
   void didUpdateWidget(covariant _LazyTabStack oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final currentTabIds = widget.tabs.map((t) => t.id).toSet();
+    final currentTabIds = widget.tabs.map((tab) => tab.id).toSet();
     _builtViews.removeWhere((tabId, _) => !currentTabIds.contains(tabId));
-    if (oldWidget.activeTabId != widget.activeTabId) {
-      setState(() {});
-    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        for (final tab in widget.tabs)
-          _LazyTabView(
-            key: ValueKey<String>('lazy-tab-${tab.id}'),
-            isActive: tab.id == widget.activeTabId,
-            tab: tab,
-            settings: widget.settings,
-            onSearch: widget.onSearch,
-            onReload: widget.onReload,
-            onHome: widget.onHome,
-            history: widget.history,
-            bookmarks: widget.bookmarks,
-            engineViewBuilder: widget.engineViewBuilder,
-            builtViews: _builtViews,
-          ),
-      ],
-    );
-  }
-}
-
-class _LazyTabView extends StatelessWidget {
-  const _LazyTabView({
-    super.key,
-    required this.isActive,
-    required this.tab,
-    required this.settings,
-    required this.onSearch,
-    required this.onReload,
-    required this.onHome,
-    required this.history,
-    required this.bookmarks,
-    required this.engineViewBuilder,
-    required this.builtViews,
-  });
-
-  final bool isActive;
-  final BrowserTab tab;
-  final AppSettings settings;
-  final ValueChanged<String> onSearch;
-  final VoidCallback onReload;
-  final VoidCallback onHome;
-  final List<HistoryEntry> history;
-  final List<Bookmark> bookmarks;
-  final Widget Function(String tabId) engineViewBuilder;
-  final Map<String, Widget> builtViews;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget content;
-    if (tab.showNewTabPage) {
-      content = NewTabPage(
-        settings: settings,
-        onSearch: onSearch,
-        history: history,
-        bookmarks: bookmarks,
-      );
-    } else if (tab.errorText != null) {
-      content = BrowserErrorView(
-        tab: tab,
-        onReload: onReload,
-        onHome: onHome,
-      );
-    } else {
-      content = builtViews.putIfAbsent(
-        tab.id,
-        () => engineViewBuilder(tab.id),
-      );
+    final activeTabId = widget.activeTabId;
+    final activeTab = activeTabId == null
+        ? null
+        : widget.tabs.cast<BrowserTab?>().firstWhere(
+            (tab) => tab?.id == activeTabId,
+            orElse: () => null,
+          );
+    if (activeTab == null) {
+      return const SizedBox.shrink();
     }
 
-    return Offstage(
-      offstage: !isActive,
-      child: IgnorePointer(
-        ignoring: !isActive,
-        child: AnimatedOpacity(
-          opacity: isActive ? 1.0 : 0.0,
-          duration: const Duration(milliseconds: 150),
-          child: content,
-        ),
+    final shouldBuildEngineView =
+        !activeTab.showNewTabPage && activeTab.errorText == null;
+    final engineView = shouldBuildEngineView
+        ? _builtViews.putIfAbsent(
+            activeTab.id,
+            () => widget.engineViewBuilder(activeTab.id),
+          )
+        : const SizedBox.shrink();
+
+    return KeyedSubtree(
+      key: ValueKey<String>('active-tab-${activeTab.id}'),
+      child: BrowserSurfaceContent(
+        tab: activeTab,
+        settings: widget.settings,
+        onSearch: widget.onSearch,
+        onReload: widget.onReload,
+        onHome: widget.onHome,
+        history: widget.history,
+        bookmarks: widget.bookmarks,
+        child: engineView,
       ),
     );
   }
