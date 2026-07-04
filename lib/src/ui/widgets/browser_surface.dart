@@ -162,13 +162,16 @@ class _LazyTabStackState extends State<_LazyTabStack> {
 
   @override
   Widget build(BuildContext context) {
+    BrowserTab? activeTab;
     final activeTabId = widget.activeTabId;
-    final activeTab = activeTabId == null
-        ? null
-        : widget.tabs.cast<BrowserTab?>().firstWhere(
-            (tab) => tab?.id == activeTabId,
-            orElse: () => null,
-          );
+    if (activeTabId != null) {
+      for (final tab in widget.tabs) {
+        if (tab.id == activeTabId) {
+          activeTab = tab;
+          break;
+        }
+      }
+    }
     if (activeTab == null) {
       return const SizedBox.shrink();
     }
