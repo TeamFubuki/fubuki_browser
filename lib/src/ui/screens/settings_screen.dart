@@ -9,6 +9,7 @@ import '../../core/models/app_settings.dart';
 import '../../core/services/settings_search_filter.dart';
 import '../localization/app_localizations.dart';
 import '../theme/app_theme.dart';
+import 'credits_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
@@ -606,8 +607,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
         category: _SettingsCategory.developer,
         title: l10n.developer,
         description: l10n.developerDescription,
-        keywords: [l10n.version, l10n.runtime, l10n.extensionPolicy],
+        keywords: [
+          l10n.version,
+          l10n.runtime,
+          l10n.extensionPolicy,
+          l10n.isJapanese ? 'クレジット' : 'credits',
+          l10n.isJapanese ? 'ライセンス' : 'licenses',
+        ],
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _InfoLine(
               leading: _VersionLogo(),
@@ -639,6 +647,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 color: colorScheme.onSurfaceVariant,
               ),
               text: l10n.restartRequired,
+            ),
+            const SizedBox(height: 18),
+            FilledButton.tonalIcon(
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const CreditsScreen(),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.volunteer_activism_outlined),
+              label: Text(
+                l10n.isJapanese
+                    ? 'クレジットとライセンス'
+                    : 'Credits & licenses',
+              ),
             ),
           ],
         ),
