@@ -93,9 +93,7 @@ SOFTWARE.''';
                 ),
                 const SizedBox(height: 14),
                 _SectionCard(
-                  title: isJapanese
-                      ? 'アプリ本体のライセンス'
-                      : 'Application license',
+                  title: isJapanese ? 'アプリ本体のライセンス' : 'Application license',
                   description: isJapanese
                       ? 'Fubuki Browser は MIT License で提供されています。'
                       : 'Fubuki Browser is distributed under the MIT License.',
@@ -164,9 +162,7 @@ SOFTWARE.''';
                 ),
                 const SizedBox(height: 14),
                 _SectionCard(
-                  title: isJapanese
-                      ? 'オープンソースライセンス'
-                      : 'Open-source licenses',
+                  title: isJapanese ? 'オープンソースライセンス' : 'Open-source licenses',
                   description: isJapanese
                       ? 'Flutter に登録された依存ライブラリごとの著作権表示とライセンス全文を確認できます。'
                       : 'View copyright notices and full license texts for '

@@ -659,9 +659,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               },
               icon: const Icon(Icons.volunteer_activism_outlined),
               label: Text(
-                l10n.isJapanese
-                    ? 'クレジットとライセンス'
-                    : 'Credits & licenses',
+                l10n.isJapanese ? 'クレジットとライセンス' : 'Credits & licenses',
               ),
             ),
           ],
