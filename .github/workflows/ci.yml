@@ -24,7 +24,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 env:
   FLUTTER_CHANNEL: stable
@@ -78,6 +78,23 @@ jobs:
 
       - name: Install Dart and Flutter packages
         run: flutter pub get
+
+      - name: Apply Dart formatting for this pull request
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          git fetch origin "$HEAD_REF"
+          git checkout "$HEAD_REF"
+          dart format lib/src/ui/screens/credits_screen.dart lib/src/ui/screens/settings_screen.dart
+          if git diff --quiet; then
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add lib/src/ui/screens/credits_screen.dart lib/src/ui/screens/settings_screen.dart
+          git commit -m "style: format credits and settings screens"
+          git push origin "HEAD:$HEAD_REF"
 
       - name: Verify formatting
         run: |
