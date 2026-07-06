@@ -8,7 +8,7 @@ import '../localization/app_localizations.dart';
 class CreditsScreen extends StatelessWidget {
   const CreditsScreen({super.key});
 
-  static const _appLicense = '''MIT License
+  static const String _appLicense = '''MIT License
 
 Copyright (c) 2026
 
@@ -34,7 +34,9 @@ SOFTWARE.''';
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final isJapanese = l10n.isJapanese;
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final textTheme = theme.textTheme;
 
     return Scaffold(
       backgroundColor: colorScheme.surfaceContainerLowest,
@@ -72,16 +74,16 @@ SOFTWARE.''';
                             Text(
                               '${AppVersion.appName} '
                               'v${AppVersion.versionName}',
-                              style: Theme.of(context).textTheme.titleMedium
-                                  ?.copyWith(fontWeight: FontWeight.w800),
+                              style: textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                             const SizedBox(height: 3),
                             Text(
                               'Copyright (c) 2026 · MIT License',
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(
-                                    color: colorScheme.onSurfaceVariant,
-                                  ),
+                              style: textTheme.bodySmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
                             ),
                           ],
                         ),
@@ -200,6 +202,7 @@ SOFTWARE.''';
   }
 
   Future<void> _showAppLicense(BuildContext context, bool isJapanese) {
+    final textTheme = Theme.of(context).textTheme;
     return showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
@@ -213,9 +216,7 @@ SOFTWARE.''';
           child: SingleChildScrollView(
             child: SelectableText(
               _appLicense,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    height: 1.45,
-                  ),
+              style: textTheme.bodySmall?.copyWith(height: 1.45),
             ),
           ),
         ),
@@ -290,7 +291,8 @@ class _AcknowledgementTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Row(
@@ -304,17 +306,17 @@ class _AcknowledgementTile extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 const SizedBox(height: 3),
                 Text(
                   description,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                        height: 1.35,
-                      ),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                    height: 1.35,
+                  ),
                 ),
               ],
             ),
