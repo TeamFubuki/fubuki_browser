@@ -39,7 +39,9 @@ SOFTWARE.''';
     return Scaffold(
       backgroundColor: colorScheme.surfaceContainerLowest,
       appBar: AppBar(
-        title: Text(isJapanese ? 'クレジットとライセンス' : 'Credits & licenses'),
+        title: Text(
+          isJapanese ? 'クレジットとライセンス' : 'Credits & licenses',
+        ),
       ),
       body: SafeArea(
         child: Center(
@@ -52,7 +54,8 @@ SOFTWARE.''';
                   title: AppVersion.appName,
                   description: isJapanese
                       ? 'Fubuki Browser の開発とオープンソースソフトウェアへの謝辞です。'
-                      : 'Development credits and open-source acknowledgements for Fubuki Browser.',
+                      : 'Development credits and open-source acknowledgements '
+                          'for Fubuki Browser.',
                   child: Row(
                     children: [
                       Image.asset(
@@ -67,16 +70,16 @@ SOFTWARE.''';
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '${AppVersion.appName} v${AppVersion.versionName}',
+                              '${AppVersion.appName} '
+                              'v${AppVersion.versionName}',
                               style: Theme.of(context).textTheme.titleMedium
                                   ?.copyWith(fontWeight: FontWeight.w800),
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              isJapanese
-                                  ? 'Copyright (c) 2026 · MIT License'
-                                  : 'Copyright (c) 2026 · MIT License',
-                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              'Copyright (c) 2026 · MIT License',
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
                                     color: colorScheme.onSurfaceVariant,
                                   ),
                             ),
@@ -88,7 +91,9 @@ SOFTWARE.''';
                 ),
                 const SizedBox(height: 14),
                 _SectionCard(
-                  title: isJapanese ? 'アプリ本体のライセンス' : 'Application license',
+                  title: isJapanese
+                      ? 'アプリ本体のライセンス'
+                      : 'Application license',
                   description: isJapanese
                       ? 'Fubuki Browser は MIT License で提供されています。'
                       : 'Fubuki Browser is distributed under the MIT License.',
@@ -105,15 +110,17 @@ SOFTWARE.''';
                   title: isJapanese ? '謝辞' : 'Acknowledgements',
                   description: isJapanese
                       ? 'Fubuki Browser は、次のプロジェクトとコミュニティの成果を利用しています。'
-                      : 'Fubuki Browser is made possible by the following projects and communities.',
+                      : 'Fubuki Browser is made possible by the following '
+                          'projects and communities.',
                   child: Column(
                     children: [
                       _AcknowledgementTile(
-                        icon: Icons.flutter_dash_rounded,
+                        icon: Icons.code_rounded,
                         title: 'Flutter & Dart',
                         description: isJapanese
                             ? 'アプリの UI、フレームワーク、実行基盤を提供しています。'
-                            : 'Provide the application UI, framework, and runtime foundation.',
+                            : 'Provide the application UI, framework, and '
+                                'runtime foundation.',
                       ),
                       if (Platform.isMacOS)
                         _AcknowledgementTile(
@@ -129,31 +136,39 @@ SOFTWARE.''';
                           title: 'desktop_webview_window',
                           description: isJapanese
                               ? 'Windows / Linux のネイティブ WebView 連携に使用しています。'
-                              : 'Used for native WebView integration on Windows and Linux.',
+                              : 'Used for native WebView integration on Windows '
+                                  'and Linux.',
                         ),
                       _AcknowledgementTile(
                         icon: Icons.storage_rounded,
                         title: 'SQLite / sqflite_common_ffi',
                         description: isJapanese
                             ? '設定、履歴、ブックマークなどのローカルデータ保存に使用しています。'
-                            : 'Used for local storage of settings, history, bookmarks, and more.',
+                            : 'Used for local storage of settings, history, '
+                                'bookmarks, and more.',
                       ),
                       _AcknowledgementTile(
                         icon: Icons.extension_rounded,
-                        title: isJapanese ? 'その他の Dart パッケージ' : 'Additional Dart packages',
+                        title: isJapanese
+                            ? 'その他の Dart パッケージ'
+                            : 'Additional Dart packages',
                         description: isJapanese
                             ? 'intl、path、path_provider、provider、sqlite3_flutter_libs、uuid などを使用しています。'
-                            : 'Includes intl, path, path_provider, provider, sqlite3_flutter_libs, uuid, and more.',
+                            : 'Includes intl, path, path_provider, provider, '
+                                'sqlite3_flutter_libs, uuid, and more.',
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 14),
                 _SectionCard(
-                  title: isJapanese ? 'オープンソースライセンス' : 'Open-source licenses',
+                  title: isJapanese
+                      ? 'オープンソースライセンス'
+                      : 'Open-source licenses',
                   description: isJapanese
                       ? 'Flutter に登録された依存ライブラリごとの著作権表示とライセンス全文を確認できます。'
-                      : 'View copyright notices and full license texts for dependencies registered with Flutter.',
+                      : 'View copyright notices and full license texts for '
+                          'dependencies registered with Flutter.',
                   child: FilledButton.icon(
                     onPressed: () {
                       showLicensePage(
@@ -188,13 +203,19 @@ SOFTWARE.''';
     return showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(isJapanese ? 'Fubuki Browser の MIT ライセンス' : 'Fubuki Browser MIT License'),
+        title: Text(
+          isJapanese
+              ? 'Fubuki Browser の MIT ライセンス'
+              : 'Fubuki Browser MIT License',
+        ),
         content: SizedBox(
           width: 620,
           child: SingleChildScrollView(
             child: SelectableText(
               _appLicense,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(height: 1.45),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    height: 1.45,
+                  ),
             ),
           ),
         ),
