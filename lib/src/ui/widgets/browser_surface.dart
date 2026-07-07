@@ -162,22 +162,16 @@ class _LazyTabStackState extends State<_LazyTabStack> {
 
   @override
   Widget build(BuildContext context) {
-    BrowserTab? activeTab;
-    final activeTabId = widget.activeTabId;
-    if (activeTabId != null) {
-      for (final tab in widget.tabs) {
-        if (tab.id == activeTabId) {
-          activeTab = tab;
-          break;
-        }
-      }
-    }
-    if (activeTab == null) {
+    final activeIndex = widget.tabs.indexWhere(
+      (tab) => tab.id == widget.activeTabId,
+    );
+    if (activeIndex == -1) {
       return const SizedBox.shrink();
     }
 
-    final resolvedActiveTab = activeTab;
-    final shouldBuildEngineView = !resolvedActiveTab.showNewTabPage &&
+    final resolvedActiveTab = widget.tabs[activeIndex];
+    final shouldBuildEngineView =
+        !resolvedActiveTab.showNewTabPage &&
         resolvedActiveTab.errorText == null;
     final engineView = shouldBuildEngineView
         ? _builtViews.putIfAbsent(
